@@ -19,6 +19,7 @@ import { MobileTodayPracticeReview } from "@/components/app/mobile-today-review"
 import { buildTodayHighlights } from "@/lib/today-highlights";
 import { BestShotsEntry } from "@/components/app/best-shots-entry";
 import { buildMobileTodayReview, practiceDateKey } from "@/lib/mobile-today-review";
+import { ClubProgressPanel } from "@/app/today/progress-visuals";
 import { buildMobileTodayChange } from "@/lib/mobile-today-briefing";
 import { formatCompanionClubType } from "@/lib/club-format";
 import { Flag, Upload, Activity, Trophy, Target } from "lucide-react";
@@ -94,6 +95,7 @@ export default async function TodayCompanionPage({
       club: clubParam,
       scope: sessionParam && sessionParam !== "all" ? "session" : "day",
       practiceOnly: false,
+      includeClubProgress: panel === "patterns" || panel === "home",
     }).catch(() => null),
   ]);
   const recommendation = buildTodayRecommendation(context);
@@ -367,6 +369,14 @@ export default async function TodayCompanionPage({
         {panel === "patterns" || panel === "home" ? (
           <section id="today-shot-patterns" className="grid scroll-mt-20 gap-3">
             <h2 className="text-xl font-semibold">Dispersion &amp; ball flight</h2>
+            <ClubProgressPanel
+              clubs={(latestData?.clubProgress ?? []).map((progress) => ({
+                id: progress.clubType,
+                label: formatCompanionClubType(progress.clubType),
+                comparison: progress.form,
+                configuration: progress.configuration,
+              }))}
+            />
             {evidencePatternPoints.length ? (
               <MobileShotPatternCharts
                 points={evidencePatternPoints}

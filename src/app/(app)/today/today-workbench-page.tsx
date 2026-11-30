@@ -301,6 +301,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
       sessionId: normaliseAllValue(first(params.session)),
       club: requestedClub,
       practiceOnly: false,
+      includeClubProgress: ["home", "patterns"].includes(selectedTodayPanel(params)),
     }),
     socialLoaded ? getChallengesPageData() : Promise.resolve(null),
     getPracticePlannerContext(userId, { compactTraining: true, includeSpeed: false }),
@@ -371,7 +372,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
   }));
   const shotDatabaseHref = shotDatabaseLink(data);
   const chartShots = toChartShots(selectedReviewShots, chartShotDetails);
-  const chartClubStatuses = toChartClubStatuses(selectedReviewComparisons);
+  const chartClubStatuses = toChartClubStatuses(data);
   const chartPatternInsight = shotPatternInsight(data.clubComparisons);
   const clubSort = parseClubSort(first(params.clubSort));
   const sortedClubComparisons = sortClubComparisons(selectedReviewComparisons, clubSort);
@@ -3948,11 +3949,12 @@ function toChartShots(
   }));
 }
 
-function toChartClubStatuses(comparisons: ClubDayComparison[]): TodayChartClubStatus[] {
-  return comparisons.map((comparison) => ({
-    clubType: comparison.clubType,
-    verdict: comparison.verdict,
-    summary: comparison.summary,
+function toChartClubStatuses(data: TodayPracticeData): TodayChartClubStatus[] {
+  return (data.clubProgress ?? []).map((progress) => ({
+    clubType: progress.clubType,
+    comparison: progress.form,
+    configuration: progress.configuration,
+    importedCount: data.rawShots.filter((shot) => shot.clubType === progress.clubType).length,
   }));
 }
 

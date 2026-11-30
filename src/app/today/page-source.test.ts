@@ -403,8 +403,9 @@ describe("latest practice desktop dashboard", () => {
     expect(chartsSource).toContain("var(--status-error-surface)");
     expect(chartsSource).toContain("var(--status-information-surface)");
     expect(chartsSource).toContain("bg-muted text-muted-foreground");
-    expect(chartsSource).toContain('return "No clear change"');
-    expect(chartsSource).toContain('return "More shots needed"');
+    expect(chartsSource).not.toContain("No clear change");
+    expect(chartsSource).toContain("clubProgressLabel(status.comparison)");
+    expect(chartsSource).toContain("<ProgressVisuals");
     expect(chartsSource).not.toMatch(/<button\b/);
 
     expect(chartsSource).toContain('driver: "#2563eb"');
