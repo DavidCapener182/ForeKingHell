@@ -183,6 +183,21 @@ describe("club progress comparisons", () => {
     expect(metric(form, "offline").currentCount).toBe(12);
   });
 
+  it("honours restored legacy tags without trusting a separately invalid measurement", () => {
+    const restored: ClubProgressShot[] = now(204, 6).map((shot) => ({
+      ...shot,
+      qualityTag: "misread",
+      reviewStatus: "restored",
+    }));
+    restored[0] = { ...restored[0]!, invalidObservation: true };
+    const { form } = compareClubProgress(restored, prior());
+    expect(form.current).toMatchObject({
+      included: 14,
+      exclusions: { "Invalid reading": 1 },
+    });
+    expect(form.direction).toBe("improving");
+  });
+
   it("does not classify unrecorded strikes or unverified club speed as measurements", () => {
     const rows = now(204, 6).map((shot) => ({
       ...shot,

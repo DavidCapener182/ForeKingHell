@@ -182,12 +182,9 @@ function addContext(left: Context, right: Context): Context {
 }
 
 function reason(shot: ClubProgressShot) {
-  const tag = known(shot.qualityTag);
-  if (
-    shot.invalidObservation ||
-    /^(bad[-_]data|invalid|misread|launch[-_]monitor[-_]error)$/.test(tag)
-  )
-    return "Invalid reading";
+  // An explicit restoration overrides legacy tags via the shared review rules.
+  // A separate detected integrity error or invalid metric is still not evidence.
+  if (shot.invalidObservation) return "Invalid reading";
   return (
     performanceObservationExclusionReason(shot) ??
     (excludedIntent.has(context(shot).intentKey) || /round|course/.test(known(shot.sessionType))
