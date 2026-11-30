@@ -151,6 +151,7 @@ describe("mobile post-practice review", () => {
       date: undefined,
       scope: "day",
       practiceOnly: false,
+      includeClubProgress: true,
     });
     expect(html).toContain("Practice complete · Today");
     expect(html).not.toContain("data-today-progress-report");
@@ -253,6 +254,7 @@ describe("mobile post-practice review", () => {
       date: "2026-09-05",
       scope: "day",
       practiceOnly: false,
+      includeClubProgress: true,
     });
     expect(html).toContain("date=2026-09-05&amp;panel=trends");
     await TodayCompanionPage({

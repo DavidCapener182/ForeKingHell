@@ -4,8 +4,13 @@ import {
 } from "@/lib/session-data-confidence";
 import { and, asc, desc, eq, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
 
-import { clubs, sessions, shots } from "@/db/schema";
+import { clubEquipmentHistory, clubs, sessions, shots } from "@/db/schema";
 import { getDb } from "@/db/client";
+import { compareClubProgress, type ClubProgressShot } from "@/lib/club-progress-comparison";
+import {
+  performanceSourceContext,
+  type PerformanceEquipmentPeriod,
+} from "@/lib/performance-shot-adapter";
 import { clubSortValue, formatClubType, isTrackedClubType } from "@/lib/club-format";
 import { requireCurrentUserId } from "@/lib/current-user";
 import {
@@ -23,6 +28,8 @@ import { isRoundSessionType, roundSessionTypes } from "@/lib/round-sessions";
 
 const APP_TIME_ZONE = "Europe/London";
 const PREVIOUS_SHOT_LIMIT_PER_CLUB = 50;
+const PROGRESS_HISTORY_SHOT_LIMIT = 300;
+const PROGRESS_HISTORY_DAYS = 180;
 const MIN_TODAY_SHOTS_FOR_VERDICT = 3;
 const MIN_PREVIOUS_SHOTS_FOR_VERDICT = 5;
 
@@ -31,6 +38,7 @@ export type TodayPracticeFilters = {
   sessionId?: string;
   scope?: "session" | "day";
   practiceOnly?: boolean;
+  includeClubProgress?: boolean;
   club?: string;
 };
 
@@ -40,6 +48,7 @@ export type TodayPracticeShot = {
   sessionId: string;
   source: string;
   fileName: string | null;
+  sourceRawJson?: Record<string, string>;
   sessionType: string;
   courseName: string | null;
   sessionDate: Date;
@@ -192,6 +201,7 @@ export type TodayPracticeData = {
   previousComparisonShots?: TodayPracticeShot[];
   rawComparisonShots: TodayPracticeShot[];
   clubComparisons: ClubDayComparison[];
+  clubProgress?: Array<ReturnType<typeof compareClubProgress> & { clubType: string }>;
   rawClubComparisons: ClubDayComparison[];
   clubStats: ClubMainStats[];
   bestStraightShots: TodayPracticeShot[];
@@ -221,6 +231,7 @@ export const practiceShotSelect = {
   sessionId: shots.sessionId,
   source: sessions.source,
   fileName: sessions.fileName,
+  sourceRawJson: shots.sourceRawJson,
   sessionType: sessions.type,
   courseName: sessions.courseName,
   sessionDate: sessions.date,
@@ -312,20 +323,59 @@ export async function getTodayPracticeData(
   const comparisonClubTypes = [
     ...new Set(filteredTodayRows.map((shot) => shot.clubType).filter(isTrackedClubType)),
   ];
-  const previousRows =
-    comparisonClubTypes.length > 0
-      ? await fetchPreviousPracticeRows(db, userId, bounds.start, comparisonClubTypes)
-      : [];
-  const previousShotRows = toShotRows(previousRows);
+  const clubIds = [
+    ...new Set(filteredTodayRows.flatMap((row) => (row.clubId ? [row.clubId] : []))),
+  ];
+  const [previousRows, progressRows, equipment] = await Promise.all([
+    comparisonClubTypes.length
+      ? fetchPreviousPracticeRows(db, userId, bounds.start, comparisonClubTypes)
+      : [],
+    filters.includeClubProgress && comparisonClubTypes.length
+      ? fetchPreviousPracticeRows(db, userId, bounds.start, comparisonClubTypes, "progress")
+      : [],
+    filters.includeClubProgress && clubIds.length
+      ? db
+          .select({
+            id: clubEquipmentHistory.id,
+            clubId: clubEquipmentHistory.clubId,
+            effectiveFrom: clubEquipmentHistory.effectiveFrom,
+            effectiveTo: clubEquipmentHistory.effectiveTo,
+            ballModelId: clubEquipmentHistory.ballModelId,
+            loftDeg: clubEquipmentHistory.loftDeg,
+            notes: clubEquipmentHistory.notes,
+          })
+          .from(clubEquipmentHistory)
+          .where(
+            and(
+              eq(clubEquipmentHistory.userId, userId),
+              inArray(clubEquipmentHistory.clubId, clubIds),
+            ),
+          )
+      : [],
+  ]);
+  const currentByClub = groupBy(filteredTodayRows, (row) => row.clubType);
+  const pastByClub = groupBy(toShotRows(progressRows), (row) => row.clubType);
+  const clubProgress = filters.includeClubProgress
+    ? comparisonClubTypes.map((clubType) => ({
+        clubType,
+        ...compareClubProgress(
+          (currentByClub.get(clubType) ?? []).map((row) => progressObservation(row, equipment)),
+          (pastByClub.get(clubType) ?? []).map((row) => progressObservation(row, equipment)),
+        ),
+      }))
+    : undefined;
 
-  return buildTodayPracticeData({
-    dateKey,
-    bounds,
-    allTodayRows,
-    filteredTodayRows,
-    previousRows: previousShotRows,
-    filters: { sessionId, club },
-  });
+  return {
+    ...buildTodayPracticeData({
+      dateKey,
+      bounds,
+      allTodayRows,
+      filteredTodayRows,
+      previousRows: toShotRows(previousRows),
+      filters: { sessionId, club },
+    }),
+    clubProgress,
+  };
 }
 
 async function fetchPracticeRowsForBounds(
@@ -355,13 +405,16 @@ async function fetchPreviousPracticeRows(
   userId: string,
   before: Date,
   clubTypes: string[],
+  usage: "legacy" | "progress" = "legacy",
 ) {
+  const progress = usage === "progress";
+  const from = new Date(before.getTime() - PROGRESS_HISTORY_DAYS * 86_400_000);
   const rankedPreviousShots = db
     .select({
       ...practiceShotSelect,
       clubRank: sql<number>`row_number() over (
         partition by ${shots.clubType}
-        order by ${shots.shotAt} desc, ${shots.shotNumber} desc nulls last
+        order by ${shots.shotAt} desc, ${shots.shotNumber} desc nulls last, ${shots.id} asc
       )`.as("club_rank"),
     })
     .from(shots)
@@ -374,7 +427,9 @@ async function fetchPreviousPracticeRows(
         eq(clubs.userId, userId),
         lt(shots.shotAt, before),
         inArray(shots.clubType, clubTypes),
-        shotEvidenceSqlPredicate(),
+        progress
+          ? and(gte(shots.shotAt, from), notInArray(sessions.type, [...roundSessionTypes]))
+          : shotEvidenceSqlPredicate(),
       ),
     )
     .as("ranked_previous_shots");
@@ -388,6 +443,10 @@ async function fetchPreviousPracticeRows(
       sessionType: rankedPreviousShots.sessionType,
       courseName: rankedPreviousShots.courseName,
       sessionDate: rankedPreviousShots.sessionDate,
+      playContext: rankedPreviousShots.playContext,
+      shotPlayContext: rankedPreviousShots.shotPlayContext,
+      sourceRawJson: rankedPreviousShots.sourceRawJson,
+      weather: rankedPreviousShots.weather,
       shotAt: rankedPreviousShots.shotAt,
       shotNumber: rankedPreviousShots.shotNumber,
       clubId: rankedPreviousShots.clubId,
@@ -414,8 +473,70 @@ async function fetchPreviousPracticeRows(
       qualityTag: rankedPreviousShots.qualityTag,
     })
     .from(rankedPreviousShots)
-    .where(lte(rankedPreviousShots.clubRank, PREVIOUS_SHOT_LIMIT_PER_CLUB))
+    .where(
+      lte(
+        rankedPreviousShots.clubRank,
+        progress ? PROGRESS_HISTORY_SHOT_LIMIT : PREVIOUS_SHOT_LIMIT_PER_CLUB,
+      ),
+    )
     .orderBy(desc(rankedPreviousShots.shotAt), desc(rankedPreviousShots.shotNumber));
+}
+
+function progressObservation(
+  row: TodayPracticeShot,
+  equipment: Array<PerformanceEquipmentPeriod & { loftDeg: number | null; notes: string | null }>,
+): ClubProgressShot {
+  const raw = row.sourceRawJson ?? {};
+  const adapted = performanceSourceContext(
+    {
+      ...row,
+      clubId: row.clubId ?? "",
+      playContext: row.playContext ?? "unknown",
+      shotPlayContext: row.shotPlayContext ?? "unknown",
+      shotCategory: row.shotCategory ?? "",
+      sourceRawJson: raw,
+      dataConfidence: row.dataConfidence ?? {},
+    },
+    equipment,
+  );
+  const recordedLoft = ["__lmwt_loftSetting", "Loft Setting", "LoftSetting", "loftSetting"]
+    .map((key) => raw[key]?.trim())
+    .find(Boolean);
+  const period = equipment.find((entry) => entry.id === adapted.equipmentId);
+  const notch = (recordedLoft ?? period?.notes ?? "").match(
+    /(?:^|\b(?:hosel|loft|setting)\s*[:=]?\s*)(standard|std|[+-]\s*\d+\s*notch(?:es)?)(?=$|[\s,;.])/i,
+  )?.[1];
+  const loft = notch
+    ? /^std|standard$/i.test(notch)
+      ? "Standard loft"
+      : notch
+    : recordedLoft || (period?.loftDeg != null ? `${period.loftDeg}° loft` : null);
+  const strike = (raw.__lmwtStrikeClassification ?? raw["Strike Classification"])
+    ?.trim()
+    .toLowerCase();
+  const environment = row.weather?.conditions?.trim();
+  const wind = row.weather?.wind?.trim();
+  const temperature = row.weather?.temperature?.trim();
+  const conditions =
+    raw.__lmwt_conditionsKey?.trim() ||
+    (environment && wind && temperature
+      ? JSON.stringify({ environment, wind, temperature })
+      : null);
+  return {
+    ...adapted,
+    shotAt: row.shotAt,
+    day: localDateKey(row.shotAt),
+    equipmentId: recordedLoft
+      ? JSON.stringify([adapted.equipmentId, recordedLoft.toLowerCase()])
+      : adapted.equipmentId,
+    equipmentLabel: loft,
+    conditionsKey: conditions,
+    alignmentKnown: row.dataConfidence?.alignment === "aligned",
+    invalidObservation: row.dataIntegrityIssue !== null,
+    launchDirectionDeg: row.launchDirectionDeg,
+    strike:
+      strike === "mishit" ? "mishit" : strike === "valid" || strike === "clean" ? "valid" : null,
+  };
 }
 
 async function findSessionDateKey(db: ReturnType<typeof getDb>, userId: string, sessionId: string) {

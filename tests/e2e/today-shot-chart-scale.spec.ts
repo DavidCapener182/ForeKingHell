@@ -461,3 +461,33 @@ test("Shared paired shot thumbnails retain matching landscape geometry by defaul
   });
   expect(errors).toEqual([]);
 });
+
+test("Recent form adds an auditable comparison without changing the shot plot", async ({
+  page,
+}, info) => {
+  test.skip(!["chromium", "webkit"].includes(info.project.name));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await renderFixture(page, "?progress=1&wide=1");
+  const progress = page.getByRole("region", { name: "Driver progress intelligence" });
+  await expect(progress.getByRole("heading", { name: "Encouraging improvement" })).toBeVisible();
+  await expect(progress.getByText("Provisional", { exact: true })).toBeVisible();
+  await expect(progress.getByText(/20 current vs 22 earlier shots/)).toBeVisible();
+  await expect(progress.getByText(/30 imported in selected scope/)).toBeVisible();
+  await expect(progress.getByRole("region", { name: "Carry distribution" })).toBeVisible();
+  await progress.getByText("How these shots were selected").click();
+  await expect(progress.getByText(/20 of 30 inspected shots used/)).toBeVisible();
+  await expect(progress.getByText(/chart filters change the plot/i)).toBeVisible();
+  const configuration = progress.getByRole("checkbox", { name: "Compare recorded configurations" });
+  await configuration.check();
+  await expect(progress.getByText("Configuration test")).toBeVisible();
+  await configuration.uncheck();
+  await page.locator("summary").filter({ hasText: "Chart controls" }).click();
+  await page.getByRole("button", { name: "Hide outliers", exact: true }).click();
+  await expect(progress.getByText(/20 current vs 22 earlier shots/)).toContainText(
+    "chart outliers hidden",
+  );
+  const plot = page.locator("svg[aria-label^='Interactive dispersion chart']");
+  await expect(plot.locator('[data-today-shot-point="iron-9"]')).toHaveCount(0);
+  await expect(plot.locator('[data-today-shot-point="driver-9"]')).toHaveCount(1);
+  await expectNoOverflow(page);
+});

@@ -9,6 +9,12 @@ import { LandingContours } from "@/components/visuals/landing-contours";
 import { Check, Eye } from "lucide-react";
 
 import type { TodayChartShot } from "@/app/today/today-shot-types";
+import {
+  ClubProgressOverview,
+  ProgressVisuals,
+  clubProgressLabel,
+} from "@/app/today/progress-visuals";
+import type { ClubProgressComparison } from "@/lib/club-progress-comparison";
 
 import {
   ChartAccessibleFallback,
@@ -46,8 +52,9 @@ type ClubChartGroup = {
 
 export type TodayChartClubStatus = {
   clubType: string;
-  verdict: "better" | "worse" | "mixed" | "new";
-  summary: string;
+  comparison: ClubProgressComparison;
+  configuration?: ClubProgressComparison;
+  importedCount: number;
 };
 
 type ChartPoint = TodayChartShot & {
@@ -201,6 +208,18 @@ export function TodayShotCharts({
         color: colorForClub(shot.clubType),
       }));
   }, [selectedClub, shots, showOutliers, timeRange]);
+  const progressClubs = clubGroups.flatMap((club) => {
+    const status = statusByClub.get(club.clubType);
+    return status
+      ? [{ id: club.clubType, label: club.clubLabel, comparison: status.comparison }]
+      : [];
+  });
+  const activeProgress = progressClubs.find((club) => club.id === selectedClub) ?? progressClubs[0];
+  const progressStatus = activeProgress ? statusByClub.get(activeProgress.id) : undefined;
+  const selectClub = (clubType: string) => {
+    setSelectedClub(clubType);
+    setSelectedShotId(null);
+  };
   const selectedShot = visibleShots.find((shot) => shot.id === selectedShotId) ?? null;
   const longestTotalShot = visibleShots.reduce<ChartPoint | null>((best, shot) => {
     return isNumber(shot.totalYd) && shot.totalYd > (best?.totalYd ?? 0) ? shot : best;
@@ -273,6 +292,25 @@ export function TodayShotCharts({
             yd
           </label>
         </div>
+        {activeProgress && progressStatus ? (
+          <>
+            <ClubProgressOverview
+              clubs={progressClubs}
+              activeClub={activeProgress.id}
+              onSelect={selectClub}
+            />
+            <ProgressVisuals
+              key={activeProgress.id}
+              clubLabel={activeProgress.label}
+              comparison={progressStatus.comparison}
+              configuration={progressStatus.configuration}
+              plotShotCount={
+                visibleShots.filter((shot) => shot.clubType === activeProgress.id).length
+              }
+              plotContext={`${progressStatus.importedCount} imported in selected scope; ${shots.filter((shot) => shot.clubType === activeProgress.id).length} available before chart filters${showOutliers ? "" : "; chart outliers hidden"}${timeRange.from || timeRange.to ? "; time filter applied" : ""}`}
+            />
+          </>
+        ) : null}
         <details className="rounded-lg border border-border">
           <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-sm font-semibold">
             Chart controls ·{" "}
@@ -296,8 +334,7 @@ export function TodayShotCharts({
               value={selectedClub}
               onValueChange={(value) => {
                 if (!value) return;
-                setSelectedClub(value);
-                setSelectedShotId(null);
+                selectClub(value);
               }}
               variant="outline"
               aria-label="Shot chart club filters"
@@ -345,39 +382,21 @@ export function TodayShotCharts({
                     </span>
                     {status ? (
                       <span
-                        title={
-                          status.verdict === "new"
-                            ? "Not enough shots in this practice or its earlier baseline for a fair comparison."
-                            : status.verdict === "mixed"
-                              ? `No clear overall change versus earlier practice. ${status.summary}`
-                              : status.summary
-                        }
+                        title={status.comparison.description}
                         className={cn(
                           "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
                           selected
                             ? "bg-primary-foreground/15 text-primary-foreground"
-                            : statusPillClass(status.verdict),
+                            : statusPillClass(status.comparison.direction),
                         )}
                       >
-                        {verdictLabel(status.verdict)}
+                        {clubProgressLabel(status.comparison)}
                       </span>
                     ) : null}
                   </ToggleGroupItem>
                 );
               })}
             </ToggleGroup>
-
-            {selectedClub !== "all" && statusByClub.get(selectedClub) ? (
-              <p className="text-sm text-muted-foreground" role="status">
-                <strong className="font-medium text-foreground">
-                  Compared with earlier practice:{" "}
-                </strong>
-                {statusByClub.get(selectedClub)!.verdict === "mixed"
-                  ? "No clear overall change. "
-                  : ""}
-                {statusByClub.get(selectedClub)!.summary}
-              </p>
-            ) : null}
 
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium text-muted-foreground">Trajectory</span>
@@ -1939,18 +1958,11 @@ function hashText(value: string) {
   return hash;
 }
 
-function verdictLabel(verdict: TodayChartClubStatus["verdict"]) {
-  if (verdict === "better") return "Better";
-  if (verdict === "worse") return "Worse";
-  if (verdict === "mixed") return "No clear change";
-  return "More shots needed";
-}
-
-function statusPillClass(verdict: TodayChartClubStatus["verdict"]) {
-  if (verdict === "better") {
+function statusPillClass(direction: ClubProgressComparison["direction"]) {
+  if (direction === "improving") {
     return "bg-[var(--status-success-surface)] text-[var(--status-success-foreground)]";
   }
-  if (verdict === "worse") {
+  if (direction === "declining") {
     return "bg-[var(--status-error-surface)] text-destructive";
   }
   return "bg-muted text-muted-foreground";

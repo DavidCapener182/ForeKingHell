@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { syntheticProgress, syntheticConfiguration } from "./progress-comparison-data";
 
 import {
   SharedShotPatternVisual,
@@ -124,7 +125,22 @@ createRoot(document.getElementById("root")!).render(
         ))}
       </section>
     ) : (
-      <TodayShotCharts shots={shots} variant="editorial" />
+      <TodayShotCharts
+        shots={shots}
+        variant="editorial"
+        clubStatuses={
+          options.get("progress") === "1"
+            ? [
+                {
+                  clubType: "driver",
+                  comparison: syntheticProgress,
+                  configuration: syntheticConfiguration,
+                  importedCount: 30,
+                },
+              ]
+            : undefined
+        }
+      />
     )}
   </main>,
 );
