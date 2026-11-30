@@ -18,6 +18,7 @@ import {
   type ShotDataIntegrityIssue,
 } from "@/lib/shot-data-integrity";
 import type { ShotReviewStatus } from "@/lib/shot-review";
+import { normaliseSourceRawJson } from "@/lib/source-raw-json";
 import {
   isCleanPracticeShot,
   isComparisonShot,
@@ -328,10 +329,10 @@ export async function getTodayPracticeData(
   ];
   const [previousRows, progressRows, equipment] = await Promise.all([
     comparisonClubTypes.length
-      ? fetchPreviousPracticeRows(db, userId, bounds.start, comparisonClubTypes)
+      ? buildPreviousPracticeRowsQuery(db, userId, bounds.start, comparisonClubTypes)
       : [],
     filters.includeClubProgress && comparisonClubTypes.length
-      ? fetchPreviousPracticeRows(db, userId, bounds.start, comparisonClubTypes, "progress")
+      ? buildPreviousPracticeRowsQuery(db, userId, bounds.start, comparisonClubTypes, "progress")
       : [],
     filters.includeClubProgress && clubIds.length
       ? db
@@ -400,7 +401,7 @@ async function fetchPracticeRowsForBounds(
     .orderBy(asc(sessions.date), asc(sessions.fileName), asc(shots.shotNumber));
 }
 
-async function fetchPreviousPracticeRows(
+export function buildPreviousPracticeRowsQuery(
   db: ReturnType<typeof getDb>,
   userId: string,
   before: Date,
@@ -412,6 +413,8 @@ async function fetchPreviousPracticeRows(
   const rankedPreviousShots = db
     .select({
       ...practiceShotSelect,
+      // Both source tables have a play_context column. A derived table needs unique column names.
+      shotPlayContext: sql<string>`${shots.playContext}`.as("shot_play_context"),
       clubRank: sql<number>`row_number() over (
         partition by ${shots.clubType}
         order by ${shots.shotAt} desc, ${shots.shotNumber} desc nulls last, ${shots.id} asc
@@ -486,7 +489,7 @@ function progressObservation(
   row: TodayPracticeShot,
   equipment: Array<PerformanceEquipmentPeriod & { loftDeg: number | null; notes: string | null }>,
 ): ClubProgressShot {
-  const raw = row.sourceRawJson ?? {};
+  const raw = normaliseSourceRawJson(row.sourceRawJson);
   const adapted = performanceSourceContext(
     {
       ...row,
@@ -494,7 +497,7 @@ function progressObservation(
       playContext: row.playContext ?? "unknown",
       shotPlayContext: row.shotPlayContext ?? "unknown",
       shotCategory: row.shotCategory ?? "",
-      sourceRawJson: raw,
+      sourceRawJson: row.sourceRawJson ?? {},
       dataConfidence: row.dataConfidence ?? {},
     },
     equipment,
@@ -514,9 +517,10 @@ function progressObservation(
   const strike = (raw.__lmwtStrikeClassification ?? raw["Strike Classification"])
     ?.trim()
     .toLowerCase();
-  const environment = row.weather?.conditions?.trim();
-  const wind = row.weather?.wind?.trim();
-  const temperature = row.weather?.temperature?.trim();
+  const weather = normaliseSourceRawJson(row.weather);
+  const environment = weather.conditions?.trim();
+  const wind = weather.wind?.trim();
+  const temperature = weather.temperature?.trim();
   const conditions =
     raw.__lmwt_conditionsKey?.trim() ||
     (environment && wind && temperature
