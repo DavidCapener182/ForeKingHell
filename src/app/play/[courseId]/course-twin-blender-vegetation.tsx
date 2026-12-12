@@ -61,6 +61,15 @@ async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): P
           ? object.material
           : [object.material]) {
           if (material instanceof THREE.MeshStandardMaterial) {
+            if (asset === "fescue") {
+              material.side = THREE.DoubleSide;
+              material.emissive.setRGB(0.05, 0.075, 0.018);
+            }
+            if (asset === "park_oak" && material.map) {
+              material.emissiveMap = material.map;
+              material.emissive.setRGB(0.85, 0.72, 0.36);
+              material.alphaTest = 0.36;
+            }
             // Preserve exported opaque bark/paint/glass behaviour. Only cutout
             // foliage needs double-sided rendering and an alpha shadow mask.
             const cutout = material.alphaTest > 0 || /leaf|leaves|foliage/i.test(material.name);
@@ -106,7 +115,8 @@ export function BlenderVegetation({
   high,
   fallback,
 }: {
-  asset: "tree_small_02" | "shrub_04" | "rough_grass" | "palm" | "parked_car";
+  asset:
+    "fescue" | "park_oak" | "tree_small_02" | "shrub_04" | "rough_grass" | "palm" | "parked_car";
   instances: SceneryInstance[];
   high: boolean;
   fallback: (instances: SceneryInstance[]) => ReactNode;
@@ -147,7 +157,7 @@ export function BlenderVegetation({
   }, [asset, high]);
   useFrame(({ camera, size }, delta) => {
     elapsed.current += delta;
-    if (elapsed.current < 0.35 || !library) return;
+    if (asset === "fescue" || elapsed.current < 0.35 || !library) return;
     elapsed.current = 0;
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(matrix);
@@ -184,14 +194,23 @@ export function BlenderVegetation({
         },
         decorativeOnly: true,
         source:
-          asset === "rough_grass" || asset === "palm" || asset === "parked_car"
+          asset === "park_oak" ||
+          asset === "fescue" ||
+          asset === "rough_grass" ||
+          asset === "palm" ||
+          asset === "parked_car"
             ? "Original Blender procedural model"
             : "Poly Haven CC0",
         inferredPlacement: true,
       }}
     >
-      {fallback(valid ? partition.far.map((i) => instances[i]) : instances)}
-      {valid
+      {asset === "fescue" && library
+        ? library[high ? "near" : "mid"].map((part, i) => (
+            <ModelInstances key={i} part={part} vehicles={false} instances={instances} />
+          ))
+        : null}
+      {asset !== "fescue" && fallback(valid ? partition.far.map((i) => instances[i]) : instances)}
+      {valid && asset !== "fescue"
         ? (["near", "mid"] as const).map((lod) =>
             library[lod].map((part, index) => (
               <ModelInstances
@@ -229,7 +248,9 @@ function ModelInstances({
       ref.current!.setMatrixAt(i, transform.matrix);
       if (vehicles && !Array.isArray(part.material) && part.material.name === "paint")
         colour.setHex([0xe3e2dc, 0x899198, 0x354b60, 0x833a34, 0x404449, 0x576968][p.variant % 6]);
-      else colour.setRGB(1 + p.tint * 0.045, 1 + p.tint * 0.03, 1 + p.tint * 0.025);
+      else if (!Array.isArray(part.material) && part.material.name === "Grass")
+        colour.setRGB(1 + p.tint * 0.36, 1 + p.tint * 0.18, 1 - p.tint * 0.15);
+      else colour.setRGB(1 + p.tint * 0.17, 1 + p.tint * 0.09, 1 - p.tint * 0.09);
       ref.current!.setColorAt(i, colour);
     });
     ref.current.instanceMatrix.needsUpdate = true;
