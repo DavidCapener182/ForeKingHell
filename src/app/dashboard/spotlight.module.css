@@ -1,0 +1,212 @@
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+}
+.focus,
+.chart {
+  min-width: 0;
+  border-radius: 1.375rem;
+  box-shadow: var(--surface-shadow-soft);
+}
+.focus {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: #092c22;
+  color: #fffef6;
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+  overflow-wrap: anywhere;
+  min-height: 18rem;
+  container-type: inline-size;
+}
+.focus::before,
+.focus::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.focus::before {
+  background: url("/assets/landing/practice-job.avif") center 43% / cover;
+}
+.focus[data-round="true"]::before {
+  background-image: url("/assets/landing/course-twin-hole.avif");
+}
+.focus::after {
+  background:
+    linear-gradient(95deg, #041e18b8, #051a121a 95%),
+    linear-gradient(0deg, #031a12e8, transparent 86%);
+}
+.label,
+.cta,
+.bag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.label {
+  margin-bottom: auto;
+  color: #e3fa85;
+  font-size: 0.75rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  padding-bottom: 2rem;
+}
+.focus h2 {
+  font: 700 clamp(2.2rem, 10.5cqi, 4rem)/0.99 var(--font-display-source, sans-serif);
+  letter-spacing: -0.018em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.detail {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.focus .cta {
+  margin-top: 1.4rem;
+  border-radius: 2rem;
+  min-height: 2.875rem;
+  padding: 0.6rem 1.2rem;
+  background: #e4f98c;
+  color: #092b21;
+}
+.cta:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.chart {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 1.125rem 1.25rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+}
+.chartTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chartTop h2 {
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: -0.035em;
+}
+.chartTop [role="tab"][aria-selected="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.legend {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  margin-bottom: 0.375rem;
+}
+.legend a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.rows {
+  display: grid;
+  grid-auto-rows: 1fr;
+  align-items: center;
+}
+.rows a {
+  display: grid;
+  align-items: center;
+  gap: 0.65rem;
+  grid-template-columns: 3.6rem minmax(0, 1fr) 4.6rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.rows[data-gaps="true"] a {
+  grid-template-columns: 6rem minmax(0, 1fr) 4.6rem;
+}
+.rows strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rows small {
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.track,
+.track span {
+  display: block;
+  height: 0.65rem;
+  border-radius: 1rem;
+  background: var(--muted);
+}
+.track span {
+  transform-origin: left;
+  background: linear-gradient(
+    90deg,
+    var(--primary),
+    color-mix(in srgb, var(--primary) 45%, #74c893)
+  );
+}
+.rows[data-gaps="true"] .track span {
+  background: linear-gradient(90deg, #265e91, #48acc2);
+}
+.bag {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  min-height: 2.75rem;
+  justify-content: space-between;
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track span {
+    animation: grow 0.72s var(--ease-smooth-out, ease-out) backwards;
+  }
+  .focus::before {
+    animation: settle 1.3s ease-out backwards;
+  }
+  .cta svg,
+  .bag svg,
+  .track {
+    transition: transform 0.24s ease;
+  }
+  .cta:hover svg,
+  .cta:focus-visible svg {
+    transform: translateX(4px);
+  }
+  .bag:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .rows a:is(:hover, :focus-visible) .track {
+    transform: scaleY(1.35);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(1.09);
+  }
+}
+@media (forced-colors: active) {
+  .track span {
+    background: CanvasText;
+  }
+  .focus::before,
+  .focus::after {
+    display: none;
+  }
+}

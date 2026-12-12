@@ -74,6 +74,7 @@ export function CompanionAppShell({
     <div
       data-mobile-platform="apple"
       data-app-surface="companion"
+      data-golf-area={pathname.split("/")[1]}
       data-mobile-immersive-shell={immersive ? "course-twin" : undefined}
       data-companion-hero-shell={heroRoute ? "true" : undefined}
       className={cn(

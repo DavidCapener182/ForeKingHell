@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionChartScale } from "./session-chart-scale";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -166,9 +167,14 @@ export function TodayClubTrends({
     observer.observe(element);
     return () => observer.disconnect();
   }, [club?.id, selection.unavailable, hasReadings]);
-  // Always include zero; the full metric scale avoids exaggerating small changes.
-  const min = Math.min(0, ...nonMissing);
-  const max = Math.max(metricKey === "smashFactor" ? 0.1 : 1, ...nonMissing) * 1.1;
+  const [fit, setFit] = useState(false);
+  const zoomed = fit && nonMissing.length > 1;
+  const { min, max } = sessionChartScale(
+    nonMissing,
+    rolling ? rollingValues : [],
+    metric.digits,
+    zoomed,
+  );
   const left = 52;
   const right = chartSize.width - 28;
   const top = 24;
@@ -230,18 +236,66 @@ export function TodayClubTrends({
       className="grid w-full scroll-mt-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6"
       aria-label="Shared club progress"
     >
-      <div aria-live="polite" data-progress-answer>
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {mode === "today" ? "Selected practice upload" : "Recent practice sessions"}
-        </p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight">Club trends</h2>
-        <p className="mt-2 text-sm font-medium">{answer}</p>
-        {club && sessionId && !selection.unavailable && (
-          <p className="mt-1 text-sm text-muted-foreground">{sessionTradeoffs(club, sessionId)}</p>
+      <div className="grid min-w-0 items-center gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
+        <div aria-live="polite" data-progress-answer>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {mode === "today" ? "Selected practice upload" : "Recent practice sessions"}
+          </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight">Club trends</h2>
+          <p className="mt-2 text-sm font-medium">{answer}</p>
+          {club && sessionId && !selection.unavailable && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {sessionTradeoffs(club, sessionId)}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            Compare the same club across sessions. Read small samples alongside the shot counts.
+          </p>
+        </div>
+        {physicalClubs.length > 0 && (
+          <div className="grid min-w-0 gap-1.5 sm:max-w-lg">
+            <label htmlFor="progress-club-picker" className="text-sm font-semibold">
+              Club to compare
+            </label>
+            <Select
+              value={club?.clubId ?? ""}
+              onValueChange={(id) => {
+                const next = latestSeries(clubs, id);
+                if (next) chooseClub(next);
+              }}
+            >
+              <SelectTrigger
+                id="progress-club-picker"
+                className="h-auto min-h-11 w-full whitespace-normal text-left"
+              >
+                <SelectValue placeholder="Choose a club">
+                  <span className="whitespace-normal break-words">{club?.label}</span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-2rem)]">
+                {clubFamilies.map((family) => {
+                  const choices = physicalClubs.filter((item) => item.family === family);
+                  return (
+                    choices.length > 0 && (
+                      <SelectGroup key={family}>
+                        <SelectLabel>{family}</SelectLabel>
+                        {choices.map((item) => (
+                          <SelectItem
+                            key={item.clubId}
+                            value={item.clubId}
+                            className="min-h-11 whitespace-normal"
+                          >
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
         )}
-        <p className="mt-1 text-xs text-muted-foreground">
-          Compare the same club across sessions. Read small samples alongside the shot counts.
-        </p>
       </div>
       {history === "failed" && (
         <div role="alert" className="rounded-lg border p-3 text-sm">
@@ -255,50 +309,6 @@ export function TodayClubTrends({
         <p role="status" className="text-sm">
           {invalidSessionCount} uploads omitted because their recorded session timestamp is invalid.
         </p>
-      )}
-      {physicalClubs.length > 0 && (
-        <div className="grid min-w-0 gap-1.5 sm:max-w-lg">
-          <label htmlFor="progress-club-picker" className="text-sm font-semibold">
-            Club to compare
-          </label>
-          <Select
-            value={club?.clubId ?? ""}
-            onValueChange={(id) => {
-              const next = latestSeries(clubs, id);
-              if (next) chooseClub(next);
-            }}
-          >
-            <SelectTrigger
-              id="progress-club-picker"
-              className="h-auto min-h-11 w-full whitespace-normal text-left"
-            >
-              <SelectValue placeholder="Choose a club">
-                <span className="whitespace-normal break-words">{club?.label}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className="max-w-[calc(100vw-2rem)]">
-              {clubFamilies.map((family) => {
-                const choices = physicalClubs.filter((item) => item.family === family);
-                return (
-                  choices.length > 0 && (
-                    <SelectGroup key={family}>
-                      <SelectLabel>{family}</SelectLabel>
-                      {choices.map((item) => (
-                        <SelectItem
-                          key={item.clubId}
-                          value={item.clubId}
-                          className="min-h-11 whitespace-normal"
-                        >
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </div>
       )}
       <Tabs
         value={metricKey}
@@ -385,18 +395,26 @@ export function TodayClubTrends({
                 </label>
               )}
             </div>
-          </details>
-          {comparison && !selection.unavailable ? (
-            <>
-              <p className="text-xs text-muted-foreground">
-                {metric.description} · {provenance(club!)}
+            {club && !selection.unavailable && (
+              <p className="mb-3 text-xs text-muted-foreground">
+                {metric.description} · {provenance(club)}
                 {metric.clubEvidence ? ` · ${evidence} club data` : ""}. Provider does not establish
                 unchanged device identity.
-                {club?.playContext === "unknown"
-                  ? " Practice context is unrecorded; comparability is limited."
-                  : ""}
               </p>
-              <dl data-progress-cards className="grid min-w-0 gap-3 sm:grid-cols-3">
+            )}
+          </details>
+          {club?.playContext === "unknown" && !selection.unavailable && (
+            <p className="text-xs text-muted-foreground">
+              Practice context is unrecorded. Comparability is limited.
+            </p>
+          )}
+          {comparison && !selection.unavailable ? (
+            <>
+              <dl
+                key={club?.clubId + metricKey + sessionId}
+                data-progress-cards
+                className="grid min-w-0 gap-3 sm:grid-cols-3"
+              >
                 {(
                   [
                     ["Current", comparison.a, comparison.current],
@@ -459,6 +477,17 @@ export function TodayClubTrends({
                   />
                   3-session rolling average
                 </label>
+                {nonMissing.length > 1 && (
+                  <Button
+                    type="button"
+                    className="min-h-11 sm:ml-auto"
+                    variant={zoomed ? "default" : "outline"}
+                    aria-pressed={zoomed}
+                    onClick={() => setFit(!fit)}
+                  >
+                    Fit to readings
+                  </Button>
+                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {points.length} of {windowSize} requested sessions
@@ -468,8 +497,8 @@ export function TodayClubTrends({
                     : " · fewer sessions in the available history"
                   : ""}
                 . {history === "bounded" ? "Earlier uploads may fall outside this history." : ""}{" "}
-                Europe/London · vertical axis includes zero ({metric.unit || "ratio"}). Missing
-                readings leave breaks.
+                Europe/London · {zoomed ? "zoomed to readings" : "vertical axis includes zero"} (
+                {metric.unit || "ratio"}). Missing readings leave breaks.
               </p>
               {nonMissing.length ? (
                 <div className="overflow-hidden rounded-xl border border-border bg-background">
@@ -531,7 +560,7 @@ export function TodayClubTrends({
                           </text>
                         </g>
                       ))}
-                      <path d={areaPath} fill={`url(#${gradientId})`} />
+                      {!zoomed && <path d={areaPath} fill={`url(#${gradientId})`} />}
                       {focusedIndex >= 0 && values[focusedIndex] !== null && (
                         <line
                           x1={x(focusedIndex)}
@@ -544,6 +573,7 @@ export function TodayClubTrends({
                         />
                       )}
                       <path
+                        key={club.clubId + metricKey + windowSize + String(zoomed)}
                         data-session-path
                         d={path(values)}
                         fill="none"

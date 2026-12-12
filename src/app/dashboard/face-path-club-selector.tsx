@@ -218,7 +218,7 @@ function DeliveryAngles({
   return (
     <Card className="gap-0 py-0 shadow-none">
       <CardContent className="p-4">
-        <dl className="divide-y">
+        <dl data-delivery-angles className="divide-y">
           {readings.map(({ label, value, reference }) => (
             <div
               key={label}
@@ -232,8 +232,10 @@ function DeliveryAngles({
                 <span className="absolute inset-y-[-3px] left-1/2 w-px bg-foreground/60" />
                 {value !== null && (
                   <span
+                    key={value}
                     className="absolute inset-y-0 rounded-sm bg-primary"
                     style={{
+                      transformOrigin: value < 0 ? "right" : "left",
                       left: `${50 + (Math.min(0, value) / extent) * 50}%`,
                       width: `${(Math.abs(value) / extent) * 50}%`,
                     }}
