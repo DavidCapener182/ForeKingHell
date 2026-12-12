@@ -5,7 +5,10 @@ import type {
 
 const HIGH_DETAIL_MAXIMUM_DIMENSION = 4096;
 
-export function courseTwinHighDetailImageSize(bounds: CourseTwinGeographicBounds) {
+export function courseTwinHighDetailImageSize(
+  bounds: CourseTwinGeographicBounds,
+  dimension: 3072 | 4096 = HIGH_DETAIL_MAXIMUM_DIMENSION,
+) {
   const longitudeSpan = bounds.maxLongitude - bounds.minLongitude;
   const latitudeSpan = bounds.maxLatitude - bounds.minLatitude;
   if (
@@ -22,17 +25,20 @@ export function courseTwinHighDetailImageSize(bounds: CourseTwinGeographicBounds
   const aspectRatio = longitudeSpan / latitudeSpan;
   return aspectRatio >= 1
     ? {
-        width: HIGH_DETAIL_MAXIMUM_DIMENSION,
-        height: Math.max(1, Math.round(HIGH_DETAIL_MAXIMUM_DIMENSION / aspectRatio)),
+        width: dimension,
+        height: Math.max(1, Math.round(dimension / aspectRatio)),
       }
     : {
-        width: Math.max(1, Math.round(HIGH_DETAIL_MAXIMUM_DIMENSION * aspectRatio)),
-        height: HIGH_DETAIL_MAXIMUM_DIMENSION,
+        width: Math.max(1, Math.round(dimension * aspectRatio)),
+        height: dimension,
       };
 }
 
-export function courseTwinEsriImageryUrl(bounds: CourseTwinGeographicBounds) {
-  const size = courseTwinHighDetailImageSize(bounds);
+export function courseTwinEsriImageryUrl(
+  bounds: CourseTwinGeographicBounds,
+  dimension: 3072 | 4096 = HIGH_DETAIL_MAXIMUM_DIMENSION,
+) {
+  const size = courseTwinHighDetailImageSize(bounds, dimension);
   if (!size) return null;
 
   const url = new URL(
@@ -63,4 +69,11 @@ export function courseTwinHighDetailRuntimeUrl(courseId: string, imagery: Course
 export function courseTwinCanUseEsriDetail(imagery: CourseTwinImageryAsset) {
   const source = `${imagery.url} ${imagery.attribution}`.toLowerCase();
   return source.includes("esri") || source.includes("arcgis");
+}
+
+export function balancedImageryUrl(courseId: string, imagery: CourseTwinImageryAsset) {
+  const url = courseTwinHighDetailRuntimeUrl(courseId, imagery);
+  return url && Math.max(imagery.pixelWidth ?? 0, imagery.pixelHeight ?? 0) < 3072
+    ? url + "?quality=balanced"
+    : null;
 }

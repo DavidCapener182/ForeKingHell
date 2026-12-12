@@ -6,10 +6,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ courseId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ courseId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -23,7 +20,10 @@ export async function GET(
     return Response.json({ error: "No compatible high-detail source" }, { status: 422 });
   }
 
-  const imageryUrl = courseTwinEsriImageryUrl(imagery.geographicBounds);
+  const imageryUrl = courseTwinEsriImageryUrl(
+    imagery.geographicBounds,
+    new URL(request.url).searchParams.get("quality") === "balanced" ? 3072 : 4096,
+  );
   if (!imageryUrl) {
     return Response.json({ error: "Course Twin imagery bounds are invalid" }, { status: 422 });
   }

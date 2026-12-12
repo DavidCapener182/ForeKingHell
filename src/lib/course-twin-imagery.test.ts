@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  balancedImageryUrl,
   courseTwinEsriImageryUrl,
   courseTwinHighDetailRuntimeUrl,
 } from "@/lib/course-twin-imagery";
@@ -94,4 +95,20 @@ describe("Bootle Course Twin imagery", () => {
       ).toMatch(/^(4096,\d+|\d+,4096)$/);
     }
   });
+});
+
+it("limits Balanced detail to a 3072px long edge and skips large source images", () => {
+  const {
+    course,
+    terrain: { imagery },
+  } = aintreePackage;
+  const balanced = courseTwinEsriImageryUrl(imagery.geographicBounds, 3072);
+  expect(balanced?.searchParams.get("size")).toMatch(/^3072,\d+$/);
+  expect(balancedImageryUrl(course.id, imagery)).toBe(
+    `/api/course-twins/${course.id}/imagery?quality=balanced`,
+  );
+  expect(balancedImageryUrl(course.id, { ...imagery, pixelWidth: 3072 })).toBeNull();
+  expect(
+    balancedImageryUrl(course.id, { ...imagery, attribution: "local", url: "/image.jpg" }),
+  ).toBeNull();
 });

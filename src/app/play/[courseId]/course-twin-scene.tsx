@@ -24,6 +24,7 @@ import {
   type CourseContext,
 } from "./course-twin-buildings";
 import { BlenderVegetation } from "./course-twin-blender-vegetation";
+import { surroundingCanopy } from "@/lib/course-twin-surroundings";
 import { buildTreeInstances, buildBushInstances } from "@/lib/course-twin-vegetation-placement";
 import { sceneryClearOfPlay } from "@/lib/course-twin-scenery";
 import { CourseTwinVisualProbe } from "./course-twin-visual-probe";
@@ -155,7 +156,7 @@ import {
   decodeCourseTwinHeightmap,
   type CourseTwinTerrainSampler,
 } from "@/lib/course-twin-terrain";
-import { courseTwinHighDetailRuntimeUrl } from "@/lib/course-twin-imagery";
+import { balancedImageryUrl, courseTwinHighDetailRuntimeUrl } from "@/lib/course-twin-imagery";
 import type {
   CourseTwinStrategyClub,
   CourseTwinStrategyDocument,
@@ -5724,6 +5725,7 @@ function CourseWorld({
         ))}
       {
         <InstancedVegetation
+          referenceUrl={manifest.terrain.imagery?.url}
           hole={selectedHole}
           context={context}
           tropical={manifest.course.country === "Dominican Republic"}
@@ -5890,6 +5892,7 @@ function Terrain({
         holes={manifest.holes}
         asset={asset}
         samples={samples}
+        highDetailImageryUrl={balancedImageryUrl(manifest.course.id, imagery)}
         imageryUrl={imagery.url}
         features={manifest.features}
         onAimPoint={onAimPoint}
@@ -5908,7 +5911,25 @@ function Terrain({
   );
 }
 
+// Restore local contrast lost to mip filtering without sharpening the horizon.
+// Limit the correction in linear light to avoid bright outlines along dark banks.
+const aerialDetailShader = `
+vec3 aerialDetail(vec3 base, vec2 coord){
+  vec2 footprint=fwidth(coord)*vec2(textureSize(map,0));
+  float lod=log2(max(1.,min(footprint.x,footprint.y)));
+  vec3 localMean=textureLod(map,coord,lod+1.65).rgb;
+  vec3 limit=.32*base+.008;
+  float strength = 1. - smoothstep(2.,12.,max(footprint.x,footprint.y));
+  vec3 sharp=clamp(base+clamp((base-localMean)*.72,-limit,limit)*strength,0.,1.);
+  // Lift baked-in near-black shadows towards sky light, especially at grazing angles.
+  float shade=1.-smoothstep(.01,.13,dot(sharp,vec3(.21,.72,.07)));
+  return sharp+vec3(.018,.043,.048)*shade;
+
+}
+`;
+
 function BalancedTerrain({
+  highDetailImageryUrl,
   holes,
   asset,
   samples,
@@ -5916,6 +5937,7 @@ function BalancedTerrain({
   features,
   onAimPoint,
 }: {
+  highDetailImageryUrl: string | null;
   holes: CourseTwinHole[];
   asset: NonNullable<CourseTwinManifest["terrain"]["heightmap"]>;
   samples: Float32Array;
@@ -5924,6 +5946,19 @@ function BalancedTerrain({
   onAimPoint: ((point: CourseTwinPoint) => void) | null;
 }) {
   const loadedTexture = useTexture(imageryUrl);
+  const sourceImage = loadedTexture.image as HTMLImageElement;
+  const gl = useThree((state) => state.gl);
+  const saveData =
+    typeof navigator !== "undefined" &&
+    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const highDetailTexture = useProgressiveCourseImagery(
+    !saveData &&
+      gl.capabilities.maxTextureSize >= 3072 &&
+      Math.max(sourceImage.width, sourceImage.height) < 3072
+      ? highDetailImageryUrl
+      : null,
+    gl,
+  );
   const directions = useMemo(
     () => createMowingDirections(features, holes, asset.localBounds),
     [features, holes, asset.localBounds],
@@ -5943,10 +5978,10 @@ function BalancedTerrain({
   const texture = useMemo(() => {
     const copy = loadedTexture.clone();
     copy.colorSpace = THREE.SRGBColorSpace;
-    copy.anisotropy = 2;
+    copy.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
     copy.needsUpdate = true;
     return copy;
-  }, [loadedTexture]);
+  }, [loadedTexture, gl]);
   const geometry = useMemo(() => {
     const grid = courseTwinTerrainRenderGrid(asset, samples);
     const mesh = new THREE.BufferGeometry();
@@ -5973,7 +6008,7 @@ function BalancedTerrain({
       }
     >
       <meshStandardMaterial
-        map={texture}
+        map={highDetailTexture ?? texture}
         roughness={0.96}
         metalness={0}
         onBeforeCompile={(shader) => {
@@ -5988,12 +6023,14 @@ function BalancedTerrain({
           shader.uniforms.contextMask = { value: masks.water };
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_pars_fragment>",
-            "#include <map_pars_fragment>\nuniform sampler2D grainDirection; uniform vec2 groundSize; uniform sampler2D surfaceMask;\nuniform sampler2D contextMask;",
+            "#include <map_pars_fragment>\nuniform sampler2D grainDirection; uniform vec2 groundSize; uniform sampler2D surfaceMask;\nuniform sampler2D contextMask;" +
+              aerialDetailShader,
           );
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_fragment>",
             `
             #include <map_fragment>
+            diffuseColor.rgb=aerialDetail(diffuseColor.rgb,vMapUv);
             vec3 weights = texture2D(surfaceMask, vMapUv).rgb;
             vec2 contextWeights = texture2D(contextMask, vMapUv).rg;
             float mappedRough = texture2D(contextMask,vMapUv).b * (1.0-max(weights.r,max(weights.g,weights.b)));
@@ -6016,7 +6053,7 @@ function BalancedTerrain({
           `,
           );
         }}
-        customProgramCacheKey={() => "course-balanced-distinct-grasses-v3"}
+        customProgramCacheKey={() => "course-balanced-surroundings-v4"}
       />
     </mesh>
   );
@@ -6269,6 +6306,7 @@ uniform sampler2D courseSurfaceRoughnessAtlas;
 uniform sampler2D courseMowingDirections;
 uniform float courseEnhanced;
 uniform vec2 courseTerrainSize;
+${aerialDetailShader}
 uniform vec4 courseSurfaceTileSize;`,
           );
           shader.fragmentShader = shader.fragmentShader.replace(
@@ -6306,13 +6344,14 @@ uniform vec4 courseSurfaceTileSize;`,
   );
   vec3 greenSurfaceColour = clamp((greenColour - vec3(0.47)) * 1.14 + vec3(0.47), 0.0, 1.0);
   vec3 bunkerSurfaceColour = clamp((bunkerColour - vec3(0.63)) * 1.42 + vec3(0.63), 0.0, 1.0);
+  aerialColour.rgb=aerialDetail(aerialColour.rgb,vMapUv);
   float aerialLuma = dot(aerialColour.rgb, vec3(0.2126, 0.7152, 0.0722));
   vec3 gradedAerial = mix(vec3(aerialLuma), aerialColour.rgb, 0.72) * vec3(1.14, 1.09, 0.98);
   gradedAerial = pow(clamp((gradedAerial - 0.5) * 1.02 + 0.518, 0.0, 1.0), vec3(0.9));
   vec3 courseColour = mix(
     gradedAerial,
     mix(roughSurfaceColour * vec3(0.88, 0.91, 0.79), vec3(0.18, 0.225, 0.095) * (0.72 + dot(roughColour, vec3(0.2126, 0.7152, 0.0722)) * 0.9), 0.64),
-    roughWeight * mix(0.48, 0.68, surfaceDetailNearness)
+    roughWeight * mix(0.06, mix(0.48, 0.68, surfaceDetailNearness), mappedGround)
   );
   courseColour = mix(courseColour, vec3(0.075,0.148,0.042) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
   courseColour = mix(
@@ -6499,7 +6538,7 @@ uniform vec4 courseSurfaceTileSize;`,
   roughnessFactor *= mix(1.0, courseSurfaceRoughness, 1.0 - smoothstep(25.0, 100.0, length(vViewPosition)));`,
           );
         }}
-        customProgramCacheKey={() => "course-twin-terrain-splat-v10-linear-fine-turf"}
+        customProgramCacheKey={() => "course-twin-terrain-splat-v11-surroundings"}
       />
     </mesh>
   );
@@ -6898,7 +6937,55 @@ type VegetationInstance = {
   rotation: number;
 };
 
+function SurroundingWoods({
+  url,
+  texture,
+  birch,
+  hole,
+  bounds,
+  clear,
+  terrain,
+}: {
+  url: string;
+  texture: THREE.Texture;
+  birch: THREE.Texture | null;
+  hole: CourseTwinHole;
+  bounds: CourseTwinManifest["bounds"];
+  clear: (x: number, z: number) => boolean;
+  terrain: CourseTwinTerrainSampler;
+}) {
+  const reference = useTexture(url);
+  const image = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 640;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    try {
+      ctx.drawImage(reference.image as HTMLImageElement, 0, 0, 640, 640);
+      return ctx.getImageData(0, 0, 640, 640);
+    } catch {
+      return null;
+    }
+  }, [reference]);
+  const plants = useMemo(
+    () => (image ? surroundingCanopy(image, bounds, hole, clear, terrain) : []),
+    [image, bounds, hole, clear, terrain],
+  );
+  const [broad, narrow] = useMemo(
+    () =>
+      birch ? [plants.filter((t) => !t.variant), plants.filter((t) => t.variant)] : [plants, []],
+    [plants, birch],
+  );
+  return (
+    <>
+      <InstancedVegetationBillboard texture={texture} aspect={1.04} instances={broad} />
+      {birch && <InstancedVegetationBillboard texture={birch} aspect={0.78} instances={narrow} />}
+    </>
+  );
+}
+
 function InstancedVegetation({
+  referenceUrl,
   hole,
   context,
   tropical,
@@ -6908,6 +6995,7 @@ function InstancedVegetation({
   sampleTerrain,
   renderQuality,
 }: {
+  referenceUrl?: string;
   hole: CourseTwinHole;
   context: CourseContext | null;
   tropical: boolean;
@@ -7115,9 +7203,25 @@ function InstancedVegetation({
     return geo;
   }, [trees, groves, undergrowth, sampleTerrain]);
   useEffect(() => () => contact.dispose(), [contact]);
-  if (!trees.length && !bushes.length && !meadow.length) return null;
+  const backdrop =
+    enhanced &&
+    referenceUrl &&
+    !tropical &&
+    !features.some((f) => f.type === "trees") &&
+    oakTexture;
   return (
     <group>
+      {backdrop && referenceUrl && (
+        <SurroundingWoods
+          url={referenceUrl}
+          texture={backdrop}
+          birch={birch}
+          hole={hole}
+          bounds={terrainBounds}
+          clear={clear}
+          terrain={sampleTerrain}
+        />
+      )}
       <mesh geometry={contact} raycast={() => null}>
         <meshBasicMaterial
           vertexColors
