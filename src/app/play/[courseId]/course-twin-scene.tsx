@@ -17,7 +17,7 @@ import { courseTwinVisualFeatures } from "@/lib/course-twin-visual-features";
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
 import { createCourseTwinRenderSampler } from "@/lib/course-twin-render-sampler";
 import { CourseTwinRoads } from "./course-twin-roads";
-import { fairwayMeadow, meadowClearance } from "@/lib/course-twin-meadow";
+import { fairwayMeadow, meadowClearance, clearsTeeView } from "@/lib/course-twin-meadow";
 import {
   CourseTwinBuildings,
   useCourseTwinContext,
@@ -6931,7 +6931,10 @@ function InstancedVegetation({
     () =>
       buildTreeInstances(features, holes, terrainBounds, sampleTerrain)
         .filter(
-          (instance) => clear(instance.x, instance.z) && sceneryClearOfPlay(instance, features),
+          (instance) =>
+            clearsTeeView(instance, holes, GOLFER_TEE_CAMERA.behindDistance) &&
+            clear(instance.x, instance.z) &&
+            sceneryClearOfPlay(instance, features),
         )
         .slice(0, renderQuality === "high" ? 650 : 280),
     [features, holes, renderQuality, sampleTerrain, terrainBounds, clear],
@@ -6963,6 +6966,7 @@ function InstancedVegetation({
       .slice(0, limit)
       .filter(
         (tree) =>
+          clearsTeeView(tree, holes, GOLFER_TEE_CAMERA.behindDistance) &&
           clear(tree.x, tree.z) &&
           tree.x > terrainBounds.minX &&
           tree.x < terrainBounds.maxX &&
@@ -6970,7 +6974,7 @@ function InstancedVegetation({
           tree.z < terrainBounds.maxZ &&
           sceneryClearOfPlay(tree, features),
       );
-  }, [tropical, trees, renderQuality, sampleTerrain, terrainBounds, features, clear]);
+  }, [tropical, trees, holes, renderQuality, sampleTerrain, terrainBounds, features, clear]);
   const bushes = useMemo(
     () =>
       buildBushInstances(features, holes, terrainBounds, sampleTerrain)
@@ -6999,8 +7003,47 @@ function InstancedVegetation({
             });
         }
       }
-    return plants;
-  }, [bushes, tropical, groves, clear, features, sampleTerrain]);
+    // Cluster low planting at the corners, keeping doors and paved areas clear.
+    if (!tropical && context) {
+      let count = 0;
+      for (const { ring, heightInferred } of context.buildings) {
+        if (count >= 640) break;
+        if (!heightInferred || ring.length !== 4) continue;
+        for (const i of [0, 1, 2, 3]) {
+          const [a, b] = ring[i],
+            [u, v] = ring[(i + 2) % 4];
+          const distance = Math.hypot(a - u, b - v);
+          if (distance < 6 || distance > 24) continue;
+          const angle = Math.atan2(b - v, a - u);
+          for (const shift of [-0.55, 0.12, 0.73]) {
+            const x = a + 1.5 * Math.cos(angle + shift),
+              z = b + 1.5 * Math.sin(angle + shift);
+            if (
+              !clear(x, z) ||
+              !clear(x + 1, z) ||
+              !clear(x - 1, z) ||
+              !clear(x, z + 1) ||
+              !clear(x, z - 1)
+            )
+              continue;
+            plants.push({
+              x,
+              z,
+              y: sampleTerrain(x, z),
+              height: 1.32 + 0.6 * Math.cos(a + b + shift),
+              widthScale: 1.4,
+              rotation: angle + shift,
+              variant: 0,
+              tint: Math.cos(a),
+            });
+            count++;
+          }
+        }
+      }
+    }
+    // The hawthorn cutout has transparent space below its lowest leaves.
+    return plants.map((p) => ({ ...p, y: p.y - p.height * 0.23 }));
+  }, [bushes, tropical, groves, clear, features, sampleTerrain, context]);
   const grass = useMemo(
     () =>
       bushes
@@ -7045,7 +7088,7 @@ function InstancedVegetation({
     const vertices: number[] = [],
       alpha: number[] = [],
       indices: number[] = [];
-    for (const plant of [...trees, ...groves, ...bushes]) {
+    for (const plant of [...trees, ...groves, ...undergrowth]) {
       const origin = vertices.length / 3;
       const radius = plant.height * 0.47;
       for (let k = 0; k < 3; k++) {
@@ -7069,7 +7112,7 @@ function InstancedVegetation({
     geo.setAttribute("color", new THREE.Float32BufferAttribute(alpha, 4));
     geo.setIndex(indices);
     return geo;
-  }, [trees, groves, bushes, sampleTerrain]);
+  }, [trees, groves, undergrowth, sampleTerrain]);
   useEffect(() => () => contact.dispose(), [contact]);
   if (!trees.length && !bushes.length && !meadow.length) return null;
   return (

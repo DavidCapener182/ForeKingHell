@@ -124,3 +124,23 @@ export function fairwayMeadow(
   }
   return tufts;
 }
+
+// The default golfer camera sits behind the tee. Protect the entire sightline,
+// including the width of the crown rather than only the trunk position.
+export function clearsTeeView(
+  tree: Pick<SceneryInstance, "x" | "z" | "height" | "widthScale">,
+  holes: CourseTwinHole[],
+  behind: number,
+) {
+  const radius = 2 + tree.height * Math.max(0.65, tree.widthScale * 0.75);
+  return holes.every(({ tee, green }) => {
+    const x = tree.x - tee[0],
+      z = tree.z - tee[2];
+    if (Math.abs(x) > behind + radius || Math.abs(z) > behind + radius) return true;
+    const dx = green[0] - tee[0],
+      dz = green[2] - tee[2];
+    const len = Math.hypot(dx, dz) || 1;
+    const t = Math.max(-behind, Math.min(0, (x * dx + z * dz) / len));
+    return Math.hypot(x - (t * dx) / len, z - (t * dz) / len) > radius;
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fairwayMeadow, meadowClearance } from "./course-twin-meadow";
+import { fairwayMeadow, meadowClearance, clearsTeeView } from "./course-twin-meadow";
 import type { CourseTwinFeature, CourseTwinHole } from "./course-twin-contract";
 
 const strip: CourseTwinFeature = {
@@ -76,4 +76,10 @@ describe("Parkland scenery", () => {
       ),
     ).toEqual([]);
   });
+});
+
+it("keeps crowns outside the view behind each tee", () => {
+  const oak = { x: 5, z: -13, height: 15, widthScale: 1 };
+  expect(clearsTeeView(oak, [hole], 14)).toBe(false);
+  expect(clearsTeeView({ ...oak, x: 25 }, [hole], 14)).toBe(true);
 });
