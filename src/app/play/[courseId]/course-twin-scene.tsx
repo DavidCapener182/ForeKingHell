@@ -24,6 +24,7 @@ import {
   type CourseContext,
 } from "./course-twin-buildings";
 import { BlenderVegetation } from "./course-twin-blender-vegetation";
+import { visualContour } from "@/lib/course-twin-contours";
 import { surroundingCanopy } from "@/lib/course-twin-surroundings";
 import { buildTreeInstances, buildBushInstances } from "@/lib/course-twin-vegetation-placement";
 import { sceneryClearOfPlay } from "@/lib/course-twin-scenery";
@@ -32,13 +33,7 @@ import { CourseTwinViewOptions } from "./course-twin-view-options";
 import { formatClubType } from "@/lib/club-format";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import {
-  AdaptiveDpr,
-  Line,
-  OrbitControls,
-  PerformanceMonitor,
-  useTexture,
-} from "@react-three/drei";
+import { Line, OrbitControls, PerformanceMonitor, useTexture } from "@react-three/drei";
 import {
   Suspense,
   createContext,
@@ -393,8 +388,8 @@ function CourseTwinAdaptiveQuality({
   renderQuality: Exclude<CourseTwinRenderQuality, "fallback">;
 }) {
   const setDpr = useThree((state) => state.setDpr);
-  const minDpr = renderQuality === "high" ? 1 : 0.75;
-  const maxDpr = renderQuality === "high" ? 1.75 : 1.25;
+  const minDpr = Math.min(1, window.devicePixelRatio || 1);
+  const maxDpr = Math.min(window.devicePixelRatio || 1, renderQuality === "high" ? 2 : 1.65);
 
   return (
     <PerformanceMonitor
@@ -404,9 +399,7 @@ function CourseTwinAdaptiveQuality({
         setDpr(THREE.MathUtils.lerp(minDpr, maxDpr, THREE.MathUtils.clamp(factor, 0, 1)))
       }
       onFallback={() => setDpr(minDpr)}
-    >
-      <AdaptiveDpr pixelated />
-    </PerformanceMonitor>
+    />
   );
 }
 
@@ -3525,14 +3518,14 @@ export function CourseTwinScene({
           <Canvas
             frameloop={isCompactViewport && mobileRenderingSuspended ? "never" : "always"}
             shadows={renderQuality === "high" ? "percentage" : "basic"}
-            dpr={renderQuality === "high" ? [1, 1.75] : [0.75, 1.25]}
+            dpr={renderQuality === "high" ? [1, 2] : [1, 1.65]}
             style={{
               cursor:
                 mode === "play" && !virtualShot && !virtualPuttReplay ? "crosshair" : "default",
             }}
             camera={{ position: [0, 180, 240], fov: 48, near: 0.5, far: 6000 }}
             gl={{
-              antialias: renderQuality === "high",
+              antialias: true,
               powerPreference: renderQuality === "high" ? "high-performance" : "low-power",
               toneMapping: THREE.ACESFilmicToneMapping,
               toneMappingExposure: 1.02,
@@ -5638,6 +5631,13 @@ function CourseWorld({
   renderQuality: Exclude<CourseTwinRenderQuality, "fallback">;
 }) {
   const { context, displayManifest } = sceneryData;
+  const visualManifest = useMemo(
+    () => ({
+      ...displayManifest,
+      features: courseTwinVisualFeatures(displayManifest.features).map(visualContour),
+    }),
+    [displayManifest],
+  );
   const planSurfaceAt = useMemo(
     () =>
       createCourseTwinSurfaceClassifier(
@@ -5693,7 +5693,7 @@ function CourseWorld({
       }
     >
       <Terrain
-        manifest={displayManifest}
+        manifest={visualManifest}
         samples={terrainSamples}
         onAimPoint={onAimPoint}
         renderQuality={renderQuality}
@@ -5709,7 +5709,7 @@ function CourseWorld({
         .map((surface) => (
           <PuttingSurfaceMesh key={surface.holeNumber} surface={surface} />
         ))}
-      {courseTwinVisualFeatures(displayManifest.features)
+      {visualManifest.features
         .filter(
           (f) =>
             f.type === "water" ||
@@ -6033,9 +6033,12 @@ function BalancedTerrain({
             diffuseColor.rgb=aerialDetail(diffuseColor.rgb,vMapUv);
             vec3 weights = texture2D(surfaceMask, vMapUv).rgb;
             vec2 contextWeights = texture2D(contextMask, vMapUv).rg;
-            float mappedRough = texture2D(contextMask,vMapUv).b * (1.0-max(weights.r,max(weights.g,weights.b)));
-            float textureVariation = 0.83 + clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.72,0.0,0.33);
-            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.076,0.151,0.046)*textureVariation,mappedRough*0.86);
+            // Paint the full ground layer first. Partly transparent fairways
+            // should reveal turf beneath them, never the source photograph.
+            float groundCoverage = texture2D(contextMask,vMapUv).b;
+            float mappedRough = groundCoverage * (1.0-max(weights.r,max(weights.g,weights.b)));
+            float textureVariation = 0.96 + clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.32,0.0,0.065);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.076,0.151,0.046)*textureVariation,groundCoverage);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128,0.265,0.077)*textureVariation, weights.r*0.995);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.34,0.115)*textureVariation, weights.g*0.96);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56,0.50,0.34)*textureVariation, weights.b*0.9);
@@ -6043,6 +6046,13 @@ function BalancedTerrain({
             vec2 ground = vMapUv * groundSize;
             float straw = sin(ground.x*.21+sin(ground.y*.16)*1.7)*sin(ground.y*.27+sin(ground.x*.38));
             diffuseColor.rgb *= 1. + mappedRough*vec3(.22,.14,.10)*straw;
+            // Stable metre-scale grain that fades before it starts to shimmer.
+            vec2 fibre = ground*3.2;
+            float detail = 1.-smoothstep(.45,1.65,max(fwidth(fibre.x),fwidth(fibre.y)));
+            vec3 seed=fract(floor(fibre).xyx*vec3(.1031,.1030,.0973));
+            seed+=dot(seed,seed.yzx+33.33);
+            float grain=fract((seed.x+seed.y)*seed.z)-.5;
+            diffuseColor.rgb *= 1.+grain*.105*detail*max(weights.r,mappedRough);
             vec2 along = texture2D(grainDirection,vMapUv).rg * 2.0 - 1.0;
             float phase = dot(ground,along)*0.72;
             float stripes = (smoothstep(-0.28,0.28,sin(phase))-.5)*(1.-smoothstep(.6,2.,fwidth(phase)));
@@ -6353,7 +6363,7 @@ uniform vec4 courseSurfaceTileSize;`,
     mix(roughSurfaceColour * vec3(0.88, 0.91, 0.79), vec3(0.18, 0.225, 0.095) * (0.72 + dot(roughColour, vec3(0.2126, 0.7152, 0.0722)) * 0.9), 0.64),
     roughWeight * mix(0.06, mix(0.48, 0.68, surfaceDetailNearness), mappedGround)
   );
-  courseColour = mix(courseColour, vec3(0.075,0.148,0.042) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
+  courseColour = mix(courseColour, vec3(0.075,0.148,0.042) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround);
   courseColour = mix(
     courseColour,
     mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.13, 0.28, 0.083) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
@@ -6576,6 +6586,14 @@ function createCourseTwinTerrainMasks(
       // Inferred rectangles remain subtle; mapped polygons keep crisp turf edges.
       surfaceContext.globalAlpha = feature.source === "estimated_centerline" ? 0.32 : 1;
       drawCourseTwinMaskFeature(surfaceContext, feature, bounds, size);
+      if (type === "bunker" && feature.source !== "estimated_centerline") {
+        // The antialiased sand mesh owns the visible edge. Keep its coarse
+        // underlay slightly inset so bilinear filtering cannot create a halo.
+        surfaceContext.strokeStyle = "#000000";
+        surfaceContext.lineWidth = 2.5;
+        surfaceContext.lineJoin = "round";
+        surfaceContext.stroke();
+      }
       surfaceContext.globalAlpha = 1;
     }
   }
@@ -6585,6 +6603,34 @@ function createCourseTwinTerrainMasks(
       (f.type === "rough" || f.type === "course_boundary") && f.source !== "estimated_centerline",
   )) {
     drawCourseTwinMaskFeature(waterContext, feature, bounds, size);
+  }
+  // Carry the turf into the first cut. Overlapping strokes fade the aerial
+  // reference in gradually instead of creating an abrupt change at the path.
+  // Hide bright sand in the aerial photo where it extends beyond the mapped lip.
+  // Draw into the rough channel before tees and water so those always win.
+  waterContext.lineJoin = "round";
+  waterContext.strokeStyle = "#0000ff";
+  const ppm = size / Math.max(1, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  for (const feature of features) {
+    if (
+      !["fairway", "green", "bunker", "tee"].includes(feature.type) ||
+      feature.source === "estimated_centerline"
+    )
+      continue;
+    drawCourseTwinMaskFeature(waterContext, feature, bounds, size);
+    const core = feature.type === "bunker" ? 16 : feature.type === "tee" ? 4 : 11;
+    for (const [offset, alpha] of [
+      [19, 0.15],
+      [14, 0.25],
+      [10, 0.38],
+      [6, 0.58],
+      [3, 0.75],
+      [0, 1],
+    ]) {
+      waterContext.lineWidth = 2 * (core + offset) * ppm;
+      waterContext.globalAlpha = alpha;
+      waterContext.stroke();
+    }
   }
   waterContext.fillStyle = "#00ff00";
   for (const feature of features.filter((candidate) => candidate.type === "tee")) {
@@ -6734,6 +6780,10 @@ function SemanticFeature({
         geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       }
       if (feature.type === "water") return geometry;
+      // Tessellation repeats vertices. Reuse the edge distances, and skip
+      // segments outside the shaded lip before doing a projection.
+      const distances = new Map<number, Map<number, number>>();
+      const lip = feature.type === "bunker" ? 1.1 : 1;
       const colours = new Float32Array(position.count * 3);
       const baseColour = new THREE.Color(
         feature.type === "bunker" ? "#c5b793" : feature.type === "tee" ? "#729d48" : "#84ad54",
@@ -6741,22 +6791,36 @@ function SemanticFeature({
       for (let i = 0; i < position.count; i++) {
         const x = position.getX(i),
           z = position.getZ(i);
-        let edge = Infinity;
-        for (let j = 0; j < ring.length; j++) {
-          const a = ring[j],
-            b = ring[(j + 1) % ring.length];
-          const dx = b[0] - a[0],
-            dz = b[2] - a[2];
-          const t = Math.max(
-            0,
-            Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)),
-          );
-          edge = Math.min(edge, Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz));
+        let row = distances.get(x);
+        if (!row) {
+          row = new Map();
+          distances.set(x, row);
+        }
+        let edge = row.get(z);
+        if (edge === undefined) {
+          edge = lip;
+          for (let j = 0; j < ring.length; j++) {
+            const a = ring[j],
+              b = ring[(j + 1) % ring.length];
+            if (
+              x < Math.min(a[0], b[0]) - edge ||
+              x > Math.max(a[0], b[0]) + edge ||
+              z < Math.min(a[2], b[2]) - edge ||
+              z > Math.max(a[2], b[2]) + edge
+            )
+              continue;
+            const dx = b[0] - a[0],
+              dz = b[2] - a[2];
+            const t = Math.max(
+              0,
+              Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)),
+            );
+            edge = Math.min(edge, Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz));
+          }
+          row.set(z, edge);
         }
         const shade =
-          feature.type === "bunker"
-            ? 0.72 + 0.28 * Math.min(1, edge / 1.2)
-            : 0.92 + 0.08 * Math.min(1, edge / 1.0);
+          feature.type === "bunker" ? 0.52 + 0.48 * (edge / lip) : 0.92 + 0.08 * (edge / lip);
         const cut = feature.type === "green" ? 1 + 0.045 * (Math.sin(x + z) + Math.cos(x - z)) : 1;
         colours.set(
           [baseColour.r * shade * cut, baseColour.g * shade * cut, baseColour.b * shade * cut],
@@ -6787,7 +6851,33 @@ function SemanticTurfMaterial({ type, high }: { type: CourseTwinFeature["type"];
   return high ? (
     <DetailedSemanticTurfMaterial type={type} />
   ) : (
-    <meshStandardMaterial vertexColors roughness={0.94} polygonOffset polygonOffsetFactor={-2} />
+    <meshStandardMaterial
+      vertexColors
+      roughness={0.94}
+      polygonOffset
+      polygonOffsetFactor={-2}
+      onBeforeCompile={(shader) => {
+        shader.vertexShader =
+          "varying vec2 vCourseXZ;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\n vCourseXZ=position.xz;",
+          );
+        shader.fragmentShader =
+          "varying vec2 vCourseXZ;\n" +
+          shader.fragmentShader.replace(
+            "#include <color_fragment>",
+            `
+           #include <color_fragment>
+           vec2 cell=floor(vCourseXZ*5.);
+           vec3 seed=fract(cell.xyx*vec3(.1031,.1030,.0973));
+           seed+=dot(seed,seed.yzx+33.33);
+           float fleck=fract((seed.x+seed.y)*seed.z)-.5;
+           diffuseColor.rgb*=1.+.09*fleck*(1.-smoothstep(.1,.36,length(fwidth(vCourseXZ))));
+         `,
+          );
+      }}
+    />
   );
 }
 
@@ -7389,6 +7479,7 @@ function InstancedBillboardPlane({
         onBeforeCompile={(shader) => courseWindShader(shader, true)}
         customProgramCacheKey={() => "course-impostor-wind-v1"}
         alphaTest={0.34}
+        alphaToCoverage
         transparent={false}
         side={THREE.DoubleSide}
         roughness={0.96}
