@@ -49,7 +49,7 @@ export default async function AdminUsersPage({ searchParams }: AdminUsersPagePro
 
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <AdminNav active="/admin/users" />
         <PageHeader
           title="Account management"

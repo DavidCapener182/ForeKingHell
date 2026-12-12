@@ -90,3 +90,25 @@
     border-radius: 0.75rem;
   }
 }
+.connection {
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: url("/assets/green-contours.svg") right center / auto 100% no-repeat var(--card);
+}
+.navigation button[aria-current="page"] {
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connection,
+  .resources {
+    animation: open 220ms ease-out;
+  }
+}
+@keyframes open {
+  from {
+    opacity: 0.4;
+    translate: 0 4px;
+  }
+}

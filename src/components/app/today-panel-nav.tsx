@@ -4,10 +4,10 @@ import { todayPanelHref, todayPanels, type TodayPanel } from "@/lib/today-panels
 import styles from "./today-panel-nav.module.css";
 
 const views = {
-  home: { icon: CalendarDays, detail: "Latest practice and next steps" },
-  patterns: { icon: ScanLine, detail: "Shot landings and trajectories" },
-  trends: { icon: ChartNoAxesCombined, detail: "Compare clubs over time" },
-  analysis: { icon: ClipboardList, detail: "Verdict, drills and shot evidence" },
+  home: { short: "Summary", icon: CalendarDays, detail: "Latest practice and next steps" },
+  patterns: { short: "Flight", icon: ScanLine, detail: "Shot landings and trajectories" },
+  trends: { short: "Trends", icon: ChartNoAxesCombined, detail: "Compare clubs over time" },
+  analysis: { short: "Review", icon: ClipboardList, detail: "Verdict, drills and shot evidence" },
 };
 
 export function TodayPanelNav({
@@ -32,7 +32,10 @@ export function TodayPanelNav({
           >
             <Icon size={19} aria-hidden />
             <span>
-              <strong>{todayPanels[panel]}</strong>
+              <strong>
+                <span className={styles.fullName}>{todayPanels[panel]}</span>
+                <span className={styles.shortName}>{views[panel].short}</span>
+              </strong>
               <small>{detail}</small>
             </span>
           </Link>

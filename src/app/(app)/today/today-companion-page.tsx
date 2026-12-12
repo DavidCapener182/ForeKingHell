@@ -16,7 +16,7 @@ import { DriverDevelopmentPanel } from "@/components/analysis/driver-development
 import { MobileTodayActivities } from "@/components/app/mobile-today-activities";
 import { MobileTodayChangeDetail } from "@/components/app/mobile-today-change";
 import { MobileTodayPracticeReview } from "@/components/app/mobile-today-review";
-import { buildTodayHighlights } from "@/lib/today-highlights";
+import { buildTodayHighlights, practiceFlight } from "@/lib/today-highlights";
 import { BestShotsEntry } from "@/components/app/best-shots-entry";
 import { buildMobileTodayReview, practiceDateKey } from "@/lib/mobile-today-review";
 import { ClubProgressPanel } from "@/app/today/progress-visuals";
@@ -79,16 +79,16 @@ export default async function TodayCompanionPage({
   const now = new Date();
   const params = (await searchParams) ?? {};
   const panel = selectedTodayPanel(params);
-  const latestRound = await getTodayRound(userId, params ?? {});
   const dateParam = Array.isArray(params?.date) ? params.date[0] : params?.date;
   const sessionParam = Array.isArray(params?.session) ? params.session[0] : params?.session;
   const clubParam = Array.isArray(params?.club) ? params.club[0] : params?.club;
   const selectedDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : undefined;
-  const [context, currentPlan, activeRound, recent, latestData] = await Promise.all([
+  const [context, currentPlan, activeRound, recent, latestRound, latestData] = await Promise.all([
     getPracticePlannerContext(userId, { compactTraining: true, includeSpeed: false }),
     getCurrentPracticePlanSummary(userId),
     getInProgressRound(userId),
-    getTodayActivity(userId),
+    panel === "home" ? getTodayActivity(userId) : [],
+    panel === "home" ? getTodayRound(userId, params) : null,
     getTodayPracticeData({
       date: selectedDate,
       sessionId: sessionParam && sessionParam !== "all" ? sessionParam : undefined,
@@ -100,19 +100,6 @@ export default async function TodayCompanionPage({
   ]);
   const recommendation = buildTodayRecommendation(context);
   const latestShots = latestData?.rawShots ?? [];
-  const patternPoints = buildShotPatternPoints(
-    (latestData?.comparisonShots ?? []).map((shot) => ({
-      ...shot,
-      clubLabel: formatCompanionClubType(shot.clubType),
-    })),
-    {
-      trustedShotIds: new Set(latestData?.comparisonShots.map((shot) => shot.id) ?? []),
-    },
-  );
-  const evidencePatternPoints = buildShotPatternPoints(
-    latestShots.map((shot) => ({ ...shot, clubLabel: formatCompanionClubType(shot.clubType) })),
-    { trustedShotIds: new Set(latestData?.comparisonShots.map((shot) => shot.id) ?? []) },
-  );
   const confidenceWarning = context.bag.issues.find(
     (issue) => !issue.startsWith("Bag trust is building"),
   );
@@ -151,34 +138,36 @@ export default async function TodayCompanionPage({
     : nextAction.status === "Low"
       ? nextPracticeState
       : nextAction;
-  const reviewPatternPoints =
-    review && latestData
-      ? buildShotPatternPoints(
-          latestData.rawShots.map((shot) => ({
-            ...shot,
-            clubLabel: formatCompanionClubType(shot.clubType),
-          })),
-          {
-            trustedShotIds: new Set(latestData.comparisonShots.map((shot) => shot.id)),
-          },
-        )
-      : [];
+  // The full evidence panel and the review share one projection of the same rows.
+  const trustedShotIds = new Set(latestData?.comparisonShots.map((shot) => shot.id));
+  function project(shots: typeof latestShots) {
+    return buildShotPatternPoints(
+      shots.map((shot) => ({ ...shot, clubLabel: formatCompanionClubType(shot.clubType) })),
+      { trustedShotIds },
+    );
+  }
+  const evidencePatternPoints = panel === "trends" ? [] : project(latestShots);
+  const reviewPatternPoints = review ? evidencePatternPoints : [];
+  const patternPoints =
+    panel === "home" && !review ? project(latestData?.comparisonShots ?? []) : [];
 
   const change = buildMobileTodayChange(latestData);
   const [shotDetails, clubOptions, progressHistory] = await Promise.all([
-    panel !== "trends"
+    panel !== "trends" && latestShots.length
       ? getTodayShotDetailRows({ userId, shotIds: latestShots.map((shot) => shot.id) })
       : Promise.resolve([]),
-    getDb()
-      .select({
-        value: clubs.id,
-        type: clubs.type,
-        brand: clubs.brand,
-        model: clubs.model,
-        active: clubs.active,
-      })
-      .from(clubs)
-      .where(eq(clubs.userId, userId)),
+    panel === "trends"
+      ? []
+      : getDb()
+          .select({
+            value: clubs.id,
+            type: clubs.type,
+            brand: clubs.brand,
+            model: clubs.model,
+            active: clubs.active,
+          })
+          .from(clubs)
+          .where(eq(clubs.userId, userId)),
     panel === "trends" && latestData?.rawShots.length
       ? getTodayProgressHistory({ beforeDateKey: latestData.dateKey }).catch(() => null)
       : Promise.resolve([]),
@@ -234,6 +223,7 @@ export default async function TodayCompanionPage({
               </Alert>
             ) : null}
             <TodayPrimaryAnswer
+              flight={practiceFlight(latestData)}
               reviewContext={reviewContext}
               compact={Boolean(review)}
               accountId={userId}

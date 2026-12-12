@@ -648,8 +648,11 @@ function MobileFlightVisual({
   flightMode: FlightMode;
   onSelect: (point: ShotPatternPoint) => void;
 }) {
-  const flight = points.filter(hasFlightPoint);
-  const visible = flightMode === "average" ? averageFlightPoints(flight) : flight;
+  const flight = useMemo(() => points.filter(hasFlightPoint), [points]);
+  const visible = useMemo(
+    () => (flightMode === "average" ? averageFlightPoints(flight) : flight),
+    [flightMode, flight],
+  );
   const width = 360;
   const height = 300;
   const frame = { top: 24, right: 16, bottom: 42, left: 42 };
@@ -809,7 +812,9 @@ function hasFlightPoint(
 function averageFlightPoints(points: ShotPatternPoint[]) {
   const grouped = new Map<string, ShotPatternPoint[]>();
   for (const point of points) {
-    grouped.set(point.clubType, [...(grouped.get(point.clubType) ?? []), point]);
+    const club = grouped.get(point.clubType);
+    if (club) club.push(point);
+    else grouped.set(point.clubType, [point]);
   }
   return [...grouped.values()].map((clubPoints) => {
     const first = clubPoints[0]!;

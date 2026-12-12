@@ -9,12 +9,8 @@ const SampleProductTour = dynamic(
     import("@/components/marketing/sample-product-tour").then((module) => module.SampleProductTour),
   { ssr: false, loading: MarketingSectionPlaceholder },
 );
-const CourseTwinShowcase = dynamic(
-  () =>
-    import("@/components/marketing/course-twin-showcase").then(
-      (module) => module.CourseTwinShowcase,
-    ),
-  { ssr: false, loading: MarketingSectionPlaceholder },
+const CourseTwinShowcase = dynamic(() =>
+  import("@/components/marketing/course-twin-showcase").then((module) => module.CourseTwinShowcase),
 );
 const ScrollProductStory = dynamic(
   () =>

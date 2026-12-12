@@ -26,7 +26,7 @@ export default async function CompanionHandoffPage({
   ];
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28" data-companion-desktop-handoff>
+      <div className="grid min-w-0 gap-5" data-companion-desktop-handoff>
         <PageHeader
           title="Choose how to continue"
           description="Open the full workspace for this task, or choose a tool that works on your phone."

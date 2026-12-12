@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import { NavigationSection } from "@/components/untitled-ui/navigation-section";
-import { BrandMark } from "@/components/brand-mark";
+import { TourFlag } from "@/components/marketing/tour-wordmark";
 import { AppSurfaceLink } from "@/components/app/app-surface-link";
 import { AppCommandTrigger } from "@/components/app/app-command-trigger";
 import type { MobileNavProfile } from "@/components/app/mobile-nav";
@@ -254,15 +254,9 @@ export function WorkbenchAppShell({
                 className="text-sidebar-foreground hover:text-sidebar-accent-foreground"
               >
                 <Link href="/dashboard" prefetch={false}>
-                  <BrandMark
-                    className={cn("size-9 rounded-lg shadow-sm", isCompactSidebar && "size-8")}
-                    sizes={isCompactSidebar ? "32px" : "36px"}
-                  />
-                  <span className="grid min-w-0 flex-1 text-left leading-tight">
-                    <span className="truncate font-semibold">{BRAND_NAME}</span>
-                    <span className="truncate text-xs text-sidebar-foreground/70">
-                      Golf analytics
-                    </span>
+                  <TourFlag className="!size-8 shrink-0 text-sidebar-foreground group-data-[collapsible=icon]:!size-5" />
+                  <span className="truncate font-[family-name:var(--font-display-source)] text-xl font-bold uppercase tracking-wide group-data-[collapsible=icon]:hidden">
+                    {BRAND_NAME}
                   </span>
                 </Link>
               </SidebarMenuButton>
@@ -270,21 +264,22 @@ export function WorkbenchAppShell({
             </div>
           </SidebarHeader>
 
-          <SidebarContent>
+          <SidebarContent className="gap-1">
             <SidebarMenu className={cn("px-2 pt-2", isCompactSidebar && "px-1 pt-1")}>
               <SidebarMenuItem>
                 <AppCommandTrigger compact={isCompactSidebar} />
               </SidebarMenuItem>
             </SidebarMenu>
             {desktopNavGroups.map((group) => (
-              <SidebarGroup key={group.label} className={cn(isCompactSidebar && "p-1")}>
+              <SidebarGroup key={group.label} className={cn("py-0", isCompactSidebar && "px-1")}>
                 <NavigationSection
                   key={group.items.find((item) => item.isActive(pathname))?.href ?? group.label}
                   label={group.label}
+                  icon={group.items[0]?.icon}
                   iconMode={sidebarDensity === "icon"}
                   activeLabel={group.items.find((item) => item.isActive(pathname))?.label}
                 >
-                  <SidebarGroupContent>
+                  <SidebarGroupContent className="pl-4 group-data-[collapsible=icon]:pl-0">
                     <SidebarMenu>
                       {group.items.map((item) => {
                         const Icon = item.icon;
@@ -297,6 +292,7 @@ export function WorkbenchAppShell({
                               isActive={active}
                               tooltip={item.label}
                               className={cn(
+                                "h-9",
                                 isCompactSidebar && "h-7 gap-1.5 px-1.5 text-xs",
                                 active &&
                                   "bg-primary/10 font-medium text-primary hover:bg-primary/10 hover:text-primary shadow-[inset_0_0_0_1px_rgba(7,95,54,0.08)]",

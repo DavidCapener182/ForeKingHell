@@ -8,7 +8,7 @@ import { TodayRoundView } from "./today-round-view";
 import { TodayHydrationBoundary } from "@/components/app/today-hydration-boundary";
 import { PageShell } from "@/components/app/page-shell";
 import { TodayProgressReport } from "@/components/app/today-progress-report";
-import { buildTodayHighlights } from "@/lib/today-highlights";
+import { buildTodayHighlights, practiceFlight } from "@/lib/today-highlights";
 import { buildTodayProgress } from "@/lib/today-progress";
 import { getTodayProgressHistory } from "@/lib/today-progress-data";
 import { BestShotsEntry } from "@/components/app/best-shots-entry";
@@ -282,7 +282,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
   const panel = selectedTodayPanel(params);
   const requestedClub = normaliseAllValue(first(params.club).trim().toLowerCase());
   const userId = await requireCurrentUserId();
-  const latestRound = await getTodayRound(userId, params ?? {});
   const socialLoaded = shouldLoadTodaySocial(first(params.social));
   const [
     data,
@@ -294,6 +293,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
     handicapProfile,
     cookieStore,
     recentActivity,
+    latestRound,
     ownedClubs,
   ] = await Promise.all([
     getTodayPracticeData({
@@ -310,7 +310,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
     getProductPreferences(userId),
     getUserHandicapProfile(userId).catch(() => null),
     cookies(),
-    getTodayHomeActivity(userId),
+    panel === "home" ? getTodayHomeActivity(userId) : [],
+    panel === "home" ? getTodayRound(userId, params) : null,
     getDb()
       .select({
         value: clubs.id,
@@ -328,20 +329,33 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
       ? requestedClub
       : undefined;
   const hasProgressScope = data.rawShots.length > 0 || Boolean(progressClubType);
-  const [linkedPracticePlan, selectedCourse, progressHistory] = await Promise.all([
-    getPracticePlanForSourceSessions(
-      userId,
-      data.sessions.map((session) => session.id),
-    ),
-    getTodaySelectedCourse(
-      userId,
-      cookieStore.get(SELECTED_COURSE_COOKIE)?.value ?? null,
-      recentActivity,
-    ),
-    hasProgressScope && panel === "trends"
-      ? getTodayProgressHistory({ beforeDateKey: data.dateKey }).catch(() => null)
-      : Promise.resolve([]),
-  ]);
+  const reviewMode = parsePracticeReviewMode(first(params.evidence));
+  const selectedReviewComparisons = reviewComparisons(data, reviewMode);
+  const selectedReviewShots = reviewShots(data, reviewMode);
+  const [chartShotDetails, linkedPracticePlan, selectedCourse, progressHistory] = await Promise.all(
+    [
+      (panel === "home" || panel === "patterns") && selectedReviewShots.length
+        ? getTodayShotDetailRows({
+            userId,
+            shotIds: selectedReviewShots.map((shot) => shot.id),
+          })
+        : [],
+      getPracticePlanForSourceSessions(
+        userId,
+        data.sessions.map((session) => session.id),
+      ),
+      panel === "home"
+        ? getTodaySelectedCourse(
+            userId,
+            cookieStore.get(SELECTED_COURSE_COOKIE)?.value ?? null,
+            recentActivity,
+          )
+        : null,
+      hasProgressScope && panel === "trends"
+        ? getTodayProgressHistory({ beforeDateKey: data.dateKey }).catch(() => null)
+        : Promise.resolve([]),
+    ],
+  );
   const progress =
     panel === "trends" && hasProgressScope
       ? buildTodayProgress({
@@ -356,16 +370,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Search
     loaded: socialLoaded,
     challenges: challengeData?.active ?? [],
   };
-  const reviewMode = parsePracticeReviewMode(first(params.evidence));
-  const selectedReviewComparisons = reviewComparisons(data, reviewMode);
-  const selectedReviewShots = reviewShots(data, reviewMode);
-  const chartShotDetails =
-    panel === "home" || panel === "patterns"
-      ? await getTodayShotDetailRows({
-          userId,
-          shotIds: selectedReviewShots.map((shot) => shot.id),
-        })
-      : [];
   const correctionClubs = currentBagClubs(ownedClubs).map((club) => ({
     value: club.value,
     label: [formatClubType(club.type), club.brand, club.model].filter(Boolean).join(" "),
@@ -862,10 +866,10 @@ function TodayDecisionHero({
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
-        <TodayPracticePhoto />
+        <TodayPracticePhoto flight={hasReview ? practiceFlight(data) : null} />
       </div>
       {hasReview ? (
-        <div className="grid gap-px bg-border sm:grid-cols-3">
+        <div className="grid gap-px bg-border sm:auto-cols-fr sm:grid-flow-col">
           <div className="bg-card px-6 py-4">
             <p className="text-sm text-muted-foreground">Practice volume</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{data.rawShots.length} shots</p>

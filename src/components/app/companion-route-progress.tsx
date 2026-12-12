@@ -5,6 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 const transitionTimeoutMs = 12_000;
 
+// The App Router only reports pathname and search changes. An in-page
+// jump (including Back from a fragment) has no pending route to wait for.
+function routeKey(url: URL) {
+  return `${url.pathname}?${url.searchParams.toString()}`;
+}
+
 export function CompanionRouteProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -14,17 +20,28 @@ export function CompanionRouteProgress() {
 
   useEffect(() => {
     const startNavigation = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
       const target =
         event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a") : null;
       if (!target || target.target === "_blank" || target.hasAttribute("download")) return;
 
       const url = new URL(target.href, window.location.href);
-      if (url.origin !== window.location.origin || url.href === window.location.href) return;
+      if (url.origin !== window.location.origin || routeKey(url) === currentLocation) return;
       setNavigation({ destination: `${url.pathname}${url.search}`, from: currentLocation });
     };
-    const startHistoryNavigation = () =>
-      setNavigation({ destination: "previous page", from: currentLocation });
+    const startHistoryNavigation = () => {
+      if (routeKey(new URL(window.location.href)) !== currentLocation) {
+        setNavigation({ destination: "previous page", from: currentLocation });
+      }
+    };
 
     document.addEventListener("click", startNavigation, true);
     window.addEventListener("popstate", startHistoryNavigation);
@@ -50,7 +67,7 @@ export function CompanionRouteProgress() {
       aria-label="Loading next companion page"
       data-companion-route-progress
     >
-      <span className="companion-route-progress block h-0.5 w-2/5 bg-gradient-to-r from-[#e5b33d] via-primary to-[#e5b33d] shadow-[0_0_12px_rgba(229,179,61,0.65)]" />
+      <span className="companion-route-progress block h-0.5 w-2/5 bg-gradient-to-r from-[#76ba65] via-primary to-[#76ba65]" />
       <span className="sr-only">Loading {activeNavigation.destination}</span>
     </div>
   );

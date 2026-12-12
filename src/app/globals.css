@@ -418,9 +418,10 @@ html[data-theme="clubhouse"] [data-slot="sidebar-menu-button"]:not([data-active=
 }
 
 html[data-theme="clubhouse"] [data-slot="sidebar-menu-button"][data-active="true"] {
-  border-radius: 2px;
-  background: #fbf7ec;
-  box-shadow: inset 3px 0 0 var(--clubhouse-cobalt);
+  border-radius: 0.625rem;
+  background: #def7ad;
+  box-shadow: none;
+  font-weight: 700;
   color: #09271b;
 }
 
@@ -2190,4 +2191,21 @@ html[data-theme="clubhouse"] [data-current="true"] {
       transition-duration: 0.001ms !important;
     }
   }
+}
+
+:root {
+  --tour-green-photo: url("/assets/landing/final-green-desktop.avif");
+  --tour-green-contours: url("/assets/green-contours.svg");
+}
+.tour-recovery {
+  background:
+    linear-gradient(105deg, #031d17cf, #102a1a50),
+    var(--tour-green-photo) center / cover,
+    #123a29;
+}
+body > .tour-recovery {
+  min-height: 100dvh;
+}
+.tour-recovery > :is(section, [data-slot="card"]) {
+  background-color: var(--card);
 }

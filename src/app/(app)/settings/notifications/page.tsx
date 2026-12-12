@@ -83,7 +83,7 @@ export default async function NotificationSettingsPage() {
   const preferences = (await getProductPreferences(await requireCurrentUserId())).notifications;
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <PageHeader
           title="Notifications"
           description="Choose how notifications reach you and which ones appear in the app."

@@ -8,7 +8,7 @@ export default async function AdminChallengesPage() {
   const data = await getAdminChallengesData();
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <AdminNav active="/admin/challenges" />
         <PageHeader
           title="Challenges and tournaments"

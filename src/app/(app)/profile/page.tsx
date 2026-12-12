@@ -88,7 +88,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const featuredAchievements = selectProfileAchievements(achievements.achievements);
 
   const experience = (
-    <div className="grid min-w-0 gap-5 pb-28" data-profile-identity-page>
+    <div className="grid min-w-0 gap-5" data-profile-identity-page>
       <ProfileIdentityHero
         profile={profile}
         handicap={handicap}

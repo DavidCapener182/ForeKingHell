@@ -20,7 +20,7 @@ export default async function AdminBillingPage({
   const limits = data.planLimits.filter((row) => row.planKey === "full");
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <AdminNav active="/admin/billing" />
         <PageHeader
           title="Billing and entitlements"

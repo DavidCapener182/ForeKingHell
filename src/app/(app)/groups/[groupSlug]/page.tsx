@@ -61,7 +61,7 @@ export default async function GroupDetailPage({ params, searchParams }: GroupDet
 
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-6 pb-28" data-group-clubhouse>
+      <div className="grid min-w-0 gap-6" data-group-clubhouse>
         <Link
           href="/groups"
           prefetch={false}

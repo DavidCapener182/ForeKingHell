@@ -40,7 +40,7 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
   const activePlanLimits = data.planLimits.filter((limit) => limit.planKey === data.activePlanKey);
 
   return (
-    <PageShell size="full" contentClassName="gap-6 pb-28 lg:gap-8">
+    <PageShell size="full" contentClassName="gap-6 lg:gap-8">
       <header className="flex flex-col gap-2 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Badge variant="outline" className="mb-3">

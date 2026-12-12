@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" fill="none">
+  <defs>
+    <linearGradient id="wash">
+      <stop stop-color="#659975" stop-opacity="0"/>
+      <stop offset="1" stop-color="#659975" stop-opacity=".14"/>
+    </linearGradient>
+    <path id="ridge" d="M-30 150 Q90 160 178 88 T359 32 Q410 46 450 22 T595 -10 T733 39"/>
+    <path id="slope" d="M0 169 Q135 149 232 98 T400 80 C510 110 510 -11 666 73"/>
+  </defs>
+  <path d="M0 156 Q70 182 175 108 T360 52 Q410 66 450 42 T595 10 L700 4 V180 H0Z" fill="url(#wash)"/>
+  <g stroke="url(#wash)" stroke-width="1.25">
+    <use href="#ridge" y="-36"/><use href="#ridge" y="-22"/><use href="#ridge" y="-10"/>
+    <use href="#ridge"/><use href="#ridge" y="10"/><use href="#ridge" y="20"/>
+    <use href="#slope" y="-16"/><use href="#slope"/><use href="#slope" y="13"/>
+    <use href="#slope" y="26"/><use href="#slope" y="40"/><use href="#slope" y="56"/>
+    <use href="#slope" y="74"/><use href="#slope" y="96"/><use href="#slope" y="124"/>
+  </g>
+</svg>

@@ -19,15 +19,23 @@ export function AdminNavigation({ active }: { active: string }) {
   const ready = useClientReady();
   const current = links.find((link) => link.href === active)?.label ?? "Administration";
   return (
-    <nav aria-label="Admin sections" className="grid gap-3 rounded-xl border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-semibold">Administrator · {current}</p>
+    <nav
+      aria-label="Admin sections"
+      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-2 lg:flex-row lg:items-start lg:justify-between"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-4">
+        <p className="text-sm font-semibold">
+          <span className="hidden sm:inline">Administrator · </span>
+          {current}
+        </p>
         <Button variant="outline" disabled={!ready} onClick={() => setOpen(true)}>
           All admin sections
         </Button>
       </div>
       <details>
-        <summary className="min-h-11 cursor-pointer py-3 text-sm">Section shortcuts</summary>
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary lg:text-right">
+          Section shortcuts
+        </summary>
         <div className="flex flex-wrap gap-2">
           {links.map((link) => (
             <Button key={link.href} asChild variant={link.href === active ? "default" : "outline"}>

@@ -9,7 +9,7 @@ export default async function PartnersPage() {
   const data = await getPartnersPageData();
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <PageHeader
           title="Sponsors and partner offers"
           description="See partner offers, check their terms and manage your sponsors."

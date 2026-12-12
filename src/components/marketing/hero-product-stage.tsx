@@ -2,192 +2,156 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
+import { ArrowDown, ArrowUpRight, RotateCcw } from "lucide-react";
 
+import { FlightTrace } from "@/components/visuals/flight-trace";
 import { trackPlausibleEvent } from "@/lib/analytics";
+import { marketingDemoClubs, type MarketingDemoClub } from "@/lib/marketing-demo-data";
 import { marketingJoinBetaHref } from "@/lib/marketing-links";
 
 import cinematic from "./cinematic.module.css";
 
+// Perspective sketches for the fictional bag. The player's own charts use measured coordinates.
+const flights = {
+  driver: { x: 30, y: 138, curve: "C 241 -23 77 -15" },
+  "seven-iron": { x: 82, y: 170, curve: "C 245 -61 120 -22" },
+  wedge: { x: 132, y: 205, curve: "C 246 -81 154 -38" },
+} satisfies Record<MarketingDemoClub["key"], { x: number; y: number; curve: string }>;
+
 export function HeroProductStage() {
-  const heroRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const hero = heroRef.current;
-    if (!hero) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const layers = Array.from(hero.querySelectorAll<HTMLElement>("[data-hero-layer]"));
-    let animationFrame = 0;
-    let pointerX = 0;
-    let pointerY = 0;
-    let targetX = 0;
-    let targetY = 0;
-
-    const update = () => {
-      animationFrame = 0;
-      const progress = reducedMotion.matches
-        ? 0
-        : Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / innerHeight));
-
-      pointerX += (targetX - pointerX) * 0.1;
-      pointerY += (targetY - pointerY) * 0.1;
-
-      layers.forEach((layer) => {
-        const depth = Number(layer.dataset.heroDepth ?? 0);
-        layer.style.setProperty("--hero-progress", progress.toFixed(3));
-        layer.style.setProperty("--hero-x", `${(pointerX * depth).toFixed(2)}px`);
-        layer.style.setProperty("--hero-y", `${(pointerY * depth).toFixed(2)}px`);
-      });
-
-      if (Math.abs(targetX - pointerX) > 0.002 || Math.abs(targetY - pointerY) > 0.002) {
-        animationFrame = requestAnimationFrame(update);
-      }
-    };
-    const requestUpdate = () => {
-      if (!animationFrame) animationFrame = requestAnimationFrame(update);
-    };
-    const trackPointer = (event: globalThis.PointerEvent) => {
-      if (!finePointer.matches || reducedMotion.matches) return;
-      const bounds = hero.getBoundingClientRect();
-      targetX = (event.clientX - bounds.left) / bounds.width - 0.5;
-      targetY = (event.clientY - bounds.top) / bounds.height - 0.5;
-      requestUpdate();
-    };
-    const resetPointer = () => {
-      targetX = 0;
-      targetY = 0;
-      requestUpdate();
-    };
-
-    update();
-    window.addEventListener("scroll", requestUpdate, { passive: true });
-    window.addEventListener("resize", requestUpdate, { passive: true });
-    hero.addEventListener("pointermove", trackPointer, { passive: true });
-    hero.addEventListener("pointerleave", resetPointer);
-    reducedMotion.addEventListener("change", requestUpdate);
-    finePointer.addEventListener("change", resetPointer);
-
-    return () => {
-      if (animationFrame) cancelAnimationFrame(animationFrame);
-      window.removeEventListener("scroll", requestUpdate);
-      window.removeEventListener("resize", requestUpdate);
-      hero.removeEventListener("pointermove", trackPointer);
-      hero.removeEventListener("pointerleave", resetPointer);
-      reducedMotion.removeEventListener("change", requestUpdate);
-      finePointer.removeEventListener("change", resetPointer);
-      layers.forEach((layer) => {
-        layer.style.removeProperty("--hero-progress");
-        layer.style.removeProperty("--hero-x");
-        layer.style.removeProperty("--hero-y");
-      });
-    };
-  }, []);
+  const [club, setClub] = useState<MarketingDemoClub>(marketingDemoClubs[0]);
+  const [replay, setReplay] = useState(0);
+  const { x, y, curve } = flights[club.key];
 
   return (
-    <section ref={heroRef} className={cinematic.hero} aria-labelledby="hero-title">
+    <section className={cinematic.hero} aria-labelledby="hero-title">
       <picture className={cinematic.heroCourse}>
         <source media="(max-width: 767px)" srcSet="/assets/landing/hero-course-mobile.avif" />
         <img
           src="/assets/landing/hero-course-desktop.avif"
-          alt="A misty British parkland golf course at first light"
+          alt=""
           width="1828"
           height="860"
           fetchPriority="high"
           decoding="async"
           data-hero-layer
-          data-hero-depth="-4"
         />
       </picture>
-      <span className={cinematic.heroAtmosphere} aria-hidden data-hero-layer data-hero-depth="-2" />
-      <span className={cinematic.heroContour} aria-hidden data-hero-layer data-hero-depth="3" />
 
-      <div className={cinematic.heroUtility} aria-hidden data-hero-layer data-hero-depth="1">
-        <span>
-          <i className={cinematic.heroCrosshair} /> Measured to playable
-        </span>
-        <span>Course Twin · Pilot</span>
+      <div className={cinematic.heroIntro}>
+        <p className={cinematic.heroKicker}>Launch monitor analytics</p>
+        <h1 tabIndex={-1} id="hero-title" className={cinematic.heroTitle}>
+          <span>
+            <b>Stop guessing.</b>
+          </span>
+          <span>
+            <b>Start knowing.</b>
+          </span>
+        </h1>
+        <div className={cinematic.heroCopy}>
+          <p>
+            Import your launch-monitor shots to see how far each club carries, where you miss and
+            what to practise next.
+          </p>
+          <div className={cinematic.heroActions} data-mobile-cta-origin>
+            <Link
+              href={marketingJoinBetaHref}
+              className={cinematic.primaryAction}
+              onClick={() => trackPlausibleEvent("Public Join Beta Clicked")}
+            >
+              Join the beta <ArrowUpRight aria-hidden size={18} />
+            </Link>
+            <a className={cinematic.secondaryAction} href="#how-it-works">
+              See the system <ArrowDown aria-hidden size={16} />
+            </a>
+          </div>
+        </div>
       </div>
 
-      <h1
-        tabIndex={-1}
-        id="hero-title"
-        className={cinematic.heroTitle}
-        data-hero-layer
-        data-hero-depth="5"
-      >
-        <span>
-          <b>Stop guessing.</b>
-        </span>
-        <span>
-          <b>Start knowing.</b>
-        </span>
-      </h1>
-
-      <div className={cinematic.heroGolfer} aria-hidden data-hero-layer data-hero-depth="8">
-        <Image
-          src="/assets/landing/hero-golfer.webp"
-          alt=""
-          width={1122}
-          height={1402}
-          preload
-          sizes="(max-width: 767px) 74vw, 47vw"
-        />
-      </div>
-      <div className={cinematic.heroCopy} data-hero-layer data-hero-depth="2">
-        <p>
-          Import your launch-monitor shots to see how far each club carries, what to practise next
-          and which club to take on the course.
-        </p>
-        <div className={cinematic.heroActions} data-mobile-cta-origin>
-          <Link
-            href={marketingJoinBetaHref}
-            className={cinematic.primaryAction}
-            onClick={() => trackPlausibleEvent("Public Join Beta Clicked")}
+      <div className={cinematic.heroScene}>
+        <div className={cinematic.heroPlayer} aria-hidden="true">
+          <Image
+            src="/assets/landing/hero-golfer.webp"
+            alt=""
+            width={1122}
+            height={1402}
+            preload
+            sizes="(max-width: 767px) 70vw, 48vw"
+          />
+        </div>
+        <div className={cinematic.heroFlight} aria-hidden="true" key={club.key + replay}>
+          <svg viewBox="0 0 280 310" preserveAspectRatio="none">
+            <g className={cinematic.heroLanding}>
+              <ellipse cx={x} cy={y} rx={28} ry={7} fill="currentColor" opacity=".28" />
+              <ellipse
+                cx={x}
+                cy={y}
+                rx={28}
+                ry={7}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+            </g>
+            <FlightTrace path={`M 265 301 ${curve} ${x} ${y}`} />
+          </svg>
+          <span
+            className={cinematic.heroDistance}
+            style={{ left: `${(x / 280) * 100}%`, top: `${(y / 310) * 100}%` }}
           >
-            Join the beta <span className={cinematic.inlineArrow}>→</span>
-          </Link>
-          <a className={cinematic.secondaryAction} href="#how-it-works">
-            See the system <span className={cinematic.inlineArrow}>↓</span>
-          </a>
+            {club.carry} <small>yd</small>
+          </span>
         </div>
       </div>
-
-      <a
-        className={cinematic.heroSignal}
-        href="#preview-bag"
-        aria-label="Explore the sample bag and its club distances"
-        data-hero-layer
-        data-hero-depth="4"
-      >
-        <Image
-          src="/assets/landing/product-bag.avif"
-          alt=""
-          width={400}
-          height={150}
-          sizes="(max-width: 767px) 0px, 240px"
-          className={cinematic.heroBagPreview}
-        />
-        <div>
-          <strong>Explore a sample bag</strong>
-          <span aria-hidden>↘</span>
+      <div className={cinematic.bagStrip} id="sample-bag" role="group" aria-label="Sample bag">
+        <div className={cinematic.bagSelection}>
+          <span className={cinematic.bagCaption}>Sample bag</span>
+          <div className={cinematic.bagClubs}>
+            {marketingDemoClubs.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                aria-pressed={item.key === club.key}
+                onClick={() => setClub(item)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </a>
-
-      <div className={cinematic.heroForeground} aria-hidden data-hero-layer data-hero-depth="10" />
-      <a
-        href="#how-it-works"
-        className={cinematic.scrollCue}
-        aria-label="Scroll to how it works"
-        data-hero-layer
-        data-hero-depth="1"
-      >
-        <span>Scroll to enter the system</span>
-        <span className={cinematic.scrollCueArrow} aria-hidden>
-          ↓
-        </span>
-      </a>
+        <div aria-live="polite" aria-atomic="true" className={cinematic.bagReadout}>
+          <span className="sr-only">{club.label} example</span>
+          <dl key={club.key}>
+            <div>
+              <dt>Median carry</dt>
+              <dd>
+                {club.carry} <small>yd</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Carry range</dt>
+              <dd>{club.range}</dd>
+            </div>
+            <div>
+              <dt>Shots</dt>
+              <dd>{club.sample}</dd>
+            </div>
+            <div>
+              <dt>Confidence</dt>
+              <dd>{club.confidence}</dd>
+            </div>
+          </dl>
+        </div>
+        <button
+          className={cinematic.bagReplay}
+          type="button"
+          aria-label="Replay sample flight"
+          onClick={() => setReplay((value) => value + 1)}
+        >
+          <RotateCcw size={17} aria-hidden /> <span>Replay</span>
+        </button>
+      </div>
     </section>
   );
 }

@@ -461,14 +461,14 @@ export function TodayShotCharts({
         <div
           data-today-chart-layout
           className={cn(
-            "grid items-start gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]",
+            "grid items-start gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]",
             selectedShot &&
               "@min-[64rem]/today-charts:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_16rem]",
           )}
         >
           <ChartPanel
             title="Dispersion"
-            className={selectedShot ? "@min-[64rem]/today-charts:h-auto" : undefined}
+            className="h-auto"
             detail="Recorded carry and lateral finish. The illustrated hole is decorative."
             sampleSize={dispersionRows.length}
             empty={!visibleShots.some(hasDispersionData)}
@@ -495,7 +495,7 @@ export function TodayShotCharts({
           </ChartPanel>
           <ChartPanel
             title="Ball flight · Trajectory"
-            className={selectedShot ? "@min-[64rem]/today-charts:h-auto" : undefined}
+            className="h-auto"
             detail={
               trajectoryView === "averages"
                 ? "Illustrative arcs from club-average carry and apex."
@@ -850,36 +850,59 @@ function MarkerLegendItem({
 function TrajectoryInsightCards({ shots, apexLimit }: { shots: ChartPoint[]; apexLimit: number }) {
   const points = shots.filter(hasTrajectoryData);
   const apexes = points.map((shot) => shot.apexFt).filter(isNumber);
-  const carries = points.map((shot) => shot.carryYd).filter(isNumber);
-  const averageApex = meanNumber(apexes);
-  const highestApex = max(apexes);
-  const longest = [...points]
-    .filter((shot) => isNumber(shot.carryYd) || isNumber(shot.totalYd))
-    .sort((left, right) => (right.carryYd ?? 0) - (left.carryYd ?? 0))[0];
-  const penetrating = [...points]
-    .filter((shot) => isNumber(shot.apexFt))
-    .sort(
-      (left, right) =>
-        (left.apexFt ?? 999) - (right.apexFt ?? 999) || (right.carryYd ?? 0) - (left.carryYd ?? 0),
-    )[0];
-
-  if (points.length === 0) {
-    return null;
-  }
+  if (points.length === 0) return null;
+  const byClub = averageTrajectoryPoints(points);
+  const longest = points.reduce((best, shot) => (shot.carryYd > best.carryYd ? shot : best));
+  const penetrating = points.reduce((best, shot) =>
+    shot.apexFt < best.apexFt || (shot.apexFt === best.apexFt && shot.carryYd > best.carryYd)
+      ? shot
+      : best,
+  );
 
   return (
     <div className="grid grid-cols-2 gap-2 text-xs">
-      <TrajectoryInsight label="Avg apex" value={formatFeet(averageApex)} />
-      <TrajectoryInsight label="Highest" value={formatFeet(highestApex)} />
-      <TrajectoryInsight label="Longest carry" value={formatNullable(longest?.carryYd ?? null)} />
-      <TrajectoryInsight
-        label="Most penetrating"
-        value={penetrating ? compactShotLabel(penetrating) : "--"}
-      />
-      {carries.length > 0 ? (
-        <p className="col-span-2 text-[11px] text-muted-foreground">
-          Axis max: {formatFeet(apexLimit)}
-        </p>
+      <TrajectoryInsight label="Avg apex" value={formatFeet(meanNumber(apexes))} />
+      <TrajectoryInsight label="Highest" value={formatFeet(max(apexes))} />
+      <TrajectoryInsight label="Longest carry" value={formatNullable(longest.carryYd)} />
+      <TrajectoryInsight label="Most penetrating" value={compactShotLabel(penetrating)} />
+      <p className="col-span-2 text-[11px] text-muted-foreground">
+        Axis max: {formatFeet(apexLimit)}
+      </p>
+      {byClub.length > 1 ? (
+        <div className="col-span-2 mt-2 max-h-64 overflow-auto">
+          <table className="w-full text-right tabular-nums">
+            <caption className="pb-2 text-left text-sm font-semibold">
+              Club averages for plotted shots
+            </caption>
+            <thead className="sticky top-0 bg-card text-muted-foreground">
+              <tr>
+                <th scope="col" className="py-2 text-left">
+                  Club
+                </th>
+                <th scope="col">Shots</th>
+                <th scope="col">Carry</th>
+                <th scope="col">Apex</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byClub.map((club) => (
+                <tr key={club.clubType} className="border-t">
+                  <th scope="row" className="py-3 pr-2 text-left font-medium">
+                    <span
+                      className="mr-2 inline-block size-2 rounded-full"
+                      aria-hidden
+                      style={{ backgroundColor: club.color }}
+                    />
+                    {club.clubLabel}
+                  </th>
+                  <td>{club.shotCount}</td>
+                  <td className="pl-2 font-semibold">{formatNullable(club.carryYd)}</td>
+                  <td className="pl-2">{formatFeet(club.apexFt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </div>
   );
@@ -1292,7 +1315,7 @@ function TrajectoryChart({
   const xTicks = ticks(maxCarry, 5);
   const xScale = (value: number) => padding.left + (value / maxCarry) * plotWidth;
   const yScale = (value: number) => padding.top + plotHeight - (value / maxApex) * plotHeight;
-  const averageTrajectories = averageTrajectoryPoints(points);
+  const averageTrajectories = view === "averages" ? averageTrajectoryPoints(points) : [];
 
   return (
     <svg
@@ -1781,7 +1804,9 @@ function hasDispersionData(shot: TodayChartShot) {
   );
 }
 
-function hasTrajectoryData(shot: TodayChartShot) {
+function hasTrajectoryData<T extends TodayChartShot>(
+  shot: T,
+): shot is T & { carryYd: number; apexFt: number } {
   return isNumber(shot.carryYd) && shot.carryYd > 0 && isNumber(shot.apexFt) && shot.apexFt >= 0;
 }
 

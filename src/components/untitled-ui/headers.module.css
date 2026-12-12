@@ -117,3 +117,69 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
 }
+
+/* Let the header size itself around its content, including long club names. */
+.header[data-ui-page-header] {
+  --header-inset: clamp(1rem, 1.6vw, 1.5rem);
+  border-radius: 1.125rem;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  box-shadow: var(--surface-shadow-soft);
+}
+.header[data-ui-page-header] > .row {
+  align-items: center;
+  padding: var(--header-inset);
+  border-radius: inherit;
+}
+.header[data-ui-page-header] .title {
+  text-wrap: balance;
+  font-size: clamp(1.625rem, 3.7cqi, 2.625rem);
+  font-weight: 750;
+  letter-spacing: -0.043em;
+  line-height: 1.12;
+}
+.header[data-ui-page-header] .description {
+  text-wrap: pretty;
+}
+.header[data-ui-page-header] .metrics {
+  margin: 0;
+  padding: 1rem var(--header-inset);
+  gap: 1rem 1.25rem;
+}
+.metric dt {
+  font-weight: 600;
+}
+.value {
+  letter-spacing: -0.036em;
+}
+.visual {
+  margin: 0 var(--header-inset) var(--header-inset);
+}
+@container (min-width: 35rem) {
+  .header[data-ui-page-header] > .row {
+    background-image: var(--tour-green-contours, none);
+    background-repeat: no-repeat;
+    background-position: right center;
+    background-size: auto max(100%, 9rem);
+  }
+}
+@container (max-width: 35rem) {
+  .header[data-ui-page-header] > .row {
+    gap: 0.875rem;
+  }
+  .header[data-ui-page-header] .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .description {
+    font-size: 0.875rem;
+  }
+}
+@container (max-width: 16rem) {
+  .header[data-ui-page-header] .metrics {
+    grid-template-columns: 1fr;
+  }
+}

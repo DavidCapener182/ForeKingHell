@@ -30,9 +30,20 @@
   --muted-foreground: #e0ebe6;
   width: 100%;
 }
-.heroHeading > div:first-child {
+.hero .heroHeading[data-ui-page-header] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.hero .heroHeading[data-ui-page-header] > div:first-child {
+  padding: 0;
+  background: none;
+  align-items: flex-start;
   flex-direction: column;
   gap: 1.5rem;
+}
+.heroHeading > div:first-child > div:last-child {
+  margin-left: 0;
 }
 .heroHeading > div:first-child > div:first-child {
   flex-basis: auto;

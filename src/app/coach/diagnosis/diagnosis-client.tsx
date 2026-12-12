@@ -324,10 +324,15 @@ function CoachDiagnosisEvidenceTable({
                     <TableCell data-column="stock">{formatYards(card.stockCarryYd)}</TableCell>
                     <TableCell data-column="playable">{formatRate(card.playableRate)}</TableCell>
                     <TableCell data-column="miss">{card.usualMiss ?? "Needs data"}</TableCell>
-                    <TableCell data-column="drill" className="max-w-[24rem] whitespace-normal">
+                    <TableCell
+                      data-column="drill"
+                      className="min-w-[14rem] max-w-[24rem] whitespace-normal"
+                    >
                       {card.drill}
                     </TableCell>
-                    <TableCell data-column="retest">After two comparable sessions</TableCell>
+                    <TableCell data-column="retest" className="min-w-36 whitespace-normal">
+                      After two comparable sessions
+                    </TableCell>
                     <TableCell data-column="action" className="text-right">
                       <Button
                         type="button"

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
-import { KeyRound, Mail } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Mail } from "lucide-react";
 
 import {
   sendMagicLinkAction,
@@ -33,7 +33,15 @@ const initialState: LoginActionState = {
   status: "idle",
 };
 
-export function LoginForm({ error, next }: { error?: string | null; next?: string | null }) {
+export function LoginForm({
+  error,
+  next,
+  joining = false,
+}: {
+  error?: string | null;
+  next?: string | null;
+  joining?: boolean;
+}) {
   // Keep native Server Function metadata in the HTML until hydration finishes.
   const hydrated = useSyncExternalStore(subscribeHydration, hydratedSnapshot, serverSnapshot);
   const [email, setEmail] = useState("");
@@ -68,94 +76,163 @@ export function LoginForm({ error, next }: { error?: string | null; next?: strin
     return replayErrorShake(magicEmailInputRef.current);
   }, [magicIsError, magicState]);
 
-  return (
-    <div className="grid gap-6 lg:gap-5">
+  const emailLinkForm = (
+    <div className="grid min-w-0 gap-3">
+      {!joining && (
+        <p className="text-sm leading-5 text-[var(--ios-secondary-label)] lg:text-slate-600">
+          New here or forgotten your password? Request a secure sign-in link.
+        </p>
+      )}
       <form
-        action={passwordAction}
-        className="grid gap-3.5 lg:gap-3"
-        aria-describedby={passwordMessage ? "password-login-message" : undefined}
+        action={magicAction}
+        className="grid gap-2"
+        aria-describedby={magicMessage ? "magic-login-message" : undefined}
         noValidate
       >
         {next ? <input type="hidden" name="next" value={next} /> : null}
         <label
           className="grid gap-2 text-[15px] font-medium text-[var(--ios-label)] lg:text-sm lg:text-slate-800"
-          htmlFor="email"
+          htmlFor="magic-email"
         >
-          Email
+          <span>Email for a secure link</span>
           <Input
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={passwordIsError}
-            aria-describedby={passwordMessage ? "password-login-message" : undefined}
-            id="email"
+            ref={magicEmailInputRef}
+            value={magicEmail}
+            onChange={(event) => setMagicEmail(event.target.value)}
+            aria-describedby={magicMessage ? "magic-login-message" : undefined}
+            id="magic-email"
             name="email"
             type="email"
             autoComplete="email"
             inputMode="email"
             placeholder="you@example.com"
-            className="h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50"
+            aria-invalid={magicIsError}
+            className={`t-input h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-grouped-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50 ${magicIsError ? "is-error is-shaking" : ""}`}
           />
         </label>
-        <label
-          className="grid gap-2 text-[15px] font-medium text-[var(--ios-label)] lg:text-sm lg:text-slate-800"
-          htmlFor="password"
-        >
-          Password
-          <Input
-            ref={passwordInputRef}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-describedby={passwordMessage ? "password-login-message" : undefined}
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            placeholder="Your password"
-            aria-invalid={passwordIsError}
-            className={`t-input h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50 ${passwordIsError ? "is-error is-shaking" : ""}`}
-          />
-        </label>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 justify-self-end"
-          disabled={!hydrated}
-          aria-controls="password"
-          aria-pressed={showPassword}
-          onClick={() => setShowPassword((value) => !value)}
-        >
-          {showPassword ? "Hide password" : "Show password"}
-        </Button>
         <Button
           type="submit"
+          variant={joining ? "default" : "outline"}
           size="lg"
-          disabled={passwordPending}
-          aria-busy={passwordPending}
-          className="h-[3.125rem] rounded-xl bg-[var(--ios-action)] text-[17px] font-semibold text-white shadow-none active:scale-[0.985] hover:bg-[var(--ios-action-pressed)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:bg-[#0B7A3B] lg:text-sm lg:font-medium lg:shadow-[0_8px_18px_rgba(11,122,59,0.18)] lg:hover:bg-[#064E3B] lg:focus-visible:ring-ring/50 lg:active:scale-100"
+          disabled={magicPending}
+          aria-busy={magicPending}
+          className={
+            joining
+              ? "h-[3.125rem] w-full rounded-xl bg-[var(--ios-action)] text-base font-semibold text-white lg:h-12 lg:bg-[#0B7A3B]"
+              : "h-[3.125rem] w-full rounded-xl border-[var(--ios-separator)] bg-[var(--ios-grouped-surface)] text-[17px] font-semibold text-[var(--ios-label)] shadow-none active:scale-[0.985] hover:bg-[var(--ios-fill)] hover:text-[var(--ios-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:text-sm lg:font-medium lg:text-slate-900 lg:hover:bg-slate-100 lg:hover:text-slate-900 lg:focus-visible:ring-ring/50 lg:active:scale-100"
+          }
         >
-          <KeyRound className="size-4" />
-          {passwordPending ? "Signing in…" : "Sign in with password"}
+          <Mail className="size-4" />
+          {magicPending ? "Sending…" : "Email me a secure link"}
         </Button>
-        {passwordMessage ? (
+        {magicMessage ? (
           <p
-            id="password-login-message"
-            role="alert"
+            id="magic-login-message"
+            role={magicIsError ? "alert" : "status"}
             className={
-              passwordIsError
+              magicIsError
                 ? "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-amber-200 lg:bg-amber-50 lg:py-2 lg:text-sm lg:text-amber-900"
                 : "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-emerald-200 lg:bg-emerald-50 lg:py-2 lg:text-sm lg:text-emerald-900"
             }
-            aria-live="assertive"
+            aria-live={magicIsError ? "assertive" : "polite"}
           >
-            {passwordMessage}
+            {magicMessage}
           </p>
         ) : null}
       </form>
-
+    </div>
+  );
+  return (
+    <div className="grid min-w-0 gap-4">
+      {!joining && (
+        <>
+          <form
+            action={passwordAction}
+            className="grid gap-3.5 lg:gap-3"
+            aria-describedby={passwordMessage ? "password-login-message" : undefined}
+            noValidate
+          >
+            {next ? <input type="hidden" name="next" value={next} /> : null}
+            <label
+              className="grid gap-2 text-[15px] font-medium text-[var(--ios-label)] lg:text-sm lg:text-slate-800"
+              htmlFor="email"
+            >
+              Email
+              <Input
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={passwordIsError}
+                aria-describedby={passwordMessage ? "password-login-message" : undefined}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                placeholder="you@example.com"
+                className="h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50"
+              />
+            </label>
+            <div className="relative grid gap-2 text-[15px] font-medium text-[var(--ios-label)] lg:text-sm lg:text-slate-800">
+              <label htmlFor="password">Password</label>
+              <Input
+                ref={passwordInputRef}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-describedby={passwordMessage ? "password-login-message" : undefined}
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Your password"
+                aria-invalid={passwordIsError}
+                className={`t-input h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50 pr-12 lg:pr-12 ${passwordIsError ? "is-error is-shaking" : ""}`}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0.5 bottom-0.5 size-11 text-[var(--ios-secondary-label)] lg:text-slate-600"
+                disabled={!hydrated}
+                aria-controls="password"
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                <span className="sr-only">{showPassword ? "Hide password" : "Show password"}</span>
+                {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              </Button>
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={passwordPending}
+              aria-busy={passwordPending}
+              className="h-[3.125rem] rounded-xl bg-[var(--ios-action)] text-[17px] font-semibold text-white shadow-none active:scale-[0.985] hover:bg-[var(--ios-action-pressed)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:bg-[#0B7A3B] lg:text-sm lg:font-medium lg:shadow-[0_8px_18px_rgba(11,122,59,0.18)] lg:hover:bg-[#064E3B] lg:focus-visible:ring-ring/50 lg:active:scale-100"
+            >
+              <KeyRound className="size-4" />
+              {passwordPending ? "Signing in…" : "Sign in with password"}
+            </Button>
+            {passwordMessage ? (
+              <p
+                id="password-login-message"
+                role="alert"
+                className={
+                  passwordIsError
+                    ? "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-amber-200 lg:bg-amber-50 lg:py-2 lg:text-sm lg:text-amber-900"
+                    : "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-emerald-200 lg:bg-emerald-50 lg:py-2 lg:text-sm lg:text-emerald-900"
+                }
+                aria-live="assertive"
+              >
+                {passwordMessage}
+              </p>
+            ) : null}
+          </form>
+        </>
+      )}
+      {joining && emailLinkForm}
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-[var(--ios-separator)] lg:bg-slate-200" />
         <p className="text-[13px] font-medium text-[var(--ios-secondary-label)] lg:text-xs lg:uppercase lg:text-slate-500">
-          or continue with
+          or
         </p>
         <div className="h-px flex-1 bg-[var(--ios-separator)] lg:bg-slate-200" />
       </div>
@@ -168,71 +245,21 @@ export function LoginForm({ error, next }: { error?: string | null; next?: strin
         </form>
       </div>
 
-      <div className="grid gap-3 rounded-[14px] bg-[var(--ios-secondary-surface)] p-4 lg:rounded-lg lg:border lg:border-slate-200 lg:bg-slate-50 lg:p-3">
-        <div>
-          <p className="text-[15px] font-semibold leading-5 text-[var(--ios-label)] lg:text-sm lg:text-slate-900">
-            Create an account or skip the password
-          </p>
-          <p className="mt-1 text-[15px] leading-5 text-[var(--ios-secondary-label)] lg:text-sm lg:text-slate-600">
-            We will email a secure link. If you are new, that link starts your account.
-          </p>
-        </div>
-        <form
-          action={magicAction}
-          className="grid gap-2"
-          aria-describedby={magicMessage ? "magic-login-message" : undefined}
-          noValidate
-        >
-          {next ? <input type="hidden" name="next" value={next} /> : null}
-          <label
-            className="grid gap-2 text-[15px] font-medium text-[var(--ios-label)] lg:text-sm lg:text-slate-800"
-            htmlFor="magic-email"
+      {!joining ? (
+        emailLinkForm
+      ) : (
+        <p className="text-center text-sm">
+          Already a member?{" "}
+          <Link
+            className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
           >
-            <span>Email for a secure link</span>
-            <Input
-              ref={magicEmailInputRef}
-              value={magicEmail}
-              onChange={(event) => setMagicEmail(event.target.value)}
-              aria-describedby={magicMessage ? "magic-login-message" : undefined}
-              id="magic-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="you@example.com"
-              aria-invalid={magicIsError}
-              className={`t-input h-[3.125rem] rounded-xl border-[var(--ios-separator)] bg-[var(--ios-grouped-surface)] px-3.5 text-[17px] text-[var(--ios-label)] shadow-none placeholder:text-[var(--ios-tertiary-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:px-2.5 lg:text-base lg:text-slate-950 lg:placeholder:text-slate-400 lg:focus-visible:ring-ring/50 ${magicIsError ? "is-error is-shaking" : ""}`}
-            />
-          </label>
-          <Button
-            type="submit"
-            variant="outline"
-            size="lg"
-            disabled={magicPending}
-            aria-busy={magicPending}
-            className="h-[3.125rem] w-full rounded-xl border-[var(--ios-separator)] bg-[var(--ios-grouped-surface)] text-[17px] font-semibold text-[var(--ios-label)] shadow-none active:scale-[0.985] hover:bg-[var(--ios-fill)] hover:text-[var(--ios-label)] focus-visible:ring-[var(--ios-tint)] lg:h-12 lg:rounded-lg lg:border-slate-200 lg:bg-white lg:text-sm lg:font-medium lg:text-slate-900 lg:hover:bg-slate-100 lg:hover:text-slate-900 lg:focus-visible:ring-ring/50 lg:active:scale-100"
-          >
-            <Mail className="size-4" />
-            {magicPending ? "Sending…" : "Email me a secure link"}
-          </Button>
-          {magicMessage ? (
-            <p
-              id="magic-login-message"
-              role={magicIsError ? "alert" : "status"}
-              className={
-                magicIsError
-                  ? "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-amber-200 lg:bg-amber-50 lg:py-2 lg:text-sm lg:text-amber-900"
-                  : "rounded-xl border border-[var(--ios-separator)] bg-[var(--ios-secondary-surface)] px-3 py-2.5 text-[15px] leading-5 text-[var(--ios-label)] lg:rounded-lg lg:border-emerald-200 lg:bg-emerald-50 lg:py-2 lg:text-sm lg:text-emerald-900"
-              }
-              aria-live={magicIsError ? "assertive" : "polite"}
-            >
-              {magicMessage}
-            </p>
-          ) : null}
-        </form>
-      </div>
-      <p className="text-sm leading-6 text-muted-foreground">
-        Read our{" "}
+            Sign in with your password
+          </Link>
+        </p>
+      )}
+      <p className="text-xs leading-5 text-[var(--ios-secondary-label)] lg:text-slate-600">
+        Read the{" "}
         <Link className="underline underline-offset-4" href="/terms">
           terms and conditions
         </Link>{" "}
@@ -240,7 +267,7 @@ export function LoginForm({ error, next }: { error?: string | null; next?: strin
         <Link className="underline underline-offset-4" href="/privacy">
           privacy policy
         </Link>{" "}
-        before creating an account.
+        for account details.
       </p>
     </div>
   );

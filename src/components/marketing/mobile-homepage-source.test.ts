@@ -145,7 +145,7 @@ describe("public homepage mobile design source contract", () => {
   });
 
   it("keeps the redesign inside the public marketing CSS module", () => {
-    expect(pageSource).toContain(
+    expect(pageSource).not.toContain(
       'import styles from "@/components/marketing/marketing.module.css";',
     );
     expect(pageSource).toContain(
@@ -155,7 +155,7 @@ describe("public homepage mobile design source contract", () => {
     expect(pageSource).not.toContain("mobile-apple.css");
     expect(pageSource).toContain("<MarketingHeader />");
     expect(pageSource).toContain("<LazyCourseTwinShowcase />");
-    expect(pageSource).toContain("className={`${styles.page} ${cinematic.page}`}");
+    expect(pageSource).toContain("className={cinematic.page}");
     expect(pageSource).toContain('data-marketing-motion="idle"');
   });
 });

@@ -31,7 +31,7 @@ export function TrainingStatusCard({
       />
       <CardContent className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
         <section
-          className="rounded-lg border border-border bg-muted/35 p-4"
+          className="self-start rounded-lg border border-border bg-muted/35 p-4"
           aria-labelledby="training-latest-read-title"
         >
           <div

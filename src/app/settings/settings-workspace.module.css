@@ -25,3 +25,45 @@
     display: none;
   }
 }
+.choices {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  padding: 0.375rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.choices button {
+  color: var(--foreground);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.choices button:hover {
+  background: var(--muted);
+}
+.choices button[aria-current="page"] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary);
+  font-weight: 700;
+}
+@media (min-width: 1024px) {
+  .navigation {
+    top: 5rem;
+    max-height: calc(100dvh - 6rem);
+    overflow: auto;
+    padding-inline: 0.25rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace section[aria-label] > header {
+    animation: show-category 200ms ease-out;
+  }
+}
+@keyframes show-category {
+  from {
+    opacity: 0.5;
+    translate: 0 4px;
+  }
+}

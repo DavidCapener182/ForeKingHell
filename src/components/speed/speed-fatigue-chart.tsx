@@ -315,7 +315,7 @@ function FatigueAdvisory({
   if (analysis.stopRecommended) {
     return (
       <aside
-        className="grid content-start gap-3 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-surface)] p-4 text-[var(--status-warning-foreground)]"
+        className="grid self-start content-start gap-3 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-surface)] p-4 text-[var(--status-warning-foreground)]"
         aria-live="polite"
         aria-atomic="true"
         data-fatigue-advisory="stop"
@@ -340,7 +340,7 @@ function FatigueAdvisory({
 
   return (
     <aside
-      className="grid content-start gap-3 rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-surface)] p-4 text-[var(--status-success-foreground)]"
+      className="grid self-start content-start gap-3 rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-surface)] p-4 text-[var(--status-success-foreground)]"
       data-fatigue-advisory="continue"
     >
       <div className="flex items-center gap-2 text-sm font-semibold">

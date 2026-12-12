@@ -1,3 +1,4 @@
+import { TourFlag } from "@/components/marketing/tour-wordmark";
 import { cn } from "@/lib/utils";
 
 export function CompanionBrandLockup({ className }: { className?: string }) {
@@ -6,10 +7,7 @@ export function CompanionBrandLockup({ className }: { className?: string }) {
       className={cn("inline-flex min-w-0 items-center justify-center gap-2", className)}
       aria-label="Launch Monitor World Tour companion"
     >
-      <span
-        className="size-7 shrink-0 rounded-[0.45rem] bg-[#062846] bg-[url('/brand/lm-world-tour-logo.png')] bg-cover bg-center shadow-sm ring-1 ring-[#d7a92f]/40"
-        aria-hidden
-      />
+      <TourFlag className="size-8 shrink-0 text-primary" />
       <span className="min-w-0 text-left leading-none">
         <span className="block truncate font-display text-[0.72rem] font-bold uppercase tracking-[0.09em] text-foreground">
           LM World Tour
@@ -27,17 +25,16 @@ export function CompanionLaunchScreen() {
 
   return (
     <main
-      className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#031d31] px-6 text-white"
+      className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#06281e] px-6 text-white"
       role="status"
       aria-live="polite"
       aria-label="Loading Launch Monitor World Tour"
       data-companion-launch-screen
     >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(34,197,94,0.16),transparent_32%),linear-gradient(180deg,#062846_0%,#031d31_58%,#021522_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(175deg,transparent_22%,rgba(11,91,57,0.46)_23%,rgba(2,28,23,0.96)_78%)]" />
+      <div className="absolute inset-0 bg-[url('/assets/green-contours.svg')] bg-cover bg-center opacity-60" />
       <svg
         viewBox="0 0 540 220"
-        className="pointer-events-none absolute left-1/2 top-[16%] w-[min(96vw,44rem)] -translate-x-1/2"
+        className="pointer-events-none absolute left-1/2 bottom-[calc(50%+4rem)] w-[min(92vw,60svh,34rem)] -translate-x-1/2"
         aria-hidden
       >
         <defs>
@@ -49,9 +46,9 @@ export function CompanionLaunchScreen() {
             y2="82"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stopColor="#e5b33d" />
-            <stop offset="0.48" stopColor="#fff3bd" />
-            <stop offset="1" stopColor="#f0c75a" />
+            <stop offset="0" stopColor="#e3fa77" />
+            <stop offset="0.48" stopColor="#faffdc" />
+            <stop offset="1" stopColor="#e3fa77" />
           </linearGradient>
           <clipPath id="companion-launch-trace-clip">
             <rect
@@ -97,7 +94,7 @@ export function CompanionLaunchScreen() {
           <path
             d={tracerPath}
             fill="none"
-            stroke="rgba(229,179,61,0.32)"
+            stroke="rgba(227,250,119,0.32)"
             strokeWidth="10"
             strokeLinecap="round"
             className="companion-launch-trace-glow"
@@ -116,19 +113,13 @@ export function CompanionLaunchScreen() {
         <circle cx="46" cy="184" r="4.5" fill="#f8fafc" />
       </svg>
       <div className="relative z-10 grid place-items-center text-center">
-        <div
-          className="size-28 rounded-[1.65rem] bg-[#062846] bg-[url('/brand/lm-world-tour-logo.png')] bg-cover bg-center shadow-[0_24px_70px_rgba(0,0,0,0.38)] ring-1 ring-[#e5b33d]/60"
-          aria-hidden
-        />
-        <p className="mt-6 font-display text-2xl font-bold uppercase tracking-[0.08em]">
-          Launch Monitor
+        <TourFlag className="size-16 text-[#e3fa77]" />
+        <p className="mt-3 font-[family-name:var(--font-display-source)] text-3xl font-bold uppercase tracking-wide">
+          LM World Tour
         </p>
-        <p className="font-display text-xl font-semibold uppercase tracking-[0.18em] text-[#e5b33d]">
-          World Tour
-        </p>
-        <p className="mt-3 text-sm font-medium text-white/68">Preparing LM World Tour…</p>
+        <p className="mt-3 text-sm font-medium text-white/85">Preparing LM World Tour…</p>
         <span className="mt-5 h-1 w-24 overflow-hidden rounded-full bg-white/15">
-          <span className="companion-launch-progress block h-full w-2/5 rounded-full bg-[#e5b33d]" />
+          <span className="companion-launch-progress block h-full w-2/5 rounded-full bg-[#e3fa77]" />
         </span>
       </div>
     </main>

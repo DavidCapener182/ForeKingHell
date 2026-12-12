@@ -58,7 +58,7 @@ export default async function AdminSystemChecksPage({
   const unknown = rows.filter((r) => r.state === "unverified");
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <AdminNav active="/admin/system-checks" />
         <PageHeader
           title="System health console"

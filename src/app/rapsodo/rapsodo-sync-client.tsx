@@ -1069,7 +1069,7 @@ export function RapsodoSyncClient({
 
           <section
             id="rapsodo-sessions"
-            className="grid scroll-mt-28 gap-4 lg:grid-cols-[0.9fr_1.1fr]"
+            className="grid scroll-mt-28 items-start gap-4 lg:grid-cols-[0.9fr_1.1fr]"
           >
             <Card className="shadow-sm" data-rapsodo-login-card>
               <CardHeader>

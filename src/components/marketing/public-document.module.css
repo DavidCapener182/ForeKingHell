@@ -1,0 +1,72 @@
+.document {
+  min-height: 100dvh;
+  width: 100%;
+  padding: max(1rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 5rem)
+    max(2rem, env(safe-area-inset-bottom));
+  background: #f5f6f0;
+  color: #102f21;
+}
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-right: auto;
+  gap: 0.5rem;
+  text-transform: uppercase;
+  font:
+    700 1.45rem var(--font-display-source),
+    sans-serif;
+}
+.banner {
+  padding: clamp(1.5rem, 4vw, 4rem);
+  background:
+    linear-gradient(95deg, #072619 10%, #08291ed9 50%, #0c312d44),
+    url("/assets/landing/final-green-desktop.avif") center 58% / cover,
+    #072619;
+  color: #fffef3;
+  margin-bottom: 1.5rem;
+  border-radius: 1.25rem;
+}
+.banner h1,
+.banner p {
+  text-wrap: balance;
+}
+.banner p {
+  max-width: 58ch;
+  margin-top: 0.75rem;
+}
+.document :is(nav, footer) a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.document a:focus-visible {
+  outline: 3px solid #19734c;
+  outline-offset: 3px;
+}
+.document > div > section:only-of-type {
+  grid-column: 1 / -1;
+}
+@media (max-width: 40rem) {
+  .brand {
+    width: 100%;
+  }
+  .banner {
+    background-image:
+      linear-gradient(90deg, #072619e8, #072619b0), url("/assets/landing/final-green-mobile.avif");
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .banner h1,
+  .document > div > section {
+    animation: appear 240ms ease-out backwards;
+  }
+  .document > div > section {
+    animation-delay: 50ms;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.3;
+    translate: 0 6px;
+  }
+}

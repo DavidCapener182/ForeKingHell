@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useClientReady } from "@/hooks/use-client-ready";
 import styles from "./settings-workspace.module.css";
@@ -70,7 +71,7 @@ export function SettingsWorkspace({
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <div className="mt-3 grid gap-2">
+        <div className={styles.choices}>
           {matchingItems.map((i) => (
             <Button
               key={i.id}
@@ -80,7 +81,8 @@ export function SettingsWorkspace({
               aria-current={active === i.id ? "page" : undefined}
               onClick={() => select(i.id)}
             >
-              {i.label}
+              <span className="flex-1">{i.label}</span>
+              <ChevronRight size={16} className="text-muted-foreground" aria-hidden />
             </Button>
           ))}
         </div>

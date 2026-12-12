@@ -23,7 +23,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
   if (unavailable)
     return (
       <PageShell>
-        <div className="grid gap-4 pb-28">
+        <div className="grid gap-4">
           <PageHeader
             title={unavailable}
             description="This link cannot create a new membership. Request a new invitation from the account owner if you still need access."
@@ -42,7 +42,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
   const signIn = `/login?next=${encodeURIComponent("/settings/invitations/" + token)}`;
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <PageHeader
           title="Account invitation"
           description={`${owner} has invited you to their golf account with ${invite.role} access.`}

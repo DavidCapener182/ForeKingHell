@@ -29,7 +29,7 @@ export default async function CompanionSummaryPage({
     : summary.primary.href;
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28" data-companion-summary>
+      <div className="grid min-w-0 gap-5" data-companion-summary>
         <PageHeader
           title={summary.title}
           description={summary.description}

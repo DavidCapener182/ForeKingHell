@@ -9,7 +9,7 @@ import { Reveal } from "./reveal";
 
 const loop = [
   ["01", "Import", "Keep the original shot evidence."],
-  ["02", "Trust", "Separate the clean sample from the noise."],
+  ["02", "Trust", "Check which shots count towards your yardages."],
   ["03", "Practise", "Give the next range session one job."],
   ["04", "Play", "Take the number to the first tee."],
 ] as const;
@@ -19,25 +19,25 @@ const capabilities = [
     number: "01",
     title: "Import",
     href: "/import",
-    body: "Bring launch-monitor sessions into one traceable history.",
+    body: "Keep sessions from different launch monitors together.",
   },
   {
     number: "02",
     title: "Analyse",
     href: "/analyse",
-    body: "Read patterns, progress, gapping and strokes gained without hiding the sample.",
+    body: "Find gaps in your bag and see where you lose strokes.",
   },
   {
     number: "03",
     title: "Improve",
     href: "/practice",
-    body: "Turn the strongest signal into a focused practice prescription.",
+    body: "Choose a drill based on your most common miss.",
   },
   {
     number: "04",
     title: "Plan",
     href: "/play",
-    body: "Carry trusted numbers into strategy, rounds and the Course Twin pilot.",
+    body: "Plan a tee shot in Course Twin and record the round.",
   },
 ] as const;
 
@@ -45,18 +45,18 @@ const productScreens = [
   {
     number: "01",
     eyebrow: "Today",
-    title: "Read the latest measured signal.",
-    body: "The live decision surface pulls the strongest change from the latest review and keeps the underlying evidence one click away.",
+    title: "What changed today?",
+    body: "Compare your latest session with earlier practice. Open the shots behind each change.",
     image: "/assets/landing/product-today.avif",
     alt: "LM World Tour Today screen showing a measured session review and decision confidence",
-    focusLabel: "Latest signal",
+    focusLabel: "Session comparison",
     focusTitle: "Better than your previous baseline",
   },
   {
     number: "02",
     eyebrow: "Bag",
-    title: "Trust only the numbers ready to play.",
-    body: "Club confidence, playable yardages, gaps and the next bag action come from the same measured shot history.",
+    title: "Know your carry for each club.",
+    body: "Check the gap between clubs, how often you hit each distance and which clubs need another test.",
     image: "/assets/landing/product-bag.avif",
     alt: "LM World Tour Bag screen showing trusted club numbers, bag health and the distance ladder",
     focusLabel: "Bag confidence",
@@ -66,7 +66,7 @@ const productScreens = [
     number: "03",
     eyebrow: "Practice Planner",
     title: "Give the next session one clear job.",
-    body: "The planner uses the current goal, latest weakness and available time to build a programme that can be scored after the next upload.",
+    body: "Choose how long you have at the range. Get drills for your goal and check the results after your next upload.",
     image: "/assets/landing/product-practice.avif",
     alt: "LM World Tour Practice Planner screen showing a structured training programme and its evidence context",
     focusLabel: "Practice plan",
@@ -77,8 +77,8 @@ const productScreens = [
 const practiceBlocks = [
   ["01", "Warm up", "8 shots", "Find the strike before the test starts."],
   ["02", "Start line", "10 shots", "Hold one window and score every attempt."],
-  ["03", "Driver test", "15 measured shots", "Test the current signal under a clear constraint."],
-  ["04", "Review", "Against baseline", "Upload once and compare the result with the evidence."],
+  ["03", "Driver test", "15 measured shots", "Count how many drives finish inside your target."],
+  ["04", "Review", "Against baseline", "Compare the result with your last session."],
 ] as const;
 const practicePhases = ["intro", "line", "zone", "resolve"] as const;
 
@@ -169,18 +169,18 @@ export function PracticeShowcase() {
           </div>
         </div>
         <Reveal className={cinematic.practiceCopy} from="right">
-          <p className={cinematic.kicker}>Practice with a job</p>
-          <h2 id="practice-title">Stop beating balls. Start testing a signal.</h2>
+          <p className={cinematic.kicker}>Practice planner</p>
+          <h2 id="practice-title">Make your next bucket count.</h2>
           <p>
-            LM World Tour turns the clearest session pattern into a focused block you can run,
-            measure and review against the next import.
+            If your drives keep drifting right, set a target corridor. Hit 15 drives and see how
+            many finish inside it.
           </p>
           <article className={cinematic.practicePrescription} aria-label="Today's practice plan">
             <header>
               <span>Today&apos;s practice · Driver</span>
               <BadgeCheck aria-hidden />
             </header>
-            <strong>Build one session. Test one signal.</strong>
+            <strong>How often can you find the fairway?</strong>
             <ul className={cinematic.practiceWorkflow} data-scene-progress>
               {practiceBlocks.map(([number, title, measure, detail], index) => (
                 <li
@@ -230,9 +230,10 @@ export function ProductScreensShowcase() {
           </div>
           <Reveal className={cinematic.productScreensHeading} from="left">
             <p className={cinematic.kicker}>Inside your golf workspace</p>
-            <h2 id="product-screens-title">See the decision chain in the product.</h2>
+            <h2 id="product-screens-title">From the range to the tee.</h2>
             <p className={cinematic.sectionDescription}>
-              One connected view of your game. From the latest signal to the next session.
+              Explore a sample session, the club distances it informs and the plan for your next
+              visit.
             </p>
           </Reveal>
         </div>
@@ -315,13 +316,11 @@ export function EditorialFeatureGrid() {
             <span />
           </div>
           <Reveal className={cinematic.editorialHeading} from="left">
-            <p className={cinematic.kicker}>Beyond the core loop</p>
-            <h2 id="features-title">
-              The rest of the product stays connected to the same evidence.
-            </h2>
+            <p className={cinematic.kicker}>Across your game</p>
+            <h2 id="features-title">One shot history. Four ways to use it.</h2>
           </Reveal>
           <Reveal as="article" className={cinematic.capabilityManifest} from="up">
-            <p className={cinematic.kicker}>The connected workspace</p>
+            <p className={cinematic.kicker}>Your golf tools</p>
             <div>
               {capabilities.map(({ number, title, body, href }) => (
                 <section key={title}>

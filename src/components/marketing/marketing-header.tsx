@@ -8,13 +8,14 @@ import { trackPlausibleEvent } from "@/lib/analytics";
 import { BRAND_NAME } from "@/lib/brand";
 import { marketingJoinBetaHref } from "@/lib/marketing-links";
 
+import { TourWordmark } from "./tour-wordmark";
 import styles from "./cinematic.module.css";
 
 const navigation = [
   ["Course Twin", "#course-twin"],
   ["Practice", "#practice"],
-  ["Product screens", "#product-screens"],
-  ["Trust", "#privacy"],
+  ["App tour", "#product-screens"],
+  ["Privacy", "#privacy"],
   ["Pricing", "#pricing"],
 ] as const;
 
@@ -143,7 +144,7 @@ export function MarketingHeader() {
         </a>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.brand} aria-label={`${BRAND_NAME} home`}>
-            <span>{BRAND_NAME}</span>
+            <TourWordmark />
           </Link>
           <nav className={styles.desktopNav} aria-label="Public product navigation">
             {navigation.map(([label, href]) => (

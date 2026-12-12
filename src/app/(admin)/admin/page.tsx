@@ -188,7 +188,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         <AdminNotice status={params?.adminStatus} error={params?.adminError} />
       </div>
 
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <header className="border-b border-border pb-4 pt-1">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>

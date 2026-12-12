@@ -1,11 +1,13 @@
 .root {
   display: grid;
   min-width: 0;
-  gap: 1.5rem;
+  gap: 1.125rem;
 }
 .strip {
   position: relative;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: 1rem;
   scrollbar-width: thin;
   border-bottom: 1px solid var(--border);
 }
@@ -13,7 +15,7 @@
   display: flex;
   width: max-content;
   min-width: 100%;
-  gap: 1rem;
+  gap: clamp(0.125rem, 1vw, 0.75rem);
 }
 .tab {
   display: flex;
@@ -22,6 +24,7 @@
   justify-content: center;
   min-height: 48px;
   padding: 0.5rem 0.75rem;
+  position: relative;
   border-bottom: 3px solid transparent;
   color: var(--muted-foreground);
   font-weight: 600;
@@ -29,8 +32,50 @@
   white-space: nowrap;
 }
 .tab[data-selected] {
-  border-color: var(--primary);
   color: var(--primary);
+  font-weight: 700;
+}
+.tab[data-selected]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -0.1875rem;
+  height: 0.1875rem;
+  background: currentColor;
+  border-radius: 0.25rem 0.25rem 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab {
+    transition:
+      background-color 160ms,
+      color 160ms;
+  }
+  .tab[data-selected]::after {
+    animation: underline-tab 220ms var(--ease-smooth-out);
+  }
+  .panel:not([data-inert]) {
+    animation: panel-arrival 180ms ease-out;
+  }
+}
+@keyframes underline-tab {
+  from {
+    scale: 0.55 1;
+    opacity: 0.45;
+  }
+}
+@keyframes panel-arrival {
+  from {
+    opacity: 0.55;
+  }
+}
+@media (hover: hover) {
+  .tab:hover {
+    background: color-mix(in srgb, var(--primary) 5%, transparent);
+  }
+}
+@media (forced-colors: active) {
+  .tab[data-selected] {
+    border-color: Highlight;
+  }
 }
 .strip:focus-visible,
 .tab[data-focus-visible],
@@ -41,9 +86,12 @@
 .panel {
   min-width: 0;
 }
-@media (max-width: 389px) {
-  .list {
-    min-width: 380px;
+@media (max-width: 600px) {
+  .tab {
+    padding-inline: 0.625rem;
+  }
+  .root {
+    gap: 0.875rem;
   }
 }
 

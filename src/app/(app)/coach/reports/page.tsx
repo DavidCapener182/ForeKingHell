@@ -208,7 +208,17 @@ export default async function CoachReportsPage({
           </Card>
         ) : null}
 
-        <section className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+        <section className="grid min-w-0 gap-4">
+          <aside className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+            <ShieldCheck className="size-6 shrink-0 text-primary" aria-hidden />
+            <div>
+              <h2 className="font-semibold">The coach sees this report only</h2>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                The link only shows the snapshot you choose. It grants no access to your account,
+                sessions, settings, billing, social activity or future changes.
+              </p>
+            </div>
+          </aside>
           <Card className="premium-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -232,21 +242,6 @@ export default async function CoachReportsPage({
               )}
             </CardContent>
           </Card>
-
-          <aside className="grid content-start gap-4">
-            <Card className="premium-card">
-              <CardContent className="pt-5">
-                <ShieldCheck className="size-6 text-primary" aria-hidden />
-                <h2 className="mt-4 font-display text-xl font-semibold">
-                  The coach sees this report only
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  The link does not create an account role or grant access to sessions, settings,
-                  billing, social data, or future changes. It serves the frozen snapshot you chose.
-                </p>
-              </CardContent>
-            </Card>
-          </aside>
         </section>
 
         <section aria-labelledby="report-history-title" className="grid gap-3">

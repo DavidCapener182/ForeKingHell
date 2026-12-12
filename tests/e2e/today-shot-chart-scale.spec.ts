@@ -137,28 +137,31 @@ async function pixelsPaintedAbovePlot(chart: Locator) {
 async function expectEllipsePaintClipped(chart: Locator) {
   const ellipses = chart.locator("ellipse");
   await expect(ellipses).toHaveCount(2);
-  // Negative control: this actual distribution extends above the carry ceiling.
-  const clips = await ellipses.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const clip = node.getAttribute("clip-path");
-      node.removeAttribute("clip-path");
-      return clip;
-    }),
-  );
-  let unclippedPixels = 0;
-  try {
-    unclippedPixels = await pixelsPaintedAbovePlot(chart);
-  } finally {
-    await ellipses.evaluateAll(
-      (nodes, paths) =>
-        nodes.forEach((node, index) => {
-          if (paths[index]) node.setAttribute("clip-path", paths[index]!);
-        }),
-      clips,
+  // The two contours share a clip group. Force them over the top boundary
+  // so this checks clipping even when every measured landing fits the plot.
+  const group = ellipses.first().locator("../..");
+  const clip = await group.getAttribute("clip-path");
+  expect(clip).toBeTruthy();
+  const transform = await group.locator(":scope > g").getAttribute("transform");
+  await group.locator(":scope > g").evaluate((node) => {
+    const plot = node.closest("svg")!.querySelector("clipPath rect")!;
+    const centre = Number(plot.getAttribute("x")) + Number(plot.getAttribute("width")) / 2;
+    node.setAttribute(
+      "transform",
+      "translate(" + centre + " " + plot.getAttribute("y") + ") rotate(90)",
     );
+  });
+  try {
+    await group.evaluate((node) => node.removeAttribute("clip-path"));
+    expect(await pixelsPaintedAbovePlot(chart)).toBeGreaterThan(0);
+    await group.evaluate((node, path) => node.setAttribute("clip-path", path), clip!);
+    expect(await pixelsPaintedAbovePlot(chart)).toBe(0);
+  } finally {
+    await group.evaluate((node, path) => node.setAttribute("clip-path", path), clip!);
+    await group
+      .locator(":scope > g")
+      .evaluate((node, value) => node.setAttribute("transform", value), transform!);
   }
-  expect(unclippedPixels).toBeGreaterThan(0);
-  expect(await pixelsPaintedAbovePlot(chart)).toBe(0);
 }
 
 test("Today dispersion keeps its coordinate scale through club and outlier filters", async ({
@@ -179,7 +182,12 @@ test("Today dispersion keeps its coordinate scale through club and outlier filte
     const ironPoint = chart.locator('[data-today-shot-point="iron-8"]');
     await expectScale(chart, wide ? 100 : 50, true, carryCeiling);
     await expect(trajectory).toHaveAttribute("data-trajectory-max-carry", String(carryCeiling));
-    await expectEllipsePaintClipped(chart);
+    // A pooled ellipse would misrepresent clubs with different carry distances.
+    await expect(chart.locator("ellipse")).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "Club averages for plotted shots" }),
+    ).toBeVisible();
+    await page.locator("summary").filter({ hasText: "Chart controls" }).click();
     const chartBox = (await chart.boundingBox())!;
     const longestShotBox = (await point.boundingBox())!;
     expect(longestShotBox.y).toBeLessThan(chartBox.y + chartBox.height * 0.12);
@@ -188,6 +196,7 @@ test("Today dispersion keeps its coordinate scale through club and outlier filte
     const clubFilters = page.getByRole("group", { name: "Shot chart club filters" });
     await clubFilters.getByRole("radio", { name: /^Driver/ }).click();
     await expect(chart.locator("[data-today-shot-point]")).toHaveCount(9);
+    await expectEllipsePaintClipped(chart);
     await expectScale(chart, wide ? 100 : 50, true, carryCeiling);
     await expect(trajectory).toHaveAttribute("data-trajectory-max-carry", String(carryCeiling));
     expect(await landingPosition(point)).toEqual(originalLanding);
@@ -229,10 +238,30 @@ test("Today dispersion keeps its coordinate scale through club and outlier filte
     await clubFilters.getByRole("radio", { name: /^7 iron/ }).click();
     await expectScale(chart, wide ? 100 : 50, true, carryCeiling);
     expect(await landingPosition(ironPoint)).toEqual(originalIronLanding);
-    await expect(trajectory).toHaveAttribute("data-trajectory-max-carry", "150");
+    // The paired charts keep the session scale, including for a single filtered club.
+    await expect(trajectory.locator("[data-today-shot-flight]")).toHaveCount(9);
+    await expect(trajectory).toHaveAttribute("data-trajectory-max-carry", String(carryCeiling));
     await expectNoOverflow(page);
   }
   expect(errors).toEqual([]);
+});
+
+test("An iron-only session sets both flight axes to its own carry ceiling", async ({ page }) => {
+  await renderFixture(page, "?ironOnly=1");
+  await expect(page.locator("svg[aria-label^='Interactive trajectory chart']")).toHaveAttribute(
+    "data-trajectory-max-carry",
+    "150",
+  );
+  await expect(page.getByRole("table", { name: "Club averages for plotted shots" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await renderFixture(page, "?surface=companion&ironOnly=1");
+  const flight = page.locator("[data-mobile-flight-layout]");
+  await expect(flight).toHaveAttribute("data-trajectory-max-carry", "150");
+  await page
+    .getByRole("radiogroup", { name: "Flight detail" })
+    .getByRole("radio", { name: "Club average", exact: true })
+    .click();
+  await expect(flight).toHaveAttribute("data-trajectory-max-carry", "150");
 });
 
 test("Today portrait dispersion leaves a wider trajectory and fits narrow screens", async ({
@@ -360,7 +389,7 @@ test("Companion dispersion stays fixed when club and trusted-shot filters change
       const carryCeiling = wide ? 230 : 240;
       await renderFixture(page, `?surface=companion${wide ? "&wide=1&carry=224" : ""}`);
       const wrapper = page.locator("[data-mobile-dispersion-layout]");
-      const chart = wrapper.locator("svg");
+      const chart = wrapper.getByRole("group", { name: /^Mobile dispersion chart/ });
       const point = chart.getByRole("button", { name: "Driver shot 9", exact: true });
       await expectScale(wrapper, wide ? 100 : 50, false, carryCeiling);
       await expect(chart.getByRole("button", { name: "Driver shot 99", exact: true })).toHaveCount(
@@ -420,12 +449,12 @@ test("Companion dispersion stays fixed when club and trusted-shot filters change
         .getByRole("radiogroup", { name: "Chart club" })
         .getByRole("radio", { name: "7 iron", exact: true })
         .click();
-      await expect(flight).toHaveAttribute("data-trajectory-max-carry", "150");
+      await expect(flight).toHaveAttribute("data-trajectory-max-carry", String(carryCeiling));
       await page
         .getByRole("radiogroup", { name: "Flight detail" })
         .getByRole("radio", { name: "Club average", exact: true })
         .click();
-      await expect(flight).toHaveAttribute("data-trajectory-max-carry", "150");
+      await expect(flight).toHaveAttribute("data-trajectory-max-carry", String(carryCeiling));
     }
   }
   expect(errors).toEqual([]);

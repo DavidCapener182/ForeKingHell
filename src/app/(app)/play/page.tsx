@@ -558,7 +558,17 @@ function DesktopPreRoundCommandCentre({
       )}
       <div className="grid min-h-[25rem] gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(22rem,0.7fr)]">
         <Card className="relative min-h-[25rem] overflow-hidden border-0 bg-slate-950 py-0 text-white ring-0">
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/25 to-transparent" />
+          <Image
+            src="/assets/landing/final-green-desktop.avif"
+            alt=""
+            fill
+            sizes="(min-width: 1280px) 55vw, 100vw"
+            className="object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-linear-to-r from-[#03241f]/95 via-[#03241f]/80 to-[#03241f]/45"
+          />
           <div className="relative flex h-full max-w-xl flex-col justify-between p-8">
             <div className="flex flex-wrap gap-2">
               <span className="rounded-full border border-white/20 bg-black/20 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
