@@ -30,3 +30,13 @@ Screenshots are under output/playwright/, including aintree-roads-final.png and 
 The next shared refinement adds deterministic facade colours, window frames, glazing and doors to mapped buildings (up to 20,000 windows per course). Facades are inferred decoration and merged into the building draw call. Pavement grain fades with viewing distance; road strips subdivide across their width as well as along bends to reduce terrain intersections.
 
 Parked cars are rejected when their footprint or clearance overlaps any authoritative or display-mapped fairway, tee, green, bunker or water surface. The catalogue test checks every retained car against both feature sets.
+
+### Parkland assets
+
+From the repository root, run the following in a separate process (tested with Blender 3.3.21 LTS).
+
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/course-twin-blender/parkland.py
+```
+
+This rebuilds the editable parkland scene and the near and mid GLBs for park_oak and fescue. The geometry and leaf texture are procedural. Commit the four runtime files and generator together. The scenery is illustrative and has no effect on ball physics.

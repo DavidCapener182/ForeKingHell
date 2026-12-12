@@ -17,7 +17,12 @@ import { courseTwinVisualFeatures } from "@/lib/course-twin-visual-features";
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
 import { createCourseTwinRenderSampler } from "@/lib/course-twin-render-sampler";
 import { CourseTwinRoads } from "./course-twin-roads";
-import { CourseTwinBuildings, useCourseTwinContext } from "./course-twin-buildings";
+import { fairwayMeadow, meadowClearance } from "@/lib/course-twin-meadow";
+import {
+  CourseTwinBuildings,
+  useCourseTwinContext,
+  type CourseContext,
+} from "./course-twin-buildings";
 import { BlenderVegetation } from "./course-twin-blender-vegetation";
 import { buildTreeInstances, buildBushInstances } from "@/lib/course-twin-vegetation-placement";
 import { sceneryClearOfPlay } from "@/lib/course-twin-scenery";
@@ -5719,11 +5724,13 @@ function CourseWorld({
         ))}
       {
         <InstancedVegetation
+          hole={selectedHole}
+          context={context}
           tropical={manifest.course.country === "Dominican Republic"}
           features={displayManifest.features}
           holes={manifest.holes}
           terrainBounds={manifest.terrain.heightmap?.localBounds ?? manifest.bounds}
-          sampleTerrain={sampleTerrain}
+          sampleTerrain={sampleRenderedTerrain}
           renderQuality={renderQuality}
         />
       }
@@ -5991,12 +5998,14 @@ function BalancedTerrain({
             vec2 contextWeights = texture2D(contextMask, vMapUv).rg;
             float mappedRough = texture2D(contextMask,vMapUv).b * (1.0-max(weights.r,max(weights.g,weights.b)));
             float textureVariation = 0.83 + clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.72,0.0,0.33);
-            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.10,0.165,0.058)*textureVariation,mappedRough*0.86);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.076,0.151,0.046)*textureVariation,mappedRough*0.86);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128,0.265,0.077)*textureVariation, weights.r*0.995);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.34,0.115)*textureVariation, weights.g*0.96);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56,0.50,0.34)*textureVariation, weights.b*0.9);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20,0.36,0.15)*textureVariation, contextWeights.g);
             vec2 ground = vMapUv * groundSize;
+            float straw = sin(ground.x*.21+sin(ground.y*.16)*1.7)*sin(ground.y*.27+sin(ground.x*.38));
+            diffuseColor.rgb *= 1. + mappedRough*vec3(.22,.14,.10)*straw;
             vec2 along = texture2D(grainDirection,vMapUv).rg * 2.0 - 1.0;
             float phase = dot(ground,along)*0.72;
             float stripes = (smoothstep(-0.28,0.28,sin(phase))-.5)*(1.-smoothstep(.6,2.,fwidth(phase)));
@@ -6305,7 +6314,7 @@ uniform vec4 courseSurfaceTileSize;`,
     mix(roughSurfaceColour * vec3(0.88, 0.91, 0.79), vec3(0.18, 0.225, 0.095) * (0.72 + dot(roughColour, vec3(0.2126, 0.7152, 0.0722)) * 0.9), 0.64),
     roughWeight * mix(0.48, 0.68, surfaceDetailNearness)
   );
-  courseColour = mix(courseColour, vec3(0.107,0.171,0.064) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
+  courseColour = mix(courseColour, vec3(0.075,0.148,0.042) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
   courseColour = mix(
     courseColour,
     mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.13, 0.28, 0.083) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
@@ -6418,6 +6427,9 @@ uniform vec4 courseSurfaceTileSize;`,
   // Coarse mip levels retain metre-scale patches rather than enlarged grass blades.
   // Grass001 mean luminance is 0.090 in linear space (not 0.35 sRGB).
   courseColour *= 1.0 + clamp((broadTurf + broadTurf2 - 0.18) * 2.0, -0.085, 0.085) * (1.0-surfaceWeights.b) * (1.0-waterWeight);
+  float turfPatch = sin(grassMetres.x*.21 + sin(grassMetres.y*.16)*1.7)*sin(grassMetres.y*.27+sin(grassMetres.x*.38))*.5+.5;
+  float thatch = smoothstep(.19,.87,turfPatch + (broadTurf2-.09)*3.);
+  courseColour *= mix(vec3(1.),mix(vec3(.77,.82,.71),vec3(1.27,1.12,.88),thatch),mappedGround*roughWeight);
   // Contact shading follows the existing semantic mask; geometry/depth stays untouched.
   float bunkerEdge = surfaceWeights.b * (1.0 - smoothstep(0.48, 0.94, surfaceWeights.b));
   courseColour *= 1.0 - bunkerEdge * 0.2;
@@ -6887,6 +6899,8 @@ type VegetationInstance = {
 };
 
 function InstancedVegetation({
+  hole,
+  context,
   tropical,
   features,
   holes,
@@ -6894,6 +6908,8 @@ function InstancedVegetation({
   sampleTerrain,
   renderQuality,
 }: {
+  hole: CourseTwinHole;
+  context: CourseContext | null;
   tropical: boolean;
   features: CourseTwinFeature[];
   holes: CourseTwinHole[];
@@ -6906,12 +6922,19 @@ function InstancedVegetation({
     tropical ? "/course-twins/common/blender-v1/palm-billboard.png" : null,
     gl,
   );
+  const clear = useMemo(() => meadowClearance(features, context), [features, context]);
+  const meadow = useMemo(
+    () => fairwayMeadow(hole, features, clear, sampleTerrain, renderQuality === "high"),
+    [hole, features, clear, sampleTerrain, renderQuality],
+  );
   const trees = useMemo(
     () =>
       buildTreeInstances(features, holes, terrainBounds, sampleTerrain)
-        .filter((instance) => sceneryClearOfPlay(instance, features))
+        .filter(
+          (instance) => clear(instance.x, instance.z) && sceneryClearOfPlay(instance, features),
+        )
         .slice(0, renderQuality === "high" ? 650 : 280),
-    [features, holes, renderQuality, sampleTerrain, terrainBounds],
+    [features, holes, renderQuality, sampleTerrain, terrainBounds, clear],
   );
   // Small groups around existing scenery anchors, rendered in one instanced draw.
   // Leave mapped playing surfaces clear and keep the simulation independent of décor.
@@ -6920,9 +6943,9 @@ function InstancedVegetation({
     const limit = renderQuality === "high" ? 440 : 165;
     return trees
       .flatMap((tree) =>
-        Array.from({ length: tree.variant + 2 }, (_, i) => {
+        Array.from({ length: tree.variant + 4 }, (_, i) => {
           const angle = tree.rotation + i * 2.4;
-          const radius = 5 + 2 * i;
+          const radius = 5 + 2.4 * i;
           const x = tree.x + Math.cos(angle) * radius;
           const z = tree.z + Math.sin(angle) * radius;
           return {
@@ -6936,23 +6959,48 @@ function InstancedVegetation({
           };
         }),
       )
+      .sort((a, b) => Math.sin(a.x * 7 + a.z) - Math.sin(b.x * 7 + b.z))
       .slice(0, limit)
       .filter(
         (tree) =>
+          clear(tree.x, tree.z) &&
           tree.x > terrainBounds.minX &&
           tree.x < terrainBounds.maxX &&
           tree.z > terrainBounds.minZ &&
           tree.z < terrainBounds.maxZ &&
           sceneryClearOfPlay(tree, features),
       );
-  }, [tropical, trees, renderQuality, sampleTerrain, terrainBounds, features]);
+  }, [tropical, trees, renderQuality, sampleTerrain, terrainBounds, features, clear]);
   const bushes = useMemo(
     () =>
       buildBushInstances(features, holes, terrainBounds, sampleTerrain)
-        .filter((instance) => sceneryClearOfPlay(instance, features))
+        .filter(
+          (instance) => clear(instance.x, instance.z) && sceneryClearOfPlay(instance, features),
+        )
         .slice(0, renderQuality === "high" ? 1_200 : 480),
-    [features, holes, renderQuality, sampleTerrain, terrainBounds],
+    [features, holes, renderQuality, sampleTerrain, terrainBounds, clear],
   );
+  const undergrowth = useMemo(() => {
+    const plants = bushes.map((b) => ({ ...b, height: b.height * 1.06, widthScale: 1.25 }));
+    if (!tropical)
+      for (const tree of groves) {
+        for (const offset of [0, 1.5]) {
+          const a = tree.rotation + offset;
+          const x = tree.x + 3 * Math.cos(a),
+            z = tree.z + 3 * Math.sin(a);
+          if (clear(x, z) && sceneryClearOfPlay({ ...tree, x, z }, features))
+            plants.push({
+              ...tree,
+              x,
+              z,
+              y: sampleTerrain(x, z),
+              height: 1.8 + 0.65 * Math.sin(a * 3),
+              widthScale: 1.6,
+            });
+        }
+      }
+    return plants;
+  }, [bushes, tropical, groves, clear, features, sampleTerrain]);
   const grass = useMemo(
     () =>
       bushes
@@ -6965,9 +7013,9 @@ function InstancedVegetation({
             widthScale: 2.5,
           })),
         )
-        .filter((p) => sceneryClearOfPlay(p, features))
+        .filter((p) => clear(p.x, p.z) && sceneryClearOfPlay(p, features))
         .map((p) => ({ ...p, y: sampleTerrain(p.x, p.z) })),
-    [bushes, features, sampleTerrain],
+    [bushes, features, sampleTerrain, clear],
   );
   const enhanced = new URLSearchParams(location.search).get("scenery") !== "off";
   const treeFallback = "/course-twins/common/vegetation/high-detail/tree-oak-hq.webp?v=1";
@@ -6978,17 +7026,98 @@ function InstancedVegetation({
     treeFallback,
   );
   const oakTexture = useProgressiveCourseImagery(!tropical && enhanced ? treeFallback : null, gl);
-  const bushTexture = useProgressiveCourseImagery(
-    enhanced ? bushBillboards[0].url : bushFallback,
-    gl,
-    bushFallback,
-  );
+  const bushTexture = useProgressiveCourseImagery(bushFallback, gl, bushBillboards[0].url);
 
-  if (trees.length === 0 && bushes.length === 0) return null;
+  const oaks = useMemo(
+    () => (tropical ? [] : [...groves, ...trees.filter((tree) => tree.variant !== 0)]),
+    [groves, trees, tropical],
+  );
+  const specimen = useMemo(
+    () => (tropical ? trees : trees.filter((tree) => tree.variant === 0)),
+    [trees, tropical],
+  );
+  const birch = useProgressiveCourseImagery(
+    !tropical && enhanced ? "/course-twins/common/vegetation/high-detail/tree-birch-hq.webp" : null,
+    gl,
+  );
+  const contact = useMemo(() => {
+    // One draped mesh supplies soft contact shade beyond the local shadow camera.
+    const vertices: number[] = [],
+      alpha: number[] = [],
+      indices: number[] = [];
+    for (const plant of [...trees, ...groves, ...bushes]) {
+      const origin = vertices.length / 3;
+      const radius = plant.height * 0.47;
+      for (let k = 0; k < 3; k++) {
+        const r = [0, 0.41, 1][k];
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5;
+          const x = plant.x + Math.cos(a) * r * radius,
+            z = plant.z + Math.sin(a) * r * radius;
+          vertices.push(x, sampleTerrain(x, z) + 0.055, z);
+          alpha.push(1, 1, 1, [0.49, 0.22, 0][k]);
+          if (k) {
+            const n = origin + 10 * k + i,
+              m = origin + 10 * k + ((i + 1) % 10);
+            indices.push(n, m, n - 10, n - 10, m, m - 10);
+          }
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(alpha, 4));
+    geo.setIndex(indices);
+    return geo;
+  }, [trees, groves, bushes, sampleTerrain]);
+  useEffect(() => () => contact.dispose(), [contact]);
+  if (!trees.length && !bushes.length && !meadow.length) return null;
   return (
     <group>
-      {oakTexture && groves.length > 0 && (
-        <InstancedVegetationBillboard texture={oakTexture} aspect={1.05} instances={groves} />
+      <mesh geometry={contact} raycast={() => null}>
+        <meshBasicMaterial
+          vertexColors
+          transparent
+          depthWrite={false}
+          color="#15250e"
+          side={THREE.DoubleSide}
+          forceSinglePass
+        />
+      </mesh>
+      {meadow.length > 0 && (
+        <BlenderVegetation
+          key={`fescue-${renderQuality}`}
+          asset="fescue"
+          instances={meadow}
+          high={renderQuality === "high"}
+          fallback={() => null}
+        />
+      )}
+      {oaks.length > 0 && (
+        <BlenderVegetation
+          key={`oak-${renderQuality}`}
+          asset="park_oak"
+          instances={oaks}
+          high={renderQuality === "high"}
+          fallback={(far) =>
+            oakTexture ? (
+              <>
+                <InstancedVegetationBillboard
+                  texture={oakTexture}
+                  aspect={1.03}
+                  instances={birch ? far.filter((t) => t.tint < 0.55) : far}
+                />
+                {birch && (
+                  <InstancedVegetationBillboard
+                    texture={birch}
+                    aspect={0.8}
+                    instances={far.filter((t) => t.tint >= 0.55)}
+                  />
+                )}
+              </>
+            ) : null
+          }
+        />
       )}
       <BlenderVegetation
         key={`grass-${renderQuality}`}
@@ -7000,38 +7129,21 @@ function InstancedVegetation({
       <BlenderVegetation
         key={`trees-${renderQuality}-${tropical}`}
         asset={tropical ? "palm" : "tree_small_02"}
-        instances={trees}
+        instances={specimen}
         high={renderQuality === "high"}
         fallback={(far) =>
           treeTexture ? (
-            <>
-              <InstancedVegetationBillboard
-                texture={tropical && palmTexture ? palmTexture : treeTexture}
-                aspect={1}
-                instances={oakTexture ? far.filter((tree) => tree.variant === 0) : far}
-              />
-              {oakTexture && (
-                <InstancedVegetationBillboard
-                  texture={oakTexture}
-                  aspect={1.1}
-                  instances={far.filter((tree) => tree.variant !== 0)}
-                />
-              )}
-            </>
+            <InstancedVegetationBillboard
+              texture={tropical && palmTexture ? palmTexture : treeTexture}
+              aspect={1}
+              instances={far}
+            />
           ) : null
         }
       />
-      <BlenderVegetation
-        key={`bushes-${renderQuality}`}
-        asset="shrub_04"
-        instances={bushes}
-        high={renderQuality === "high"}
-        fallback={(far) =>
-          bushTexture ? (
-            <InstancedVegetationBillboard texture={bushTexture} aspect={1} instances={far} />
-          ) : null
-        }
-      />
+      {bushTexture && (
+        <InstancedVegetationBillboard texture={bushTexture} aspect={1} instances={undergrowth} />
+      )}
     </group>
   );
 }
@@ -7098,7 +7210,16 @@ function InstancedBillboardPlane({
       transform.scale.set(instance.height * aspect * instance.widthScale, instance.height, 1);
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
+      mesh.setColorAt(
+        index,
+        new THREE.Color(
+          1 + instance.tint * 0.24,
+          1 + instance.tint * 0.13,
+          1 - instance.tint * 0.1,
+        ),
+      );
     });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
