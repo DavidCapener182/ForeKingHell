@@ -2195,6 +2195,7 @@ html[data-theme="clubhouse"] [data-current="true"] {
 
 :root {
   --tour-green-photo: url("/assets/landing/final-green-desktop.avif");
+  --tour-green-contours: url("/assets/green-contours.svg");
 }
 .tour-recovery {
   background:

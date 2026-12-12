@@ -158,7 +158,7 @@
 }
 @container (min-width: 35rem) {
   .header[data-ui-page-header] > .row {
-    background-image: url("/assets/green-contours.svg");
+    background-image: var(--tour-green-contours, none);
     background-repeat: no-repeat;
     background-position: right center;
     background-size: auto max(100%, 9rem);
