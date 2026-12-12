@@ -1,0 +1,123 @@
+.tools,
+.transport {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  z-index: 21;
+  pointer-events: auto;
+  padding: 4px;
+  border-radius: 1.75rem;
+  background: rgb(5 30 24 / 88%);
+  border: 1px solid rgb(255 255 255 / 23%);
+  box-shadow: 0 6px 26px #061e1933;
+  backdrop-filter: blur(14px);
+}
+.tools {
+  top: 5rem;
+  right: 1rem;
+}
+.tools button,
+.transport button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 0.88rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  border-radius: 2rem;
+  color: white;
+  cursor: pointer;
+}
+.tools button:hover,
+.transport button:hover {
+  background: #ffffff25;
+}
+.tools button.fly,
+.transport button.fly,
+.tools button[aria-pressed="true"],
+.transport button[aria-pressed="true"] {
+  background: #dcf777;
+  color: #09291c;
+}
+.tools button:focus-visible,
+.transport :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.transport {
+  bottom: max(2.75rem, calc(env(safe-area-inset-bottom) + 1rem));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(37rem, calc(100% - 1.5rem));
+}
+.transport button {
+  padding: 0;
+}
+.title {
+  padding: 0 0.9rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.title small {
+  display: block;
+  color: #deeadc;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.transport input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: #dcf777;
+  cursor: pointer;
+  margin: 0 8px;
+}
+@media (max-width: 1023px) {
+  .tools {
+    top: calc(env(safe-area-inset-top) + 4.25rem);
+    right: 0.65rem;
+  }
+  .tools span {
+    display: none;
+  }
+  .tools button:not(.fly) {
+    padding: 0;
+  }
+}
+@media (max-width: 460px) {
+  .title {
+    padding: 0 0.4rem;
+  }
+  .transport input {
+    margin: 0 2px;
+  }
+}
+@media (max-height: 480px) {
+  .tools {
+    top: 4rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tools button,
+  .transport button {
+    transition:
+      background 0.18s,
+      color 0.18s;
+  }
+  .transport {
+    animation: arrive 0.28s ease-out;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}

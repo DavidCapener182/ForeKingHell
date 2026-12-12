@@ -9,6 +9,7 @@ import { useProgressiveCourseImagery } from "./course-twin-progressive-texture";
 export function HoleFlag({ position }: { position: [number, number, number] }) {
   const gl = useThree((state) => state.gl);
   const logo = useProgressiveCourseImagery("/brand/lm-world-tour-logo.png", gl);
+  const pole = useRef<THREE.Group>(null);
   const cloth = useRef<THREE.PlaneGeometry>(null);
   const print = useMemo(() => {
     if (!logo || !(logo.image instanceof HTMLImageElement)) return null;
@@ -39,7 +40,17 @@ export function HoleFlag({ position }: { position: [number, number, number] }) {
   }, [logo, gl]);
   useEffect(() => () => print?.dispose(), [print]);
 
-  useFrame(({ clock, scene }) => {
+  useFrame(({ clock, scene, camera, size }) => {
+    // Subpixel geometry flickers in the approach view. Preserve the pin position
+    // and height while keeping a narrow screen-space silhouette at distance.
+    if (pole.current && camera instanceof THREE.PerspectiveCamera) {
+      const distance = camera.position.distanceTo(pole.current.parent!.position);
+      const pixel =
+        (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) /
+        Math.max(1, size.height);
+      const width = THREE.MathUtils.clamp((pixel * 1.4) / 0.028, 1, 3.5);
+      pole.current.scale.set(width, 1, width);
+    }
     if (!cloth.current) return;
     const time = scene.userData.freezeWind ? 0 : clock.elapsedTime;
     const vertices = cloth.current.attributes.position;
@@ -61,18 +72,20 @@ export function HoleFlag({ position }: { position: [number, number, number] }) {
 
   return (
     <group position={position} name="LM World Tour flagstick">
-      <mesh position={[0, 1.48, 0]} castShadow>
-        <cylinderGeometry args={[0.014, 0.019, 2.96, 16]} />
-        <meshStandardMaterial color="#eeeae0" roughness={0.32} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, 0.46, 0]} castShadow>
-        <cylinderGeometry args={[0.0195, 0.0195, 0.86, 16]} />
-        <meshStandardMaterial color="#142b30" roughness={0.4} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, 2.99, 0]} castShadow>
-        <sphereGeometry args={[0.031, 16, 12]} />
-        <meshStandardMaterial color="#d1ac5e" metalness={0.75} roughness={0.3} />
-      </mesh>
+      <group ref={pole}>
+        <mesh position={[0, 1.48, 0]} castShadow>
+          <cylinderGeometry args={[0.014, 0.019, 2.96, 16]} />
+          <meshStandardMaterial color="#eeeae0" roughness={0.32} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 0.46, 0]} castShadow>
+          <cylinderGeometry args={[0.0195, 0.0195, 0.86, 16]} />
+          <meshStandardMaterial color="#142b30" roughness={0.4} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 2.99, 0]} castShadow>
+          <sphereGeometry args={[0.031, 16, 12]} />
+          <meshStandardMaterial color="#d1ac5e" metalness={0.75} roughness={0.3} />
+        </mesh>
+      </group>
       <group rotation={[0, -0.34, 0]}>
         <mesh position={[0.018, 2.58, 0]} castShadow receiveShadow>
           <planeGeometry ref={cloth} args={[1.05, 0.66, 24, 12]} />
