@@ -1,5 +1,6 @@
 "use client";
 
+import { roundedContour } from "@/lib/course-twin-contours";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
@@ -98,13 +99,14 @@ export function CourseTwinRoads({
     }
     for (const road of context.roads ?? []) {
       const path = ["footway", "path", "track", "cycleway", "pedestrian"].includes(road.kind);
+      const centre = path ? roundedContour(road.points, 5, false) : road.points;
       strip(
-        road.points,
+        centre,
         road.width + (path ? 0.25 : 0.7),
         path ? "#7e795e" : "#909087",
         path ? 0.04 : 0.1,
       );
-      strip(road.points, road.width, path ? "#a29b81" : "#555b5c", path ? 0.065 : 0.14);
+      strip(centre, road.width, path ? "#a29b81" : "#555b5c", path ? 0.065 : 0.14);
     }
     for (const car of context.cars ?? []) {
       const c = Math.cos(car.rotation),
