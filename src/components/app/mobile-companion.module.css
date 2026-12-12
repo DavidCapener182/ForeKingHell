@@ -5,7 +5,7 @@
   padding: var(--mobile-space-large);
   overflow: hidden;
   border-radius: var(--mobile-radius-lg);
-  background: #073e2d;
+  background: linear-gradient(135deg, #05281f, #114738);
   color: #fff;
 }
 .focusHeading {
@@ -30,7 +30,9 @@
   color: #a8e8c1;
 }
 .focusTitle {
-  font-size: 1.75rem;
+  font-family: var(--font-display-source), sans-serif;
+  text-transform: uppercase;
+  font-size: 2rem;
   line-height: 1.12;
   letter-spacing: -0.025em;
   font-weight: 700;
@@ -50,7 +52,7 @@
   min-height: 3.125rem;
   width: 100%;
   border-radius: 0.9375rem;
-  background: #d4f5df;
+  background: #e4f98c;
   color: #063824;
   font-weight: 600;
   font-size: 1.0625rem;

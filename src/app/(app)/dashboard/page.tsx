@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DashboardSpotlight } from "@/app/dashboard/dashboard-spotlight";
 import { todayPlanAction } from "@/lib/mobile-today-briefing";
 import { getTodayRound } from "@/lib/today-round-data";
 import { TodayRoundView } from "../today/today-round-view";
@@ -192,119 +193,66 @@ export default async function DashboardPage() {
               : "Your practice, bag and scoring history"
           }
         />
-        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-          <section
-            aria-labelledby="dashboard-focus"
-            className="flex flex-col justify-center rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-7"
-          >
-            <p className="text-sm font-semibold text-primary">
-              {latestActivityRound
-                ? "Latest round"
-                : currentPlan
-                  ? "Your practice plan"
-                  : "Practice focus"}
-            </p>
-            <h2
-              id="dashboard-focus"
-              className="mt-2 text-balance text-3xl font-semibold tracking-tight sm:text-4xl"
-            >
-              {latestActivityRound
-                ? (data.latestRound?.courseName ?? "Review your latest round")
-                : (currentPlan?.title ??
-                  (focus
-                    ? `${focus.clubName} · ${focus.issueLabel}`
-                    : "Build your first club distances"))}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              {latestActivityRound
-                ? "Open your scorecard to review each hole."
-                : currentPlan
-                  ? [
-                      `${currentPlan.timeMinutes} minutes`,
-                      currentPlan.focusClubs.join(", "),
-                      currentPlan.status.replaceAll("_", " "),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : (focus?.reason ??
-                    "Import your launch-monitor shots to see how far each club carries.")}
-            </p>
-            <Button asChild className="mt-5 min-h-11 self-start">
-              <Link href={actionHref}>
-                {actionLabel}
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </Button>
-          </section>
-          <section aria-labelledby="dashboard-carry" className="rounded-2xl border bg-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="dashboard-carry" className="text-xl font-semibold">
-                Stock carry by club
-              </h2>
-              <Link href="/bag" className="text-sm font-medium underline underline-offset-4">
-                Full bag
-              </Link>
-            </div>
-            {data.carryLadder.length ? (
-              <>
-                <p className="my-2 text-sm text-muted-foreground">
-                  Median full-swing carry in yards · longest {Math.min(5, data.carryLadder.length)}{" "}
-                  measured clubs
-                </p>
-                <ul>
-                  {data.carryLadder.slice(0, 5).map((club) => (
-                    <li key={club.id}>
-                      <Link
-                        href={`/bag/${club.id}/analytics`}
-                        className="grid min-h-11 grid-cols-[5rem_1fr_4.5rem] items-center gap-2 rounded px-1 hover:bg-muted focus-visible:outline-ring"
-                        aria-label={`${club.label}, ${numberFormatter.format(club.carry)} yards, ${club.sampleSize} stock shots. Open club analytics`}
-                      >
-                        <span className="text-sm font-semibold">{club.label}</span>
-                        <span
-                          aria-hidden="true"
-                          className="h-2 overflow-hidden rounded-full bg-muted"
-                        >
-                          <span
-                            className="block h-full rounded-full bg-primary"
-                            style={{ width: `${(100 * club.carry) / data.carryLadder[0].carry}%` }}
-                          />
-                        </span>
-                        <span className="text-right text-sm font-semibold tabular-nums">
-                          {numberFormatter.format(club.carry)} yd
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="mt-4 text-sm leading-6">
-                Your distances appear here once a saved club has a measured full swing.{" "}
-                <Link href="/import" className="underline">
-                  Import shots
-                </Link>
-              </p>
-            )}
-          </section>
-        </div>
+        <DashboardSpotlight
+          round={Boolean(latestActivityRound)}
+          label={
+            latestActivityRound
+              ? "Latest round"
+              : currentPlan
+                ? "Your practice plan"
+                : "Practice focus"
+          }
+          title={
+            latestActivityRound
+              ? (data.latestRound?.courseName ?? "Review your latest round")
+              : (currentPlan?.title ??
+                (focus
+                  ? `${focus.clubName} · ${focus.issueLabel}`
+                  : "Build your first club distances"))
+          }
+          detail={
+            latestActivityRound
+              ? "Open your scorecard to review each hole."
+              : currentPlan
+                ? [
+                    `${currentPlan.timeMinutes} minutes`,
+                    currentPlan.focusClubs.length
+                      ? `${currentPlan.focusClubs.length} ${currentPlan.focusClubs.length === 1 ? "club" : "clubs"}`
+                      : "Full bag",
+                    currentPlan.status === "match_found"
+                      ? "Ready to review"
+                      : currentPlan.status.replaceAll("_", " "),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : (focus?.reason ??
+                  "Import your launch-monitor shots to see how far each club carries.")
+          }
+          href={actionHref}
+          action={actionLabel}
+          clubs={data.carryLadder.slice(0, 5)}
+        />
         <nav
           aria-label="Dashboard sections"
-          className="flex flex-wrap gap-x-4 gap-y-1 border-y py-1"
+          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
         >
           {sections.map(([id, label]) => (
             <a
               key={id}
               href={`#${id}`}
-              className="inline-flex min-h-11 items-center text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-primary focus-visible:outline-ring"
+              className="inline-flex min-h-11 flex-auto items-center justify-center rounded-lg px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-ring"
             >
               {label}
             </a>
           ))}
         </nav>
         {metrics.length > 0 && (
-          <dl className="grid min-w-0 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <dl
+            data-pinned-stats
+            className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]"
+          >
             {metrics.map((metric) => (
-              <div key={metric.pin} className="min-w-0 bg-card p-4">
+              <div key={metric.pin} className="min-w-0 rounded-2xl border bg-card px-5 pt-4 pb-1">
                 <dt className="text-sm text-muted-foreground">{metric.label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{metric.value}</dd>
                 <dd className="text-sm leading-6 text-muted-foreground">{metric.detail}</dd>

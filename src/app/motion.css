@@ -1198,3 +1198,58 @@
     translate: 0 5px;
   }
 }
+
+/* Animate the visual marks, keeping chart controls and keyboard focus stable. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-page-shell] > div > :is(section, article, [data-slot="card"]),
+  [data-today-decision-hero],
+  [data-primary-recommendation],
+  [data-pinned-stats] > div,
+  [data-progress-cards] > div {
+    animation: tour-arrival 430ms var(--ease-smooth-out) backwards;
+  }
+  :is([data-progress-cards], [data-pinned-stats]) > div:nth-child(2) {
+    animation-delay: 65ms;
+  }
+  :is([data-progress-cards], [data-pinned-stats]) > div:nth-child(3) {
+    animation-delay: 130ms;
+  }
+  [data-pinned-stats] > div:nth-child(4) {
+    animation-delay: 195ms;
+  }
+  [data-session-path] {
+    animation: reveal-trend 850ms var(--ease-smooth-out) backwards;
+  }
+  [data-delivery-angles] dd[aria-hidden] > span:last-child:not(:first-child) {
+    animation: extend-angle 0.6s var(--ease-smooth-out) backwards;
+  }
+  [data-pinned-stats] > div,
+  [data-dashboard-ui] nav[aria-label="Dashboard sections"] a,
+  [data-today-decision-hero] a svg,
+  [data-primary-recommendation] a svg {
+    transition:
+      transform 230ms var(--ease-smooth-out),
+      box-shadow 220ms ease,
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+  [data-pinned-stats] > div:is(:hover, :focus-within) {
+    transform: translateY(-3px);
+  }
+  :is([data-today-decision-hero], [data-primary-recommendation]) a:is(:hover, :focus-visible) svg {
+    transform: translateX(4px);
+  }
+}
+@keyframes reveal-trend {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes extend-angle {
+  from {
+    transform: scaleX(0);
+  }
+}

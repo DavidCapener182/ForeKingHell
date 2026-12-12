@@ -362,6 +362,7 @@ export function WorkbenchAppShell({
 
       <div
         data-app-surface={surface}
+        data-golf-area={pathname.split("/")[1]}
         data-mobile-immersive-shell={isMobileImmersive ? "course-twin" : undefined}
         className={cn(
           "relative flex min-w-0 flex-1 flex-col bg-background",
