@@ -7068,7 +7068,8 @@ function InstancedVegetation({
     gl,
     treeFallback,
   );
-  const oakTexture = useProgressiveCourseImagery(!tropical && enhanced ? treeFallback : null, gl);
+  const oakTexture =
+    useProgressiveCourseImagery(!tropical && enhanced ? treeFallback : null, gl) ?? treeTexture;
   const bushTexture = useProgressiveCourseImagery(bushFallback, gl, bushBillboards[0].url);
 
   const oaks = useMemo(
