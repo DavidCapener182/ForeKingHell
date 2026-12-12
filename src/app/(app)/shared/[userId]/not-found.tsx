@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 export default function SharedAccountUnavailable() {
   return (
     <PageShell>
-      <div className="grid gap-4 pb-28">
+      <div className="grid gap-4">
         <PageHeader
           title="Shared account unavailable"
           description="This account is unavailable or you no longer have access. No player data is shown."

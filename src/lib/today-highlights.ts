@@ -1,6 +1,7 @@
 import { formatCompanionClubType } from "@/lib/club-format";
 import { buildMobileTodayChange } from "@/lib/mobile-today-briefing";
 import { directionIsUsable } from "@/lib/session-data-confidence";
+import { flightProfile, longestCarry } from "@/lib/shot-flight";
 import type { TodayPracticeData } from "@/lib/today-session-data";
 
 export type TodayHighlight = {
@@ -18,9 +19,7 @@ const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 export function buildTodayHighlights(data: TodayPracticeData | null): TodayHighlight[] {
   if (!data?.shots.length) return [];
   const slides: TodayHighlight[] = [];
-  const longest = [...data.shots]
-    .filter((shot) => shot.carryYd !== null && Number.isFinite(shot.carryYd) && shot.carryYd > 0)
-    .sort((a, b) => b.carryYd! - a.carryYd!)[0];
+  const longest = longestCarry(data.shots);
   const scope = `${data.dateLabel} · ${data.sessions.length} ${data.sessions.length === 1 ? "session" : "sessions"}`;
   if (longest)
     slides.push({
@@ -34,14 +33,16 @@ export function buildTodayHighlights(data: TodayPracticeData | null): TodayHighl
       href: `/shots?sessionId=${longest.sessionId}&shotId=${longest.id}`,
       action: "Inspect this shot",
     });
-  const straightest = [...data.shots]
-    .filter(
-      (shot) =>
-        shot.sideCarryYd !== null &&
-        Number.isFinite(shot.sideCarryYd) &&
-        directionIsUsable(shot.dataConfidence, shot.id),
-    )
-    .sort((a, b) => Math.abs(a.sideCarryYd!) - Math.abs(b.sideCarryYd!))[0];
+  let straightest: (typeof data.shots)[number] | undefined;
+  let nearest = Infinity;
+  for (const shot of data.shots) {
+    if (shot.sideCarryYd === null) continue;
+    const distance = Math.abs(shot.sideCarryYd);
+    if (distance < nearest && directionIsUsable(shot.dataConfidence, shot.id)) {
+      straightest = shot;
+      nearest = distance;
+    }
+  }
   if (straightest)
     slides.push({
       id: "control",
@@ -67,4 +68,10 @@ export function buildTodayHighlights(data: TodayPracticeData | null): TodayHighl
       action: "Review comparison evidence",
     });
   return slides;
+}
+
+// Never substitute a shorter shot when the longest carry has no recorded apex.
+export function practiceFlight(data: TodayPracticeData | null) {
+  const best = data && longestCarry(data.shots);
+  return best ? flightProfile(best, formatCompanionClubType(best.clubType)) : null;
 }

@@ -20,7 +20,6 @@ import { StickyMobileCta } from "@/components/marketing/sticky-mobile-cta";
 import { marketingFaqs } from "@/lib/marketing-demo-data";
 
 import cinematic from "@/components/marketing/cinematic.module.css";
-import styles from "@/components/marketing/marketing.module.css";
 
 export const metadata: Metadata = {
   title: "Make your golf data playable",
@@ -69,7 +68,7 @@ export default function HomePage() {
   };
 
   return (
-    <main className={`${styles.page} ${cinematic.page}`} data-marketing-motion="idle" id="product">
+    <main className={cinematic.page} data-marketing-motion="idle" id="product">
       <MarketingHeader />
       <HeroProductStage />
       <BrandPromise />

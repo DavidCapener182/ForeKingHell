@@ -51,7 +51,7 @@ export default async function SharedAccountPage({
   ];
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <PageHeader
           title={name}
           description={`${data.accessRole} access · Read-only shared account overview · signed in to your own account.`}

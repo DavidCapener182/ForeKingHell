@@ -1171,3 +1171,30 @@
     opacity: 1;
   }
 }
+
+/* Only headings and the active destination travel. Dialogs and fixed controls
+   remain in their original containing blocks throughout navigation. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-app-surface] main:not([data-course-twin-viewport]) h1,
+  [data-ui-page-header] [data-operational-value],
+  .ios-tab-item[aria-current="page"] svg {
+    animation: tour-arrival var(--duration-medium) var(--ease-smooth-out) backwards;
+  }
+  [data-ui-page-header] [data-operational-value] {
+    animation-delay: var(--duration-stagger);
+  }
+  [data-slot="sidebar-menu-button"][aria-current="page"] svg {
+    animation: tour-arrival var(--duration-fast) var(--ease-smooth-out);
+  }
+  :where([data-page-shell], [data-app-surface]) :is(input, textarea, select) {
+    transition:
+      border-color var(--duration-fast),
+      box-shadow var(--duration-fast);
+  }
+}
+@keyframes tour-arrival {
+  from {
+    opacity: 0.35;
+    translate: 0 5px;
+  }
+}

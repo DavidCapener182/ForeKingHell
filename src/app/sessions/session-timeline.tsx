@@ -220,17 +220,20 @@ export function SessionTimeline({
       />
 
       <div
-        className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.08fr)_minmax(22rem,0.92fr)] 2xl:grid-cols-[minmax(0,1.2fr)_minmax(25rem,0.8fr)]"
+        className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.08fr)_minmax(22rem,0.92fr)] 2xl:grid-cols-[minmax(0,1.2fr)_minmax(25rem,0.8fr)]"
         data-session-master-detail
       >
-        <Card className="min-w-0 overflow-hidden shadow-sm" aria-label="Chronological golf history">
+        <Card
+          className="min-w-0 overflow-hidden shadow-sm lg:sticky lg:top-20"
+          aria-label="Chronological golf history"
+        >
           <CardHeader className="border-b py-3">
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base">Chronological history</CardTitle>
               <Badge variant="outline">{visible.length} sessions</Badge>
             </div>
           </CardHeader>
-          <CardContent className="max-h-[calc(100dvh-18rem)] min-h-[32rem] overflow-y-auto p-0">
+          <CardContent className="max-h-[max(18rem,calc(100dvh-18rem))] overflow-y-auto p-0">
             {visible.length ? (
               grouped.map(([group, groupSessions]) => (
                 <section key={group} aria-labelledby={`session-group-${slug(group)}`}>

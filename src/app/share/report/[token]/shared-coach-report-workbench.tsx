@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TourWordmark } from "@/components/marketing/tour-wordmark";
 import { Button } from "@/components/ui/button";
 import styles from "./shared-report.module.css";
 import type { ReactNode } from "react";
@@ -38,11 +39,11 @@ export function SharedCoachReportView({
     <main className="min-h-dvh bg-background text-foreground">
       <div className="grid w-full min-w-0 gap-6 px-4 py-5 sm:px-6">
         <nav aria-label="Shared report navigation">
-          <Button asChild variant="outline">
-            <Link href="/">Product home</Link>
-          </Button>
+          <Link href="/" aria-label="Product home" className={styles.brand}>
+            <TourWordmark />
+          </Link>
         </nav>
-        <header className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <header className={styles.cover}>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">

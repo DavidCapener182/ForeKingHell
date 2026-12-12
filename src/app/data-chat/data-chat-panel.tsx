@@ -115,6 +115,9 @@ const savedAnswerDateFormatter = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
+// Give the single panel a width before the resize library measures the group.
+const chatLayout = "min-h-0 [&>[data-panel]:only-child]:basis-full";
+
 export function DataChatPanel({
   accountId,
   monthlyRemaining,
@@ -131,7 +134,7 @@ export function DataChatPanel({
   suggestions?: string[];
   embedded?: boolean;
 }) {
-  const wide = useSyncExternalStore(subscribeChatViewport, chatWideSnapshot, () => false);
+  const desktop = useSyncExternalStore(subscribeChatViewport, chatWideSnapshot, () => false);
   const [citationOpen, setCitationOpen] = useState(false);
   const storageKey = accountId ? `${savedAnswersStorageKey}:${accountId}` : null;
   const submitting = useRef(false);
@@ -141,6 +144,8 @@ export function DataChatPanel({
   const evidencePanelRef = useRef<HTMLElement>(null);
   const [question, setQuestion] = useState(loadedQuestion);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const conversationCitations = collectConversationCitations(turns);
+  const wide = desktop && conversationCitations.length > 0;
   const [savedAnswers, setSavedAnswers] = useState<SavedDataChatAnswer[]>([]);
   const [activeCitationId, setActiveCitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -308,7 +313,6 @@ export function DataChatPanel({
   }
 
   const latestAssistant = findLatestAssistant(turns);
-  const conversationCitations = collectConversationCitations(turns);
   const activeCitation =
     conversationCitations.find((citation) => citation.id === activeCitationId) ??
     conversationCitations[0] ??
@@ -319,7 +323,9 @@ export function DataChatPanel({
     <div
       className={cn(
         "grid min-h-[min(32rem,calc(100dvh-7rem))] min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-[0_18px_60px_-42px_hsl(var(--foreground)/0.35)]",
-        embedded ? "h-[min(72dvh,58rem)]" : "h-[calc(100dvh-7rem-env(safe-area-inset-bottom))]",
+        embedded
+          ? "h-[min(72dvh,58rem)]"
+          : "h-[calc(100dvh-9.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-6rem)]",
       )}
       data-data-chat-ready={isReady ? "true" : "false"}
     >
@@ -335,20 +341,28 @@ export function DataChatPanel({
         onRemoveAnswer={removeSavedAnswer}
       />
 
-      <ResizablePanelGroup orientation="horizontal" className="min-h-0">
+      <ResizablePanelGroup orientation="horizontal" className={chatLayout}>
         <ResizablePanel
           defaultSize={wide ? "67" : "100"}
           minSize={wide ? "65" : "100"}
           maxSize={wide ? "70" : "100"}
         >
-          <div className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] bg-background/45">
+          <div className="@container/chat grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] bg-background/45">
             <ScrollArea
-              className="min-h-0"
+              className={cn(
+                "min-h-0",
+                !turns.length && "[&_[data-radix-scroll-area-viewport]>div]:h-full",
+              )}
               aria-label="Data Chat conversation"
               aria-live="polite"
               data-data-chat-conversation
             >
-              <div className="mx-auto grid min-h-full w-full content-start gap-6 px-3 py-5 sm:px-6 xl:px-10">
+              <div
+                className={cn(
+                  "mx-auto grid min-h-full w-full gap-6 px-3 py-5 sm:px-6 xl:px-10",
+                  turns.length ? "content-start" : "content-center",
+                )}
+              >
                 {turns.length > 0 ? (
                   turns.map((turn, index) => {
                     if (turn.role === "user") {
@@ -589,7 +603,10 @@ function DataChatEmptyState({
   onSubmit: (question: string) => void;
 }) {
   return (
-    <div className="mx-auto grid w-full max-w-[48rem] content-center py-4" data-data-chat-empty>
+    <div
+      className="mx-auto grid w-full content-center items-center gap-x-10 py-4 @3xl/chat:grid-cols-2"
+      data-data-chat-empty
+    >
       <div className="mb-8">
         <span className="mb-5 grid size-10 place-items-center rounded-full border bg-card text-primary shadow-sm">
           <Sparkles className="size-[1.125rem]" aria-hidden />

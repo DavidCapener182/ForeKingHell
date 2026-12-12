@@ -1,0 +1,37 @@
+.trace {
+  --flight-time: 920ms;
+  --flight-ease: cubic-bezier(0.2, 0.56, 0.44, 1);
+}
+
+.ball {
+  stroke-dasharray: 0.001 1.1;
+  stroke-dashoffset: -0.999;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .line {
+    stroke-dasharray: 1 1;
+    animation: draw var(--flight-time) var(--flight-ease) backwards;
+  }
+  .ball {
+    animation: travel var(--flight-time) var(--flight-ease) backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes travel {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -0.999;
+  }
+}

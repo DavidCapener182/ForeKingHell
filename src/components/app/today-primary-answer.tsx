@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import type { FlightProfile } from "@/lib/shot-flight";
 import { TodayPracticePhoto } from "./today-practice-photo";
 import { ArrowRight, RefreshCw, Target, ChevronRight, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ type TodayFact = { label: string; value: string };
 export function TodayPrimaryAnswer({
   accountId,
   serverState,
+  flight,
   facts,
   evidenceDate,
   evidenceContent,
@@ -36,6 +38,7 @@ export function TodayPrimaryAnswer({
 }: {
   accountId: string;
   serverState: TodayPrimaryState;
+  flight?: FlightProfile | null;
   facts: TodayFact[];
   evidenceDate?: string;
   evidenceContent: ReactNode;
@@ -138,8 +141,8 @@ export function TodayPrimaryAnswer({
             : "Today's focus"
         }
       >
-        <div className="-mx-[var(--mobile-space-large)] -mt-[var(--mobile-space-large)] grid h-28">
-          <TodayPracticePhoto />
+        <div className="-mx-[var(--mobile-space-large)] -mt-[var(--mobile-space-large)] grid">
+          <TodayPracticePhoto flight={isReview ? flight : null} />
         </div>
         <div className={styles.focusHeading}>
           <p className={styles.focusEyebrow}>

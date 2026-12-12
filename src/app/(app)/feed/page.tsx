@@ -45,7 +45,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
 
   return (
     <PageShell className="bg-muted/20">
-      <div className="grid min-w-0 gap-4 pb-28" data-feed-workspace>
+      <div className="grid min-w-0 gap-4" data-feed-workspace>
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_264px] lg:items-start">
           <div className="grid min-w-0 gap-3" data-feed-timeline-first>
             <PageHeader

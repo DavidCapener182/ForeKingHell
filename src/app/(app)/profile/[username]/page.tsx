@@ -77,7 +77,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const isSelf = profile.relationship === "self";
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28" data-public-profile-workspace>
+      <div className="grid min-w-0 gap-5" data-public-profile-workspace>
         <div className="flex items-center justify-between gap-3">
           <Button asChild variant="ghost" className="px-0">
             <Link href="/friends" prefetch={false}>

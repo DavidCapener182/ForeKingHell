@@ -469,7 +469,7 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
       ) : null}
 
       {!isCompanion || mobileTab === "next" ? (
-        <section className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
+        <section className="grid items-start gap-4 lg:grid-cols-[0.85fr_1.15fr]">
           <Card
             data-mobile-preserve-dark
             className="border border-zinc-800 bg-[#111827] text-white shadow-[0_18px_44px_rgba(7,17,11,0.18)]"
@@ -800,7 +800,7 @@ export function AchievementUnlockCalendar({
             />
           </label>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
+        <div className="grid items-start gap-4 lg:grid-cols-[0.85fr_1.15fr]">
           <section
             className={`${boardStyles.desktop} rounded-xl border bg-muted/20 p-3`}
             aria-label="Achievement calendar month"

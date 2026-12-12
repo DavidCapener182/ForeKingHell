@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { BrandMark } from "@/components/brand-mark";
+import { TourFlag } from "./tour-wordmark";
 import { BRAND_CONTACT_EMAIL, BRAND_NAME } from "@/lib/brand";
 import { marketingJoinBetaHref } from "@/lib/marketing-links";
 
@@ -10,10 +10,10 @@ export function MarketingFooter() {
   return (
     <footer className={styles.footer} data-mobile-cta-stop>
       <div className={styles.footerBrand}>
-        <BrandMark className={styles.footerMark} sizes="48px" />
+        <TourFlag className={styles.footerMark} />
         <div>
           <strong>{BRAND_NAME}</strong>
-          <p>Measured golf evidence, made playable.</p>
+          <p>From the range to the first tee.</p>
         </div>
       </div>
       <nav aria-label="Footer navigation">

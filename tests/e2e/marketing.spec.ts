@@ -134,9 +134,7 @@ test.describe("public product landing", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /Your numbers should do more/i })).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: /See the decision chain in the product/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /From the range to the tee/i })).toBeVisible();
   });
 
   test("keeps compact product screens readable through keyboard scrolling", async ({ page }) => {

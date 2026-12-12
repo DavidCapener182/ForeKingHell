@@ -108,7 +108,11 @@ export function ReportBuilder({
     >
       <ol className="flex flex-wrap gap-3 text-sm" aria-label="Report builder steps">
         {["Evidence", "Privacy", "Review"].map((name, index) => (
-          <li key={name} aria-current={(review ? 2 : step) === index ? "step" : undefined}>
+          <li
+            key={name}
+            className="rounded-lg px-3 py-2 text-muted-foreground aria-[current=step]:bg-primary/10 aria-[current=step]:font-semibold aria-[current=step]:text-primary"
+            aria-current={(review ? 2 : step) === index ? "step" : undefined}
+          >
             {index + 1}. {name}
           </li>
         ))}
@@ -117,7 +121,7 @@ export function ReportBuilder({
         hidden={step !== 0}
         style={{ display: step !== 0 ? "none" : undefined }}
         disabled={pending || !ready}
-        className="grid gap-4"
+        className="grid min-w-0 gap-4 sm:grid-cols-2"
       >
         <legend className="mb-3 font-semibold">Report and evidence</legend>
         <label className="grid gap-2 text-sm">
@@ -144,11 +148,11 @@ export function ReportBuilder({
             ))}
           </select>
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 xl:grid-cols-3">
           {coachReportSectionIds.map((id) => (
             <label
               key={id}
-              className="flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border p-4"
+              className="flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors hover:border-primary/40 has-[[data-state=checked]]:border-primary/35 has-[[data-state=checked]]:bg-primary/5"
             >
               <Checkbox
                 name="sections"
@@ -172,7 +176,7 @@ export function ReportBuilder({
         hidden={step !== 1}
         style={{ display: step !== 1 ? "none" : undefined }}
         disabled={pending || !ready}
-        className="grid gap-4"
+        className="grid min-w-0 gap-4 sm:grid-cols-2"
       >
         <legend className="mb-3 font-semibold">Privacy and expiry</legend>
         <label className="grid gap-2 text-sm">

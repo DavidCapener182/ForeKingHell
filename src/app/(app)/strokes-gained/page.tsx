@@ -1278,7 +1278,7 @@ function MainScoringLeak({
             </p>
           </div>
         </div>
-        <div className="h-full rounded-lg border border-border bg-card p-4">
+        <div className="self-start rounded-lg border border-border bg-card p-4">
           <p className="text-base font-bold leading-6 text-foreground">Likely causes</p>
           <div className="mt-2">
             {summary && hasData ? (

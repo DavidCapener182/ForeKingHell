@@ -24,16 +24,17 @@ export function PageShell({
   return (
     <main
       id="main-content"
+      data-page-shell
       suppressHydrationWarning
       className={cn(
-        "min-h-screen px-4 py-4 pb-[calc(8.75rem+env(safe-area-inset-bottom))] text-foreground sm:px-6 sm:pt-6 lg:px-8 lg:pb-8",
+        "min-w-0 flex-1 px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-foreground sm:px-6 sm:pt-6 lg:px-8 lg:pb-8",
         className,
       )}
     >
       <div
         className={cn(
           // Keep app content full-width; see AGENTS.md layout contract.
-          "mx-auto flex min-w-0 w-full flex-col gap-4 sm:gap-5 lg:gap-6 [&>*]:min-w-0",
+          "mx-auto flex min-w-0 w-full flex-col gap-4 lg:gap-5 [&>*]:min-w-0",
           shellWidths[size],
           contentClassName,
           "!max-w-none",

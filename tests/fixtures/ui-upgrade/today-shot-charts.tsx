@@ -12,7 +12,7 @@ import type { ShotPatternPoint } from "@/lib/shot-pattern-chart-data";
 const options = new URLSearchParams(window.location.search);
 const wide = options.get("wide") === "1";
 const longestCarry = options.get("carry") === "224" ? 224 : 234;
-const shots: TodayChartShot[] = [
+const session: TodayChartShot[] = [
   ...[-19.4, -10, -7, -3, 0, 4, 8, 13, 19.4].map((side, index) => ({
     id: `driver-${index + 1}`,
     clubType: "driver",
@@ -40,6 +40,7 @@ const shots: TodayChartShot[] = [
     ballSpeedMph: 105,
   })),
 ];
+const shots = options.has("ironOnly") ? session.filter((shot) => shot.clubType === "7i") : session;
 if (options.get("selection") === "1") {
   for (const index of [7, 8]) {
     const shot = shots[index];

@@ -54,7 +54,7 @@ export default async function AdminModerationPage({
   const all = [...reports, ...events];
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-28">
+      <div className="grid min-w-0 gap-5">
         <AdminNav active="/admin/moderation" />
         <PageHeader
           title="Moderation queue"

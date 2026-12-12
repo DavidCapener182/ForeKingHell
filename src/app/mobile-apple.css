@@ -450,7 +450,14 @@
     letter-spacing: 0 !important;
   }
 
+  .ios-tab-item[aria-current="page"] .ios-tab-icon {
+    width: 2.875rem !important;
+    border-radius: 0.875rem !important;
+    background: color-mix(in srgb, var(--ios-link) 12%, transparent) !important;
+  }
+
   .ios-tab-item[aria-current="page"] {
+    font-weight: 700 !important;
     color: var(--ios-link) !important;
   }
 
@@ -1669,5 +1676,7 @@
     a[aria-label="Import launch-monitor data"] {
     grid-column: 2;
     grid-row: 1;
+    background: color-mix(in srgb, var(--ios-link) 10%, transparent) !important;
+    border-radius: 100px !important;
   }
 }

@@ -56,9 +56,15 @@ export function CompanionAppShell({
   }, [immersive]);
 
   useEffect(() => {
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
     const timer = window.setTimeout(() => {
       for (const href of ["/today", "/sessions", "/practice", "/play", "/bag"]) {
-        router.prefetch(href);
+        if (href !== window.location.pathname) router.prefetch(href);
       }
     }, 450);
     return () => window.clearTimeout(timer);

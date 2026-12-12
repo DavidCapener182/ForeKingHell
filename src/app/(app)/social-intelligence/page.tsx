@@ -96,7 +96,7 @@ export default async function SocialIntelligencePage() {
 
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-6 pb-28" data-social-intelligence-workspace>
+      <div className="grid min-w-0 gap-6" data-social-intelligence-workspace>
         <PageHeader
           eyebrow={<StatusPill tone="sky">Recaps and safety</StatusPill>}
           title="Recaps & Safety"

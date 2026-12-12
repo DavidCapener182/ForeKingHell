@@ -222,13 +222,16 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     <PageShell contentClassName="gap-0 sm:gap-0 lg:gap-0">
       {params?.inviteAccepted ? <PlausibleEventOnMount eventName="Invite Accepted" /> : null}
 
-      <div className="grid min-w-0 gap-5 pb-28">
-        <header>
-          <h1 className="text-3xl font-semibold">Settings</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Manage your account, sharing and data. Drafts stay here when you move between sections.
-          </p>
-          <Button asChild variant="outline" className="mt-4">
+      <div className="grid min-w-0 gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card bg-[url('/assets/green-contours.svg')] bg-[length:auto_100%] bg-right bg-no-repeat p-5">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Manage your account, sharing and data. Drafts stay here when you move between
+              sections.
+            </p>
+          </div>
+          <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
             <Link href="/equipment/launch-monitors/calibration">
               Equipment · Launch monitor calibration
             </Link>

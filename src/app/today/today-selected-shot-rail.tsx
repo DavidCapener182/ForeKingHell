@@ -1,5 +1,7 @@
 "use client";
 
+import { ShotFlight } from "@/components/visuals/shot-flight";
+import { flightProfile } from "@/lib/shot-flight";
 import ClubDeliveryChart, {
   formatSignedDegrees,
 } from "@/components/visuals/face-path-delivery-chart";
@@ -27,6 +29,7 @@ export function TodaySelectedShotRail({
   correctionClubs?: Array<{ value: string; label: string }>;
 }) {
   const [detailTab, setDetailTab] = useState<"overview" | "source" | "history">("overview");
+  const flight = flightProfile(shot, shot.clubLabel);
   const detail = shot.detail ?? null;
   const reviewLabel = detail ? selectedShotReviewLabel(detail.reviewStatus) : "Exclude from stats";
 
@@ -118,6 +121,7 @@ export function TodaySelectedShotRail({
         data-today-selected-shot-body
         className="contents @min-[64rem]/today-charts:block @min-[64rem]/today-charts:min-h-0 @min-[64rem]/today-charts:overflow-y-auto"
       >
+        {flight && <ShotFlight key={shot.id} profile={flight} />}
         {detail?.delivery?.path != null && (
           <details className="border-b p-4">
             <summary className="cursor-pointer font-semibold">

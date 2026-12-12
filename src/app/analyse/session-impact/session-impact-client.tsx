@@ -103,7 +103,7 @@ export function SessionImpactClient({
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
-      <aside className="order-3 grid content-start gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 lg:col-start-2 lg:row-start-3 sm:p-5">
+      <aside className="order-3 grid self-start content-start gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 lg:col-start-2 lg:row-start-3 sm:p-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-primary" aria-hidden />
           <h2 className="font-semibold">What changes next</h2>

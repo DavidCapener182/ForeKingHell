@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it, expect } from "vitest";
-import { SharedShotPatternVisual } from "./today-shot-charts";
+import { SharedShotPatternVisual, TodayShotCharts } from "./today-shot-charts";
 import { withinShotTime } from "@/components/visuals/shot-time-range";
 import { landingContours } from "@/components/visuals/landing-contours";
 import { buildShotPatternPoints, summarizeShotPattern } from "@/lib/shot-pattern-chart-data";
@@ -24,6 +24,22 @@ const shots = [
   { ...record, id: "alignment", alignmentFlagged: true },
 ];
 describe("paired shot pattern plots", () => {
+  it("summarises only paired carry and apex readings for each plotted club", () => {
+    const common = { ...record, totalYd: null, launchDirectionDeg: null, ballSpeedMph: null };
+    const data = [
+      { ...common, id: "one" },
+      { ...common, id: "two", carryYd: 210, apexFt: 90 },
+      { ...common, id: "incomplete", carryYd: 260, apexFt: null },
+      { ...common, id: "iron", clubType: "7_iron", clubLabel: "7 Iron", carryYd: 155 },
+    ];
+    const html = renderToStaticMarkup(<TodayShotCharts shots={data} />);
+    const summary = html.split("Club averages for plotted shots")[1]?.split("</table>")[0];
+    expect(summary).toMatch(/Driver<\/th><td>2<\/td>.*?205 yd.*?85 ft/);
+    expect(summary).toMatch(/7 Iron<\/th><td>1<\/td>.*?155 yd/);
+    expect(renderToStaticMarkup(<TodayShotCharts shots={data.slice(0, 3)} />)).not.toContain(
+      "Club averages for plotted shots",
+    );
+  });
   it("plots carry and side on the same row, including zero carry, and omits flagged lateral readings", () => {
     const html = renderToStaticMarkup(<SharedShotPatternVisual shots={shots} mode="dispersion" />);
     expect([...html.matchAll(/data-today-shot-point="([^"]+)"/g)].map((m) => m[1])).toEqual([

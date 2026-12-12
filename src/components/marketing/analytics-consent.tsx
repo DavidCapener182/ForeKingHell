@@ -61,9 +61,8 @@ export function AnalyticsConsent() {
           <div>
             <h2 id="cookie-choice-title">Cookies & privacy</h2>
             <p>
-              Essential storage keeps sign-in and your preferences working. With your permission, we
-              also use cookie-free analytics to understand visits to our public pages.{" "}
-              <Link href="/cookies">Read the details</Link>.
+              Essential cookies keep you signed in. May we also use cookie-free analytics on public
+              pages? <Link href="/cookies">Read the details</Link>.
             </p>
           </div>
           <div className={styles.cookieActions}>

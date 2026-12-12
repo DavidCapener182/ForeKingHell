@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TourWordmark } from "@/components/marketing/tour-wordmark";
 import type { Metadata } from "next";
 import { PageHeader, PageShell } from "@/components/premium";
 import { Button } from "@/components/ui/button";
@@ -54,11 +55,15 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5 pb-12">
-        <nav aria-label="Data notice navigation" className="flex flex-wrap gap-3">
-          <Button asChild variant="outline">
-            <Link href="/">Product home</Link>
-          </Button>
+      <div className="grid min-w-0 gap-5">
+        <nav aria-label="Data notice navigation" className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/"
+            aria-label="Product home"
+            className="mr-auto inline-flex min-h-11 w-full items-center gap-2 font-[family-name:var(--font-display-source)] text-2xl font-bold uppercase text-primary sm:w-auto"
+          >
+            <TourWordmark />
+          </Link>
           <Button asChild variant="ghost">
             <Link href="/login" prefetch={false}>
               Sign in
@@ -110,7 +115,7 @@ export default function PrivacyPage() {
             <section
               key={s.id}
               id={s.id}
-              className="scroll-mt-24 rounded-xl border p-5"
+              className="scroll-mt-24 rounded-xl border bg-card p-5"
               aria-labelledby={`${s.id}-title`}
             >
               <h2 id={`${s.id}-title`} className="text-lg font-semibold">

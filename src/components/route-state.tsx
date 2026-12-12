@@ -13,7 +13,7 @@ export function RouteLoadingState({ label = `Loading ${BRAND_NAME}` }: { label?:
       className="min-h-[40dvh] px-4 py-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pb-8"
     >
       <div className="grid w-full place-items-center pt-10 sm:pt-16">
-        <DelayedGolfLoader label={label} delayMs={2500} />
+        <DelayedGolfLoader label={label} delayMs={200} />
       </div>
     </main>
   );
@@ -31,7 +31,7 @@ export function RouteErrorState({
   return (
     <main
       id="main-content"
-      className="grid min-h-[70dvh] place-items-center px-4 py-10 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:min-h-screen lg:pb-10"
+      className="tour-recovery grid min-h-[calc(100dvh-3.5rem)] place-items-center px-4 py-10 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-10"
     >
       <section className="premium-card ios-grouped-list w-full max-w-xl overflow-hidden text-center lg:p-6">
         <div className="px-5 py-6">
@@ -62,7 +62,7 @@ export function RouteNotFoundState({ authenticated = false }: { authenticated?: 
   return (
     <main
       id="main-content"
-      className="grid min-h-[70dvh] place-items-center px-4 py-10 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:min-h-screen lg:pb-10"
+      className="tour-recovery grid min-h-[calc(100dvh-3.5rem)] place-items-center px-4 py-10 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-10"
     >
       <Card className="w-full max-w-xl text-center" data-route-not-found-state>
         <CardHeader className="items-center gap-2 px-5 py-6">
