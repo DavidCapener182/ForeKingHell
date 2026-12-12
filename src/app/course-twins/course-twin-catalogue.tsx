@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Cuboid, Flag, Mountain } from "lucide-react";
+import { Cuboid, Flag, Mountain, ArrowUpRight, MapPin, Info } from "lucide-react";
 
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { DataToolbar } from "@/components/app/data-toolbar";
 import { EntityCombobox } from "@/components/app/entity-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type CourseTwinCatalogueItem = {
@@ -31,12 +31,17 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
   const [courseId, setCourseId] = useState("all");
   const [grade, setGrade] = useState("all");
   const visibleTwins = useMemo(() => {
-    const cleanQuery = query.trim().toLowerCase();
+    const cleanQuery = query
+      .trim()
+      .toLowerCase()
+      .replace(/^(9|18)-?\s*holes?$/, "$1 holes");
 
     return twins.filter((twin) => {
       const matchesQuery =
         !cleanQuery ||
-        `${twin.name} ${twin.country ?? ""} ${twin.grade}`.toLowerCase().includes(cleanQuery);
+        `${twin.name} ${twin.country ?? ""} ${twin.grade} ${twin.mappedHoles ?? ""} holes`
+          .toLowerCase()
+          .includes(cleanQuery);
       const matchesCourse = courseId === "all" || twin.courseId === courseId;
       const matchesGrade = grade === "all" || twin.grade === grade;
       return matchesQuery && matchesCourse && matchesGrade;
@@ -62,6 +67,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
       data-course-twin-filtered-catalogue
     >
       <DataToolbar
+        className="[&_[data-slot=input-group]]:h-11 [&_[data-slot=input-group]]:overflow-visible"
         query={query}
         onQueryChange={setQuery}
         searchLabel="Search Course Twins"
@@ -74,7 +80,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
               label="Course"
               placeholder="All courses"
               searchPlaceholder="Find a course…"
-              className="min-w-44"
+              className="w-full sm:w-56"
               options={[
                 { value: "all", label: "All courses" },
                 ...twins.map((twin) => ({
@@ -128,88 +134,80 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
       />
 
       {visibleTwins.length ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {visibleTwins.map((twin) => (
-            <Card
-              key={twin.courseId}
-              data-course-twin={twin.courseId}
-              className="min-w-0 overflow-hidden"
-            >
-              <TwinPreview key={twin.previewImageUrl} twin={twin} />
-              <CardHeader className="border-b">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                      {twin.country ?? "Mapped course"}
-                    </p>
-                    <CardTitle className="mt-1 break-words text-xl">{twin.name}</CardTitle>
-                  </div>
-                  <Badge variant={twin.grade === "A" ? "default" : "secondary"}>
+        <>
+          <p className="text-sm text-muted-foreground">
+            Open a course to fly over each hole. Planning a round with club suggestions from your
+            bag requires Pro.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {visibleTwins.map((twin) => (
+              <Card
+                key={twin.courseId}
+                data-course-twin={twin.courseId}
+                className="group flex min-w-0 flex-col gap-4 overflow-hidden pt-0 motion-safe:transition-shadow hover:shadow-lg"
+              >
+                <div className="relative">
+                  <TwinPreview key={twin.previewImageUrl} twin={twin} />
+                  <Badge className="absolute right-3 top-3 border-white/20 bg-[#082c24]/90 text-white">
                     Grade {twin.grade}
                   </Badge>
                 </div>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-lg bg-muted/60 p-3">
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Flag className="size-4" aria-hidden /> Holes
-                    </div>
-                    <p className="mt-1 font-semibold">{twin.mappedHoles ?? "Not recorded"}</p>
+                <CardContent className="grid gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <MapPin size={14} aria-hidden />
+                    {twin.country ?? "Mapped course"}
                   </div>
-                  <div className="rounded-lg bg-muted/60 p-3">
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Mountain className="size-4" aria-hidden /> Terrain
-                    </div>
-                    <p className="mt-1 font-semibold">
+                  <CardTitle className="break-words text-xl leading-tight">{twin.name}</CardTitle>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
+                    <span className="inline-flex items-center gap-2">
+                      <Flag className="size-4" aria-hidden />
+                      {twin.mappedHoles ? twin.mappedHoles + " holes" : "Hole count unavailable"}
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <Mountain className="size-4" aria-hidden />
                       {twin.terrainResolutionM === null
-                        ? "Not recorded"
-                        : `${decimalFormatter.format(twin.terrainResolutionM)} m`}
-                    </p>
+                        ? "Resolution unavailable"
+                        : decimalFormatter.format(twin.terrainResolutionM) + " m terrain grid"}
+                    </span>
                   </div>
-                </div>
-                {twin.warning ? (
-                  <p className="break-words text-sm leading-5 text-muted-foreground">
-                    {twin.warning}
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No additional accuracy warning is attached to this package.
-                  </p>
-                )}
-              </CardContent>
-              <CardFooter className="mt-auto flex-wrap gap-2">
-                <Button asChild className="min-h-11">
-                  <Link href={`/play/${twin.courseId}`} prefetch={false}>
-                    <Cuboid className="size-4" aria-hidden /> Open Course Twin
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href={`/play/${twin.courseId}?mode=plan`} prefetch={false}>
-                    Plan this round
-                  </Link>
-                </Button>
-                <p className="w-full text-sm text-muted-foreground">
-                  Club suggestions from your measured bag. Pro feature.
-                </p>
-                <details className="w-full text-sm">
-                  <summary className="min-h-11 cursor-pointer content-center font-medium">
-                    Course details and 2D fallback
-                  </summary>
-                  <p className="mb-2 text-muted-foreground">
-                    If 3D cannot run on this device, inspect the same course’s mapped holes and
-                    coordinates.
-                  </p>
-                  <Button asChild variant="outline" className="min-h-11">
-                    <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
-                      View mapped holes
+                  {twin.warning && (
+                    <p className="flex gap-2 rounded-lg bg-muted p-3 text-sm leading-5">
+                      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      {twin.warning}
+                    </p>
+                  )}
+                </CardContent>
+                <CardFooter className="mt-auto flex-wrap gap-2">
+                  <Button asChild className="min-h-11 w-full">
+                    <Link href={`/play/${twin.courseId}`} prefetch={false}>
+                      <Cuboid className="size-4" aria-hidden /> Open Course Twin
                     </Link>
                   </Button>
-                </details>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+                  <Button asChild variant="outline" className="min-h-11 w-full">
+                    <Link href={`/play/${twin.courseId}?mode=plan`} prefetch={false}>
+                      Plan this round · Pro <ArrowUpRight className="size-4" aria-hidden />
+                    </Link>
+                  </Button>
+
+                  <details className="w-full text-sm">
+                    <summary className="min-h-11 cursor-pointer content-center font-medium">
+                      Course details and 2D fallback
+                    </summary>
+                    <p className="mb-2 text-muted-foreground">
+                      If 3D cannot run on this device, inspect the same course’s mapped holes and
+                      coordinates.
+                    </p>
+                    <Button asChild variant="outline" className="min-h-11">
+                      <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
+                        View mapped holes
+                      </Link>
+                    </Button>
+                  </details>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        </>
       ) : (
         <AppEmptyState
           title="No Course Twins match"
@@ -257,7 +255,7 @@ function TwinPreview({ twin }: { twin: CourseTwinCatalogueItem }) {
             fill
             unoptimized
             sizes="(max-width: 767px) 100vw, 50vw"
-            className="object-cover"
+            className="object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
           />

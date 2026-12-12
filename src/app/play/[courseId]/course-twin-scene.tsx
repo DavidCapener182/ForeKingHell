@@ -10,6 +10,8 @@ import {
 import { nudgeCourseTwinAim, previewCourseTwinAim } from "@/lib/course-twin-strategy";
 import { HoleFlag } from "./course-twin-flag";
 import { CourseTwinSunlight } from "./course-twin-sunlight";
+import { CourseSky } from "./course-twin-sky";
+import { FlightCamera, FlightControls, CourseViewTools, FlightClock } from "./course-twin-tour";
 import { CourseTwinDaylight } from "./course-twin-daylight";
 import { courseTwinVisualFeatures } from "@/lib/course-twin-visual-features";
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
@@ -433,6 +435,13 @@ export function CourseTwinScene({
     initialMode ??
       (initialCompactViewport ? "strategy" : replay?.shots.length ? "replay" : "strategy"),
   );
+  const [golden, setGolden] = useState(false);
+  const [tour, setTour] = useState<FlightClock | null>(null);
+  const flyButton = useRef<HTMLButtonElement>(null);
+  const endFlight = useCallback(() => {
+    setTour(null);
+    requestAnimationFrame(() => flyButton.current?.focus({ preventScroll: true }));
+  }, []);
   const [presentation, setPresentation] = useState(false);
   const [cameraView, setCameraView] = useState<CameraView>(
     initialCompactViewport && (!initialMode || initialMode === "strategy")
@@ -1810,8 +1819,13 @@ export function CourseTwinScene({
     return () => window.clearTimeout(timer);
   }, [loadStrategy, mode, selectedHole.holeNumber, strategyState.status]);
 
+  const startTour = () => {
+    setCameraCommand(null);
+    setTour(new FlightClock(!window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+  };
   const activateRuntimeMode = (nextMode: RuntimeMode) => {
     selectMode(nextMode);
+    if (nextMode === "flyover") startTour();
     setPlacingPlanTee(false);
     setPlaying(false);
     setCameraCommand(null);
@@ -2582,11 +2596,23 @@ export function CourseTwinScene({
     ) : (
       <MobileSummaryTray
         title="Course flyover"
-        detail="Drag to orbit and pinch to inspect the mapped hole."
+        detail="Choose Flyover for a guided view from tee to green."
         evidence="Terrain and hole geometry are mapped; screening foliage completes course context."
       />
     );
 
+  const canFly = Boolean(
+    terrainSamples &&
+    sampleTerrain &&
+    !mobileContextLost &&
+    !playing &&
+    !hudPanel &&
+    (mode === "strategy" || mode === "replay" || mode === "flyover"),
+  );
+  const flight = canFly ? tour : null;
+  const sceneryOnly =
+    presentation && (mode === "strategy" || mode === "replay" || mode === "flyover");
+  const toggleLight = () => setGolden((v) => !v);
   const hudStrategyClub = mode === "play" ? virtualStrategyClub : strategyClub;
   const hudClub =
     mode === "replay" ? (selectedShot?.clubType ?? "—") : (hudStrategyClub?.clubType ?? "—");
@@ -2706,9 +2732,8 @@ export function CourseTwinScene({
                   <ModeButton
                     active={mode === "flyover"}
                     onClick={() => {
-                      selectMode("flyover");
-                      setCameraView("aerial");
-                      setCameraCommand(null);
+                      closeHudPanel();
+                      activateRuntimeMode("flyover");
                     }}
                   >
                     Flyover
@@ -3471,14 +3496,26 @@ export function CourseTwinScene({
             "order-1 relative min-h-[62dvh] overflow-hidden xl:absolute xl:inset-0 xl:order-none xl:h-auto xl:min-h-0",
           )}
         >
-          <button
-            type="button"
-            aria-pressed={presentation}
-            onClick={() => setPresentation((value) => !value)}
-            className="absolute right-4 top-20 z-20 min-h-11 rounded-full border border-white/20 bg-[#10251e]/85 px-4 text-xs text-white backdrop-blur"
-          >
-            {presentation ? "Show analysis" : "Scenery view"}
-          </button>
+          {flight ? (
+            <FlightControls
+              hole={selectedHole}
+              clock={flight}
+              exit={endFlight}
+              golden={golden}
+              onLight={toggleLight}
+            />
+          ) : (
+            <CourseViewTools
+              canFly={canFly}
+              scenery={sceneryOnly}
+              showScenery={mode === "strategy" || mode === "replay" || mode === "flyover"}
+              trigger={flyButton}
+              onScenery={() => setPresentation((value) => !value)}
+              golden={golden}
+              onLight={toggleLight}
+              launch={startTour}
+            />
+          )}
           <Canvas
             frameloop={isCompactViewport && mobileRenderingSuspended ? "never" : "always"}
             shadows={renderQuality === "high" ? "percentage" : "basic"}
@@ -3528,10 +3565,16 @@ export function CourseTwinScene({
             <CourseTwinDaylight enabled={renderQuality === "high"} />
             <CourseTwinAdaptiveQuality renderQuality={renderQuality} />
             <color attach="background" args={["#b6ced0"]} />
-            <fog attach="fog" args={["#b6ced0", 650, 1_750]} />
-            <hemisphereLight args={["#e5eff5", "#74705a", 0.65]} />
+            <fog
+              attach="fog"
+              args={[golden ? "#f3cc9e" : "#cedfe4", golden ? 80 : 140, golden ? 820 : 1060]}
+            />
+            <CourseSky golden={golden} />
+            <hemisphereLight
+              args={[golden ? "#ffe8d7" : "#deeeff", "#aeac80", golden ? 0.83 : 0.95]}
+            />
             <ambientLight color="#d9f0df" intensity={0.06} />
-            <CourseTwinSunlight high={renderQuality === "high"} />
+            <CourseTwinSunlight golden={golden} high={renderQuality === "high"} />
             <directionalLight color="#9fd5ff" position={[340, 170, -280]} intensity={0.12} />
             {terrainAsset && terrainSamples && sampleTerrain ? (
               <>
@@ -3547,9 +3590,10 @@ export function CourseTwinScene({
                 ) : null}
                 <Suspense fallback={null}>
                   <CourseWorld
-                    planHole={planHole}
+                    planHole={mode === "strategy" ? planHole : selectedHole}
                     sceneryData={sceneryData}
-                    presentation={presentation}
+                    presentation={sceneryOnly || !!flight}
+                    flight={flight}
                     manifest={manifest}
                     terrainSamples={terrainSamples}
                     sampleTerrain={sampleTerrain}
@@ -3591,22 +3635,24 @@ export function CourseTwinScene({
                         : null
                     }
                     onAimPoint={
-                      mode === "strategy"
-                        ? (point) =>
-                            placingPlanTee
-                              ? selectPlanTee("custom", point)
-                              : setPlanAim({ hole: selectedHole.holeNumber, point })
-                        : mode === "play" && !virtualShot && !virtualPuttReplay
+                      flight || sceneryOnly
+                        ? null
+                        : mode === "strategy"
                           ? (point) =>
-                              setVirtualAimDirectionDeg(
-                                courseTwinAimDirectionDegToPoint(
-                                  virtualStart,
-                                  selectedHole.green,
-                                  point,
-                                  virtualShotKind,
-                                ),
-                              )
-                          : null
+                              placingPlanTee
+                                ? selectPlanTee("custom", point)
+                                : setPlanAim({ hole: selectedHole.holeNumber, point })
+                          : mode === "play" && !virtualShot && !virtualPuttReplay
+                            ? (point) =>
+                                setVirtualAimDirectionDeg(
+                                  courseTwinAimDirectionDegToPoint(
+                                    virtualStart,
+                                    selectedHole.green,
+                                    point,
+                                    virtualShotKind,
+                                  ),
+                                )
+                            : null
                     }
                     cameraStart={
                       mode === "strategy"
@@ -3673,31 +3719,38 @@ export function CourseTwinScene({
               ) : null}
             </aside>
           ) : null}
-          <MobileCourseTwinChrome
-            courseName={manifest.course.name}
-            mode={mode}
-            readOnly={readOnly}
-            replayAvailable={Boolean(replay?.shots.length)}
-            selectedHole={selectedHole}
-            selectedHoleIndex={selectedHoleIndex}
-            holeCount={manifest.holes.length}
-            statusText={mobileHoleStatus}
-            clubLabel={hudClub}
-            carryLabel={hudCarryYd === null ? "—" : `${Math.round(hudCarryYd)} yd`}
-            targetLabel={hudTarget}
-            missLabel={hudMissPattern}
-            roundLocksHole={roundLocksHole}
-            coursePanelOpen={hudPanel === "course"}
-            analysisPanelOpen={hudPanel === "analysis"}
-            onOpenCourse={() => toggleHudPanel("course")}
-            onOpenDetails={() => toggleHudPanel("analysis")}
-            onPreviousHole={() => selectHole(manifest.holes[selectedHoleIndex - 1].holeNumber)}
-            onNextHole={() => selectHole(manifest.holes[selectedHoleIndex + 1].holeNumber)}
-            onSelectMode={activateRuntimeMode}
-          >
-            {mobileActionContent}
-          </MobileCourseTwinChrome>
-          {!isCompactViewport && mode === "strategy" && strategyClub && strategyState.document ? (
+          {!flight && (
+            <MobileCourseTwinChrome
+              courseName={manifest.course.name}
+              mode={mode}
+              readOnly={readOnly}
+              replayAvailable={Boolean(replay?.shots.length)}
+              selectedHole={selectedHole}
+              selectedHoleIndex={selectedHoleIndex}
+              holeCount={manifest.holes.length}
+              statusText={mobileHoleStatus}
+              clubLabel={hudClub}
+              carryLabel={hudCarryYd === null ? "—" : `${Math.round(hudCarryYd)} yd`}
+              targetLabel={hudTarget}
+              missLabel={hudMissPattern}
+              roundLocksHole={roundLocksHole}
+              coursePanelOpen={hudPanel === "course"}
+              analysisPanelOpen={hudPanel === "analysis"}
+              onOpenCourse={() => toggleHudPanel("course")}
+              onOpenDetails={() => toggleHudPanel("analysis")}
+              onPreviousHole={() => selectHole(manifest.holes[selectedHoleIndex - 1].holeNumber)}
+              onNextHole={() => selectHole(manifest.holes[selectedHoleIndex + 1].holeNumber)}
+              onSelectMode={activateRuntimeMode}
+            >
+              {mobileActionContent}
+            </MobileCourseTwinChrome>
+          )}
+          {!flight &&
+          !presentation &&
+          !isCompactViewport &&
+          mode === "strategy" &&
+          strategyClub &&
+          strategyState.document ? (
             <div
               className="absolute left-4 top-20 z-20 w-64 rounded-2xl border border-white/15 bg-[#10251c]/95 p-3 text-white shadow-xl"
               data-plan-controls
@@ -3763,7 +3816,7 @@ export function CourseTwinScene({
               </p>
             </div>
           ) : null}
-          {!isCompactViewport ? (
+          {!flight && !isCompactViewport ? (
             <CourseTwinMinimalHud
               mode={mode}
               readOnly={readOnly}
@@ -4288,30 +4341,32 @@ function CourseTwinMinimalHud({
         </div>
       </div>
 
-      <div
-        data-course-twin-current-plan
-        className="pointer-events-auto absolute bottom-4 left-1/2 flex w-[min(720px,calc(100%-31rem))] min-w-[470px] -translate-x-1/2 items-center justify-between gap-5 rounded-full border border-white/14 bg-[#07150e]/68 px-4 py-2.5 text-white shadow-lg shadow-black/15 backdrop-blur-xl"
-      >
-        <div className="flex min-w-0 items-center gap-5">
-          <HudFact label="Club" value={clubLabel} compact />
-          <HudFact label="Expected carry" value={carryLabel} compact />
-          <div className="min-w-0 border-l border-white/12 pl-5">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">
-              {mode === "strategy" ? "Current strategy" : "Current shot"}
-            </p>
-            <p className="mt-0.5 truncate text-xs font-semibold text-white/88">{currentLabel}</p>
+      {mode !== "flyover" && mode !== "explore" && (
+        <div
+          data-course-twin-current-plan
+          className="pointer-events-auto absolute bottom-4 left-1/2 flex w-[min(720px,calc(100%-31rem))] min-w-[470px] -translate-x-1/2 items-center justify-between gap-5 rounded-full border border-white/14 bg-[#07150e]/68 px-4 py-2.5 text-white shadow-lg shadow-black/15 backdrop-blur-xl"
+        >
+          <div className="flex min-w-0 items-center gap-5">
+            <HudFact label="Club" value={clubLabel} compact />
+            <HudFact label="Expected carry" value={carryLabel} compact />
+            <div className="min-w-0 border-l border-white/12 pl-5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">
+                {mode === "strategy" ? "Current strategy" : "Current shot"}
+              </p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-white/88">{currentLabel}</p>
+            </div>
+          </div>
+          <div
+            className="hidden shrink-0 items-center gap-3 text-[9px] font-medium text-white/46 2xl:flex"
+            aria-label="Visible course layers"
+          >
+            <VisualKey colour="#e7ff6a" label="Dispersion" />
+            <VisualKey colour="#ffffff" label="Target" />
+            <VisualKey colour="#66d9ff" label="Carry" />
+            <VisualKey colour="#ffaf70" label="Hazards" />
           </div>
         </div>
-        <div
-          className="hidden shrink-0 items-center gap-3 text-[9px] font-medium text-white/46 2xl:flex"
-          aria-label="Visible course layers"
-        >
-          <VisualKey colour="#e7ff6a" label="Dispersion" />
-          <VisualKey colour="#ffffff" label="Target" />
-          <VisualKey colour="#66d9ff" label="Carry" />
-          <VisualKey colour="#ffaf70" label="Hazards" />
-        </div>
-      </div>
+      )}
 
       <div
         data-course-twin-hole-nav
@@ -4483,7 +4538,7 @@ function MobileCourseTwinChrome({
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         </div>
-        {mode !== "strategy" ? (
+        {mode !== "strategy" && mode !== "flyover" && mode !== "explore" ? (
           <div
             className={mobileStyles.mobileActionSummary}
             data-replay={mode === "replay" ? "true" : undefined}
@@ -5522,6 +5577,7 @@ function simulationDropPoint(simulation: CourseTwinReplaySimulation): CourseTwin
 }
 
 function CourseWorld({
+  flight,
   planHole,
   sceneryData,
   presentation,
@@ -5548,6 +5604,7 @@ function CourseWorld({
 }: {
   planHole: CourseTwinHole;
   sceneryData: ReturnType<typeof useCourseTwinContext>;
+  flight: FlightClock | null;
   presentation: boolean;
   manifest: CourseTwinManifest;
   terrainSamples: Float32Array;
@@ -5646,12 +5703,6 @@ function CourseWorld({
         .map((surface) => (
           <PuttingSurfaceMesh key={surface.holeNumber} surface={surface} />
         ))}
-      {
-        <AtmosphericBackdrop
-          terrainBounds={manifest.terrain.heightmap?.localBounds ?? manifest.bounds}
-          sampleTerrain={sampleTerrain}
-        />
-      }
       {courseTwinVisualFeatures(displayManifest.features)
         .filter(
           (f) =>
@@ -5737,16 +5788,22 @@ function CourseWorld({
       </group>
       {!exploreTransport ? (
         <>
-          <CameraFocus
-            start={cameraStart}
-            end={cameraEnd}
-            shotFraming={cameraUsesShotFraming}
-            sampleTerrain={sampleTerrain}
-            view={cameraView}
-            command={cameraCommand}
-          />
+          {flight ? (
+            <FlightCamera clock={flight} terrain={sampleRenderedTerrain} hole={planHole} />
+          ) : (
+            <CameraFocus
+              start={cameraStart}
+              end={cameraEnd}
+              shotFraming={cameraUsesShotFraming}
+              sampleTerrain={sampleTerrain}
+              view={cameraView}
+              command={cameraCommand}
+            />
+          )}
           <OrbitControls
+            key={flight ? "tour" : "normal"}
             makeDefault
+            enabled={!flight}
             target={center}
             minDistance={12}
             maxDistance={950}
@@ -5823,6 +5880,7 @@ function Terrain({
   if (renderQuality === "balanced")
     return (
       <BalancedTerrain
+        holes={manifest.holes}
         asset={asset}
         samples={samples}
         imageryUrl={imagery.url}
@@ -5844,12 +5902,14 @@ function Terrain({
 }
 
 function BalancedTerrain({
+  holes,
   asset,
   samples,
   imageryUrl,
   features,
   onAimPoint,
 }: {
+  holes: CourseTwinHole[];
   asset: NonNullable<CourseTwinManifest["terrain"]["heightmap"]>;
   samples: Float32Array;
   imageryUrl: string;
@@ -5857,6 +5917,11 @@ function BalancedTerrain({
   onAimPoint: ((point: CourseTwinPoint) => void) | null;
 }) {
   const loadedTexture = useTexture(imageryUrl);
+  const directions = useMemo(
+    () => createMowingDirections(features, holes, asset.localBounds),
+    [features, holes, asset.localBounds],
+  );
+  useEffect(() => () => directions.dispose(), [directions]);
   const masks = useMemo(
     () => createCourseTwinTerrainMasks(features, asset.localBounds),
     [features, asset.localBounds],
@@ -5905,11 +5970,18 @@ function BalancedTerrain({
         roughness={0.96}
         metalness={0}
         onBeforeCompile={(shader) => {
+          shader.uniforms.grainDirection = { value: directions };
+          shader.uniforms.groundSize = {
+            value: new THREE.Vector2(
+              asset.localBounds.maxX - asset.localBounds.minX,
+              asset.localBounds.maxZ - asset.localBounds.minZ,
+            ),
+          };
           shader.uniforms.surfaceMask = { value: masks.surface };
           shader.uniforms.contextMask = { value: masks.water };
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_pars_fragment>",
-            "#include <map_pars_fragment>\nuniform sampler2D surfaceMask;\nuniform sampler2D contextMask;",
+            "#include <map_pars_fragment>\nuniform sampler2D grainDirection; uniform vec2 groundSize; uniform sampler2D surfaceMask;\nuniform sampler2D contextMask;",
           );
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_fragment>",
@@ -5918,12 +5990,19 @@ function BalancedTerrain({
             vec3 weights = texture2D(surfaceMask, vMapUv).rgb;
             vec2 contextWeights = texture2D(contextMask, vMapUv).rg;
             float mappedRough = texture2D(contextMask,vMapUv).b * (1.0-max(weights.r,max(weights.g,weights.b)));
-            float textureVariation = 0.95 + dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.08;
-            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.16,0.205,0.092)*textureVariation,mappedRough*0.86);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.135,0.235,0.092)*textureVariation, weights.r*0.995);
+            float textureVariation = 0.83 + clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.72,0.0,0.33);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.10,0.165,0.058)*textureVariation,mappedRough*0.86);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128,0.265,0.077)*textureVariation, weights.r*0.995);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.34,0.115)*textureVariation, weights.g*0.96);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56,0.50,0.34)*textureVariation, weights.b*0.9);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20,0.36,0.15)*textureVariation, contextWeights.g);
+            vec2 ground = vMapUv * groundSize;
+            vec2 along = texture2D(grainDirection,vMapUv).rg * 2.0 - 1.0;
+            float phase = dot(ground,along)*0.72;
+            float stripes = (smoothstep(-0.28,0.28,sin(phase))-.5)*(1.-smoothstep(.6,2.,fwidth(phase)));
+            diffuseColor.rgb *= 1. + weights.r*.24*stripes + .032*sin(ground.x*.34+sin(ground.y*.34))*sin(ground.y*.21);
+            vec2 cut = vec2(ground.x+ground.y,ground.x-ground.y)*1.15;
+            diffuseColor.rgb *= 1.+.04*weights.g*dot(sin(cut),1.-smoothstep(vec2(.6),vec2(2.),fwidth(cut)));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.017,0.06,0.052), contextWeights.r);
           `,
           );
@@ -6226,10 +6305,10 @@ uniform vec4 courseSurfaceTileSize;`,
     mix(roughSurfaceColour * vec3(0.88, 0.91, 0.79), vec3(0.18, 0.225, 0.095) * (0.72 + dot(roughColour, vec3(0.2126, 0.7152, 0.0722)) * 0.9), 0.64),
     roughWeight * mix(0.48, 0.68, surfaceDetailNearness)
   );
-  courseColour = mix(courseColour, vec3(0.16,0.205,0.092) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
+  courseColour = mix(courseColour, vec3(0.107,0.171,0.064) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
   courseColour = mix(
     courseColour,
-    mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.135, 0.235, 0.092) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
+    mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.13, 0.28, 0.083) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
     surfaceWeights.r * 0.995
   );
   courseColour = mix(
@@ -6327,7 +6406,10 @@ uniform vec4 courseSurfaceTileSize;`,
   mowingDirection = length(mowingDirection) > 0.1 ? normalize(mowingDirection) : vec2(1.0, 0.0);
   float mowingPhase = dot(vMapUv * courseTerrainSize, mowingDirection) * 0.72;
   float mowingVisibility = 1.0 - smoothstep(0.5, 2.0, fwidth(mowingPhase));
-  courseColour *= 1.0 + (smoothstep(-0.22, 0.22, sin(mowingPhase)) * 2.0 - 1.0) * 0.035 * surfaceWeights.r * mowingVisibility * courseEnhanced;
+  courseColour *= 1.0 + (smoothstep(-0.22, 0.22, sin(mowingPhase)) * 2.0 - 1.0) * 0.115 * surfaceWeights.r * mowingVisibility * courseEnhanced;
+  vec2 grassMetres = vMapUv * courseTerrainSize;
+  vec2 greenCut = vec2(grassMetres.x+grassMetres.y,grassMetres.x-grassMetres.y)*1.15;
+  courseColour *= 1.+.042*surfaceWeights.g*dot(sin(greenCut),1.-smoothstep(vec2(.6),vec2(2.),fwidth(greenCut)));
   // Low-frequency albedo variation remains visible above the fine-grass fade.
   // It changes reflectance only; source elevations and boundaries are untouched.
   vec2 broadUv = vMapUv * courseTerrainSize / 85.0;
@@ -6573,8 +6655,7 @@ function SemanticFeature({
         shape.holes.push(path);
       }
       const source = new THREE.ShapeGeometry(shape);
-      const geometry =
-        feature.type === "water" ? source : new TessellateModifier(2, 7).modify(source);
+      const geometry = new TessellateModifier(feature.type === "water" ? 5 : 2, 7).modify(source);
       if (geometry !== source) source.dispose();
       geometry.rotateX(-Math.PI / 2);
       const position = geometry.attributes.position;
@@ -6588,7 +6669,9 @@ function SemanticFeature({
       for (let index = 0; index < position.count; index += 1) {
         const x = position.getX(index);
         const z = position.getZ(index);
-        position.setY(index, waterHeight ?? sampleTerrain(x, z) + surfaceOffset);
+        // Coarse elevation meshes can otherwise break through the lake at the bank.
+        const ground = sampleTerrain(x, z) + surfaceOffset;
+        position.setY(index, waterHeight === null ? ground : Math.max(waterHeight, ground));
       }
       if (isPbrSurface(feature.type)) {
         const tileSize = pbrSurfaceAssets[feature.type].metresPerTile;
@@ -6599,9 +6682,10 @@ function SemanticFeature({
         }
         geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       }
+      if (feature.type === "water") return geometry;
       const colours = new Float32Array(position.count * 3);
       const baseColour = new THREE.Color(
-        feature.type === "bunker" ? "#c5b793" : feature.type === "tee" ? "#628445" : "#638540",
+        feature.type === "bunker" ? "#c5b793" : feature.type === "tee" ? "#729d48" : "#84ad54",
       );
       for (let i = 0; i < position.count; i++) {
         const x = position.getX(i),
@@ -6622,7 +6706,11 @@ function SemanticFeature({
           feature.type === "bunker"
             ? 0.72 + 0.28 * Math.min(1, edge / 1.2)
             : 0.92 + 0.08 * Math.min(1, edge / 1.0);
-        colours.set([baseColour.r * shade, baseColour.g * shade, baseColour.b * shade], i * 3);
+        const cut = feature.type === "green" ? 1 + 0.045 * (Math.sin(x + z) + Math.cos(x - z)) : 1;
+        colours.set(
+          [baseColour.r * shade * cut, baseColour.g * shade * cut, baseColour.b * shade * cut],
+          i * 3,
+        );
       }
       geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
       position.needsUpdate = true;
@@ -6682,7 +6770,7 @@ function DetailedSemanticTurfMaterial({ type }: { type: CourseTwinFeature["type"
       #ifdef USE_MAP
       vec3 turfTexel = texture2D(map, vMapUv).rgb;
       float turfGrain = dot(turfTexel, vec3(0.2126,0.7152,0.0722));
-      diffuseColor.rgb *= 0.92 + turfGrain * 0.22;
+      diffuseColor.rgb *= 0.835 + turfGrain * 0.48;
       #endif
     `,
         );
@@ -6698,18 +6786,39 @@ function isPbrSurface(type: CourseTwinFeature["type"]): type is PbrSurfaceType {
 
 function WaterMaterial() {
   const normalMap = useMemo(() => waterNormalTexture(), []);
+  const ripple = useRef({ value: 0 });
+  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useFrame(({ clock, scene }) => {
+    ripple.current.value = scene.userData.freezeWind || reduced ? 0 : clock.elapsedTime;
+  });
+
   return (
     <meshPhysicalMaterial
-      color="#254c48"
+      color="#165155"
       onBeforeCompile={(shader) => {
+        shader.uniforms.rippleTime = ripple.current;
+        shader.fragmentShader =
+          "uniform float rippleTime;\n" +
+          shader.fragmentShader.replace(
+            "#include <normal_fragment_maps>",
+            `
+        #include <normal_fragment_maps>
+        vec2 drift=vec2(.024,.015)*rippleTime;
+        vec2 waves=texture2D(normalMap,vNormalMapUv+drift).xy +
+          texture2D(normalMap,vNormalMapUv.yx*1.73-drift).yx - 1.0;
+        normal=normalize(normal+tbn*vec3(waves*.36,0.));
+        `,
+          );
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <opaque_fragment>",
           `float skyFresnel = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),5.0);
- outgoingLight = mix(outgoingLight,vec3(0.30,0.43,0.48),skyFresnel*0.3);
+ vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+ vec3 glint = mix(vec3(.68,.78,.83),vec3(.15,.35,.53),smoothstep(.0,.55,reflected.y));
+ outgoingLight = mix(outgoingLight,glint,.10+.61*skyFresnel);
  #include <opaque_fragment>`,
         );
       }}
-      customProgramCacheKey={() => "course-water-sky-v3"}
+      customProgramCacheKey={() => "course-water-sky-v4"}
       normalMap={normalMap}
       normalScale={new THREE.Vector2(0.065, 0.065)}
       roughness={0.24}
@@ -6766,91 +6875,6 @@ function clampColour(value: number) {
   return Math.max(0, Math.min(255, Math.round(value)));
 }
 
-function AtmosphericBackdrop({
-  terrainBounds,
-  sampleTerrain,
-}: {
-  terrainBounds: CourseTwinManifest["bounds"];
-  sampleTerrain: CourseTwinTerrainSampler;
-}) {
-  const centerX = (terrainBounds.minX + terrainBounds.maxX) / 2;
-  const centerZ = (terrainBounds.minZ + terrainBounds.maxZ) / 2;
-  const spanX = terrainBounds.maxX - terrainBounds.minX;
-  const spanZ = terrainBounds.maxZ - terrainBounds.minZ;
-  const radius = Math.max(spanX, spanZ) * 0.72 + 260;
-  const baseY = sampleTerrain(centerX, centerZ) - 8;
-  const skyTexture = useMemo(() => createSkyTexture(), []);
-
-  return (
-    <group>
-      <mesh position={[centerX, baseY, centerZ]} renderOrder={-100}>
-        <sphereGeometry args={[radius * 2.1, 64, 32]} />
-        <meshBasicMaterial
-          map={skyTexture}
-          depthWrite={false}
-          fog={false}
-          side={THREE.BackSide}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-function createSkyTexture() {
-  const cached = proceduralTextureCache.get("course-twin-sky-horizon-v2");
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = 1_024;
-  canvas.height = 512;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Unable to create sky texture context.");
-  const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
-  // Sphere UV equator is halfway down the texture. The old ramp put its
-  // horizon colour near the south pole, leaving a blue band behind the terrain.
-  gradient.addColorStop(0, "#557f99");
-  gradient.addColorStop(0.3, "#82a6b8");
-  gradient.addColorStop(0.46, "#9bbdcd");
-  gradient.addColorStop(0.495, "#b6ced0");
-  gradient.addColorStop(0.52, "#b6ced0");
-  gradient.addColorStop(0.6, "#9aaeab");
-  gradient.addColorStop(1, "#7c9087");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  const cloudBands = [
-    { x: 200, y: 142, width: 160, opacity: 0.32 },
-    { x: 330, y: 104, width: 160, opacity: 0.3 },
-    { x: 550, y: 174, width: 250, opacity: 0.48 },
-    { x: 830, y: 124, width: 190, opacity: 0.34 },
-  ];
-  for (const cloud of cloudBands) {
-    for (let lobe = -2; lobe <= 2; lobe += 1) {
-      const x = cloud.x + lobe * cloud.width * 0.17;
-      const y = cloud.y - (2 - Math.abs(lobe)) * 13;
-      const radiusX = cloud.width * (0.24 + (2 - Math.abs(lobe)) * 0.045);
-      const radiusY = 34 + (2 - Math.abs(lobe)) * 9;
-      const cloudGradient = context.createRadialGradient(x, y, 1, x, y, radiusX);
-      cloudGradient.addColorStop(0, `rgba(244,248,249,${cloud.opacity})`);
-      cloudGradient.addColorStop(0.55, `rgba(238,245,247,${cloud.opacity * 0.68})`);
-      cloudGradient.addColorStop(1, "rgba(228,239,242,0)");
-      context.save();
-      context.translate(x, y);
-      context.scale(1, radiusY / radiusX);
-      context.translate(-x, -y);
-      context.fillStyle = cloudGradient;
-      context.fillRect(x - radiusX, y - radiusX, radiusX * 2, radiusX * 2);
-      context.restore();
-    }
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  proceduralTextureCache.set("course-twin-sky-horizon-v2", texture);
-  return texture;
-}
-
 type VegetationInstance = {
   x: number;
   y: number;
@@ -6889,6 +6913,39 @@ function InstancedVegetation({
         .slice(0, renderQuality === "high" ? 650 : 280),
     [features, holes, renderQuality, sampleTerrain, terrainBounds],
   );
+  // Small groups around existing scenery anchors, rendered in one instanced draw.
+  // Leave mapped playing surfaces clear and keep the simulation independent of décor.
+  const groves = useMemo(() => {
+    if (tropical || trees.length > 400) return [];
+    const limit = renderQuality === "high" ? 440 : 165;
+    return trees
+      .flatMap((tree) =>
+        Array.from({ length: tree.variant + 2 }, (_, i) => {
+          const angle = tree.rotation + i * 2.4;
+          const radius = 5 + 2 * i;
+          const x = tree.x + Math.cos(angle) * radius;
+          const z = tree.z + Math.sin(angle) * radius;
+          return {
+            ...tree,
+            x,
+            z,
+            y: sampleTerrain(x, z),
+            height: tree.height * (0.65 + 0.11 * i),
+            tint: Math.sin(angle),
+            widthScale: 0.93 + Math.cos(angle) * 0.17,
+          };
+        }),
+      )
+      .slice(0, limit)
+      .filter(
+        (tree) =>
+          tree.x > terrainBounds.minX &&
+          tree.x < terrainBounds.maxX &&
+          tree.z > terrainBounds.minZ &&
+          tree.z < terrainBounds.maxZ &&
+          sceneryClearOfPlay(tree, features),
+      );
+  }, [tropical, trees, renderQuality, sampleTerrain, terrainBounds, features]);
   const bushes = useMemo(
     () =>
       buildBushInstances(features, holes, terrainBounds, sampleTerrain)
@@ -6920,6 +6977,7 @@ function InstancedVegetation({
     gl,
     treeFallback,
   );
+  const oakTexture = useProgressiveCourseImagery(!tropical && enhanced ? treeFallback : null, gl);
   const bushTexture = useProgressiveCourseImagery(
     enhanced ? bushBillboards[0].url : bushFallback,
     gl,
@@ -6929,6 +6987,9 @@ function InstancedVegetation({
   if (trees.length === 0 && bushes.length === 0) return null;
   return (
     <group>
+      {oakTexture && groves.length > 0 && (
+        <InstancedVegetationBillboard texture={oakTexture} aspect={1.05} instances={groves} />
+      )}
       <BlenderVegetation
         key={`grass-${renderQuality}`}
         asset="rough_grass"
@@ -6943,11 +7004,20 @@ function InstancedVegetation({
         high={renderQuality === "high"}
         fallback={(far) =>
           treeTexture ? (
-            <InstancedVegetationBillboard
-              texture={tropical && palmTexture ? palmTexture : treeTexture}
-              aspect={1}
-              instances={far}
-            />
+            <>
+              <InstancedVegetationBillboard
+                texture={tropical && palmTexture ? palmTexture : treeTexture}
+                aspect={1}
+                instances={oakTexture ? far.filter((tree) => tree.variant === 0) : far}
+              />
+              {oakTexture && (
+                <InstancedVegetationBillboard
+                  texture={oakTexture}
+                  aspect={1.1}
+                  instances={far.filter((tree) => tree.variant !== 0)}
+                />
+              )}
+            </>
           ) : null
         }
       />
@@ -7044,6 +7114,9 @@ function InstancedBillboardPlane({
       <planeGeometry args={[1, 1]} />
       <meshStandardMaterial
         map={texture}
+        emissiveMap={texture}
+        emissive="#a4b77f"
+        emissiveIntensity={0.4}
         onBeforeCompile={(shader) => courseWindShader(shader, true)}
         customProgramCacheKey={() => "course-impostor-wind-v1"}
         alphaTest={0.34}

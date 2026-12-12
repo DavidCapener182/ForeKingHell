@@ -5,7 +5,7 @@ import { CameraHelper, DirectionalLight, Object3D, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
 import { fitCourseShadow } from "@/lib/course-twin-shadow-fit";
 
-export function CourseTwinSunlight({ high }: { high: boolean }) {
+export function CourseTwinSunlight({ high, golden }: { high: boolean; golden: boolean }) {
   const light = useRef<DirectionalLight>(null);
   const target = useMemo(() => new Object3D(), []);
   const extent = useRef(160);
@@ -36,7 +36,7 @@ export function CourseTwinSunlight({ high }: { high: boolean }) {
     // Nested fixed sizes and a generous exit band avoid zoom-boundary oscillation.
     if (wanted > extent.current || wanted < extent.current - 40) extent.current = wanted;
     const half = extent.current;
-    const fit = fitCourseShadow(focus, half, high ? 2048 : 1024);
+    const fit = fitCourseShadow(focus, half, high ? 2048 : 1024, golden);
     sun.position.copy(fit.position);
     target.position.copy(fit.centre);
     target.updateMatrixWorld();
@@ -60,8 +60,8 @@ export function CourseTwinSunlight({ high }: { high: boolean }) {
         name="Course daylight sun"
         target={target}
         castShadow
-        color="#fff8eb"
-        intensity={1.8}
+        color={golden ? "#ffcc8a" : "#fff5df"}
+        intensity={golden ? 3.05 : 2.1}
         shadow-mapSize-width={high ? 2048 : 1024}
         shadow-mapSize-height={high ? 2048 : 1024}
         shadow-bias={-0.00008}
