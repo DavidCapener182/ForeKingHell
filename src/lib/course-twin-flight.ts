@@ -15,12 +15,20 @@ export function buildHoleFlight(hole: CourseTwinHole, terrain: CourseTwinTerrain
     targets: Vector3[] = [];
   const count = 64;
   const behind = Math.min(26, length * 0.19);
+  // Some survey lines turn back on themselves. A rear offset along a reversed
+  // tangent would jump twice its own length in one frame. On those holes trail
+  // the actual path, keeping the lateral sweep on the same side of the bend.
+  const doublesBack = length > 1.3 * path[0].distanceTo(path[path.length - 1]);
+  const launch = line.getTangentAt(0);
   for (let i = 0; i <= count; i++) {
     const t = i / count;
-    const point = line.getPointAt(t);
-    const tangent = line.getTangentAt(t);
-    const sweep = Math.sin(t * Math.PI) * Math.min(length * 0.055, 14);
-    const eye = point.clone().addScaledVector(tangent, -behind);
+    const tangent = doublesBack ? launch : line.getTangentAt(t);
+    const sweep = Math.sin(t * Math.PI) * Math.min(length * 0.055, 14) * (doublesBack ? 2 : 1);
+    const eye = doublesBack
+      ? line
+          .getPointAt(Math.max(0, t - behind / length))
+          .addScaledVector(launch, Math.min(0, t * length - behind))
+      : line.getPointAt(t).addScaledVector(tangent, -behind);
     eye.x -= tangent.z * sweep;
     eye.z += tangent.x * sweep;
     const lift = Math.sin(t * Math.PI);
