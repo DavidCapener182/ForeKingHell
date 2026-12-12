@@ -87,7 +87,9 @@ describe("Course Twin route boundaries", () => {
   });
 
   it("renders photographic aerial courses with TikTok-style tracer sequences", () => {
-    expect(sceneSource).toContain("course-twin-terrain-splat-v10-linear-fine-turf");
+    expect(sceneSource).toContain("course-twin-terrain-splat-v11-surroundings");
+    expect(sceneSource).toContain("aerialColour.rgb=aerialDetail(aerialColour.rgb,vMapUv)");
+    expect(sceneSource).toContain("diffuseColor.rgb=aerialDetail(diffuseColor.rgb,vMapUv)");
     expect(sceneSource).toContain("replayCompletedTracers");
     expect(sceneSource).toContain("completedTracerColour");
     expect(sceneSource).toContain("<TracerNumberMarker");
