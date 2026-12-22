@@ -149,6 +149,34 @@ describe("Course Twin round browser client", () => {
     });
   });
 
+  it("resumes from the previous dry lie for both a splash and a roll into water", () => {
+    const shot = shotEvent({
+      clientEventId: "water",
+      holeNumber: 1,
+      shotNumber: 1,
+      penalty: "water",
+      carryEnd: [90, 1, 190],
+    });
+    const holes = [{ holeNumber: 1, tee: [0, 0, 0] as [number, number, number] }];
+    const round = roundDocument({ currentHole: 1, acceptedShots: [shot] });
+    expect(courseTwinRoundHoleResumeState(round, holes)).toMatchObject({
+      start: shot.start,
+      strokes: 2,
+      shotNumber: 2,
+      penaltyStrokes: 1,
+    });
+    const old = roundDocument({
+      currentHole: 1,
+      acceptedShots: [shotEvent({ clientEventId: "old", holeNumber: 1, shotNumber: 1 })],
+    });
+    expect(courseTwinRoundHoleResumeState(old, holes, ([x]) => x >= 100)).toMatchObject({
+      start: shot.start,
+      strokes: 1,
+      shotNumber: 2,
+      penaltyStrokes: 0,
+    });
+  });
+
   it("maps the second circuit of an 18-hole round onto a nine-hole package", () => {
     const round = roundDocument({ currentHole: 10 });
     const holes = Array.from({ length: 9 }, (_, index) => ({

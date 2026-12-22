@@ -1,3 +1,4 @@
+import { visualContour } from "./course-twin-contours";
 import type {
   CourseTwinFeature,
   CourseTwinManifest,
@@ -18,6 +19,17 @@ const SURFACE_PRIORITY: CourseTwinPlayableFeatureType[] = [
   "trees",
   "rough",
 ];
+
+/** Play uses the same rounded lake edges and island cutouts as the water mesh. */
+export function createCourseTwinPlayingSurface(
+  manifest: Pick<CourseTwinManifest, "features">,
+  holeNumber: number,
+) {
+  const features = manifest.features.map((feature) =>
+    feature.type === "water" ? visualContour(feature) : feature,
+  );
+  return createCourseTwinSurfaceClassifier({ features }, holeNumber);
+}
 
 export function createCourseTwinSurfaceClassifier(
   manifest: Pick<CourseTwinManifest, "features">,

@@ -3,6 +3,7 @@ import {
   courseTwinCupPlayback,
   flatGreenSpeed,
   simulateCourseTwinContact,
+  surfacePenalty,
 } from "./course-twin-contact";
 import type { CourseTwinSurface } from "@/lib/course-twin-surface";
 import type { CourseTwinPoint, CourseTwinReplayShot } from "@/lib/course-twin-contract";
@@ -158,6 +159,9 @@ export function buildCourseTwinPuttEventPayload({
     aimOffsetDeg: result.input.aimOffsetDeg,
     pacePercent: result.input.pacePercent,
     holed: result.holed,
+    ...(surfacePenalty(result.finalSurface)
+      ? { penalty: surfacePenalty(result.finalSurface)! }
+      : {}),
   };
 }
 
@@ -227,7 +231,7 @@ export function buildCourseTwinPuttReplay({
       bounceCount: 0,
       landingSurface: "green",
       finalSurface: result.finalSurface,
-      penalty: null,
+      penalty: surfacePenalty(result.finalSurface),
       provenance: "putting-contour-model",
     },
   };

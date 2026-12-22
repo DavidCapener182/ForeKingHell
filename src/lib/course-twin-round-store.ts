@@ -396,6 +396,15 @@ function validateNextEvent(
     if (rules.greenRule === "manual_putts" && input.payload.putts !== puttCount) {
       return "Manual putt count does not reconcile with the putting ledger.";
     }
+    const penalties =
+      summary.acceptedShots.filter(
+        (shot) => shot.holeNumber === round.currentHole && shot.result.penalty,
+      ).length +
+      summary.acceptedPutts.filter((putt) => putt.holeNumber === round.currentHole && putt.penalty)
+        .length;
+    if (round.mode === "play" && input.payload.penalties !== penalties) {
+      return "Penalty count does not match the shots and putts on this hole.";
+    }
     if (input.payload.strokes !== shotCount + input.payload.putts + input.payload.penalties) {
       return "Hole score does not reconcile with shots, putts and penalties.";
     }

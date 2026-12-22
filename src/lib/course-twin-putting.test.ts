@@ -138,6 +138,24 @@ describe("Course Twin deterministic putting", () => {
       expect(simulation.totalTimeS - result.totalTimeS).toBeCloseTo(result.holed ? 0.13 : 0, 4);
     }
   });
+  it("stops at the water and carries the same penalty into replay and scoring", () => {
+    const result = simulateCourseTwinPutt(
+      {
+        start: { x: 0, y: 0, z: 0 },
+        hole: { x: 0, y: 0, z: 3 },
+        aimOffsetDeg: 0,
+        pacePercent: 100,
+      },
+      { ...flatGreen, surfaceAt: (_, z) => (z >= 1 ? "water" : "green") },
+    );
+    const input = { holeNumber: 1, puttNumber: 1, result };
+    expect(result.finalSurface).toBe("water");
+    expect(result.holed).toBe(false);
+    expect(result.finalPosition.z).toBeLessThan(1.1);
+    expect(buildCourseTwinPuttEventPayload(input).penalty).toBe("water");
+    expect(buildCourseTwinPuttReplay({ ...input, id: "wet" }).simulation.penalty).toBe("water");
+  });
+
   it("builds a bounded ledger payload without claiming measured provenance", () => {
     const result = simulateCourseTwinPutt(
       {

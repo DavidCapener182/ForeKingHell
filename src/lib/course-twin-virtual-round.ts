@@ -56,21 +56,14 @@ export function courseTwinVirtualShotKindOptions(
   lieSurface: CourseTwinSurface,
   clubType?: string | null,
 ): CourseTwinVirtualShotKind[] {
-  const controlledWedgeRange = isScoringClub(clubType ?? "") && remainingYd <= 130;
-  if (
-    (remainingYd > 100 && !controlledWedgeRange) ||
-    lieSurface === "green" ||
-    lieSurface === "water" ||
-    lieSurface === "out_of_bounds"
-  ) {
-    return ["full"];
+  if (lieSurface === "water" || lieSurface === "out_of_bounds") return [];
+  // Use the same rounded distance the player sees on the HUD.
+  if (Math.round(remainingYd) <= 100) {
+    const options: CourseTwinVirtualShotKind[] = ["full", "half", "pitch", "chip"];
+    if (lieSurface === "bunker") options.push("bunker-splash");
+    return options;
   }
-  if (lieSurface === "bunker" && remainingYd <= 60) {
-    return ["bunker-splash", "pitch", "half"];
-  }
-  if (remainingYd <= 30) return ["chip", "pitch", "half"];
-  if (remainingYd <= 60) return ["pitch", "half", "full"];
-  return ["half", "full"];
+  return isScoringClub(clubType ?? "") && remainingYd <= 130 ? ["half", "full"] : ["full"];
 }
 
 export function courseTwinVirtualClubOptions(clubs: CourseTwinStrategyClub[], remainingYd: number) {

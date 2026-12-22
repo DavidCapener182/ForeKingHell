@@ -211,6 +211,30 @@
 .stage [data-shot-trigger]:hover {
   background: #d2f451;
 }
+.shotTypes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.1875rem;
+  border-radius: 0.875rem;
+  background: #061b14;
+  padding: 0.125rem;
+}
+.controlsPanel .shotTypes {
+  margin-top: 0.875rem;
+}
+.shotTypes button {
+  min-height: 2.75rem;
+  border-radius: 0.7rem;
+  font-weight: 650;
+  font-size: clamp(0.75rem, 3.6vw, 0.875rem);
+  color: #d5e7db;
+}
+.shotTypes button[aria-pressed="true"] {
+  background: #32604d;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px #87cb9e;
+}
 .controlsPanel button {
   min-height: 2.75rem;
 }
@@ -771,8 +795,7 @@
     gap: 0.375rem;
   }
 
-  .compactClubSelect,
-  .compactShotType {
+  .compactClubSelect {
     min-width: 0;
   }
 
@@ -874,12 +897,12 @@
     line-height: 1.25;
     text-align: center;
   }
-  .mobileChrome :is(.compactSelect, .compactClubSelect, .compactShotType) {
+  .mobileChrome :is(.compactSelect, .compactClubSelect) {
     display: flex;
     position: relative;
     align-items: center;
   }
-  .mobileChrome :is(.compactSelect, .compactClubSelect, .compactShotType)::after {
+  .mobileChrome :is(.compactSelect, .compactClubSelect)::after {
     content: "";
     position: absolute;
     pointer-events: none;

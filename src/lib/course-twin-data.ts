@@ -32,6 +32,7 @@ import {
   selectCourseTwinRecentShots,
 } from "@/lib/course-twin-recent-shots";
 import type { CourseTwinBagProfile } from "@/lib/course-twin-strategy";
+import { withCourseTwinWater } from "./course-twin-water-data";
 import { loadActiveCourseTwinManifest } from "@/lib/course-twin-package-store";
 import { isShotEvidenceEligible } from "@/lib/shot-review";
 import bootleTerrainPackage from "@/generated/course-twins/bootle-v3.json";
@@ -187,9 +188,9 @@ export async function getCourseTwinManifest({
 
   if (!course) return null;
   const publishedManifest = await loadActiveCourseTwinManifest(course.id);
-  if (publishedManifest) return publishedManifest;
+  if (publishedManifest) return withCourseTwinWater(publishedManifest);
   const localManifest = await loadLocalCourseTwinManifest(course.id);
-  if (localManifest) return localManifest as CourseTwinManifest;
+  if (localManifest) return withCourseTwinWater(localManifest);
   if (course.externalId !== PILOT_EXTERNAL_ID) return null;
 
   const [holeRows, featureRows] = await Promise.all([

@@ -71,6 +71,8 @@ export type CourseTwinPuttEventPayload = {
   aimOffsetDeg: number;
   pacePercent: number;
   holed: boolean;
+  /** A putt can run off an island green. Replay from its original lie. */
+  penalty?: "water" | "out_of_bounds";
 };
 
 export type CourseTwinHoleCompletedPayload = {
@@ -360,7 +362,9 @@ export function buildCourseTwinManualGreenCompletion({
   const lastPutt = holePutts.at(-1);
   if (!lastPutt?.holed) return null;
   const holeShots = summary.acceptedShots.filter((shot) => shot.holeNumber === hole.holeNumber);
-  const penalties = holeShots.filter((shot) => Boolean(shot.result.penalty)).length;
+  const penalties =
+    holeShots.filter((shot) => Boolean(shot.result.penalty)).length +
+    holePutts.filter((putt) => Boolean(putt.penalty)).length;
   const lastShotNumber = holeShots.at(-1)?.shotNumber ?? null;
   return {
     triggerPuttClientEventId: lastPutt.clientEventId,
@@ -514,7 +518,10 @@ function parsePuttPayload(value: Record<string, unknown>): CourseTwinPuttEventPa
     remainingDistanceM === null ||
     aimOffsetDeg === null ||
     pacePercent === null ||
-    (value.holed && remainingDistanceM !== 0)
+    (value.penalty !== undefined &&
+      value.penalty !== "water" &&
+      value.penalty !== "out_of_bounds") ||
+    (value.holed && (remainingDistanceM !== 0 || value.penalty !== undefined))
   ) {
     return null;
   }
@@ -529,6 +536,7 @@ function parsePuttPayload(value: Record<string, unknown>): CourseTwinPuttEventPa
     aimOffsetDeg,
     pacePercent,
     holed: value.holed,
+    ...(value.penalty ? { penalty: value.penalty } : {}),
   };
 }
 
