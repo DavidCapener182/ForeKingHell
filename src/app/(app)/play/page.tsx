@@ -338,35 +338,42 @@ function SelectedCourseMobile({
         <div className={styles.courseHeading}>
           <p>Selected course</p>
           <h2>{course.name}</h2>
-          <span>
-            {tee ? `${teeIsDefault ? "Default · " : ""}${tee.name}` : "Tee not selected"}
-            {tee?.par ? ` · Par ${tee.par}` : ""}
-            {tee?.yards ? ` · ${tee.yards.toLocaleString("en-GB")} yd` : ""}
+          <span className="flex flex-wrap gap-x-3">
+            <span>
+              {tee ? `${teeIsDefault ? "Default · " : ""}${tee.name}` : "Tee not selected"}
+            </span>
+            {tee?.par || tee?.yards ? (
+              <span>
+                {tee.par ? `Par ${tee.par}` : ""}
+                {tee.par && tee.yards ? " · " : ""}
+                {tee.yards ? `${tee.yards.toLocaleString("en-GB")} yd` : ""}
+              </span>
+            ) : null}
           </span>
         </div>
       </CourseScenePhoto>
       <div className="grid gap-1.5 p-3 pb-2" data-primary-action>
         <Button asChild className="min-h-12 w-full rounded-xl text-[15px]">
-          <Link href={strategyHref}>
+          <Link href={strategyHref} prefetch={false}>
             <MapPinned aria-hidden />
             Prepare Course
           </Link>
         </Button>
         <div className={styles.courseActions}>
           <Button asChild variant="ghost">
-            <Link href={twinHref} aria-label="Open Course Twin">
+            <Link href={twinHref} prefetch={false} aria-label="Open Course Twin">
               <Cuboid aria-hidden />
               Course Twin
             </Link>
           </Button>
           <Button asChild variant="ghost">
-            <Link href={startRoundHref}>
+            <Link href={startRoundHref} prefetch={false}>
               <Flag aria-hidden />
               Start Round
             </Link>
           </Button>
           <Button asChild variant="ghost">
-            <Link href="/quick-bag">
+            <Link href="/quick-bag" prefetch={false}>
               <ShieldCheck aria-hidden />
               Quick Bag
             </Link>

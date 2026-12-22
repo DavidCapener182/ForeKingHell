@@ -1410,7 +1410,9 @@ function BagHealthHero({
         description={healthAnswer}
         actions={
           <Button asChild>
-            <Link href="/quick-bag">Find a play number</Link>
+            <Link href="/quick-bag" prefetch={false}>
+              Find a play number
+            </Link>
           </Button>
         }
         metrics={[
@@ -1463,11 +1465,12 @@ function BagHealthHero({
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>Most trusted: {strongestClub ? formatClubType(strongestClub.type) : "Building"}</span>
-        <Link className="flex min-h-11 items-center underline" href="/equipment">
+        <Link className="flex min-h-11 items-center underline" href="/equipment" prefetch={false}>
           Equipment
         </Link>
         <Link
           className="flex min-h-11 items-center underline"
+          prefetch={false}
           href={dataChatHref(
             "Explain my bag confidence using visible trust and gapping evidence. Do not invent missing yardages.",
           )}

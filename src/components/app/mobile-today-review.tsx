@@ -55,9 +55,9 @@ export function MobileTodayPracticeReview({
                   aria-label="Practice totals"
                 >
                   {[
-                    [review.shotCount, "shots"],
-                    [review.clubs.length, "clubs"],
-                    [review.sessions.length, "sessions"],
+                    [review.shotCount, review.shotCount === 1 ? "shot" : "shots"],
+                    [review.clubs.length, review.clubs.length === 1 ? "club" : "clubs"],
+                    [review.sessions.length, review.sessions.length === 1 ? "session" : "sessions"],
                   ].map(([value, label]) => (
                     <div key={label}>
                       <strong className="block text-3xl font-semibold tracking-tight tabular-nums">

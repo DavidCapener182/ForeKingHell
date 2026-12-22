@@ -185,7 +185,12 @@ export function TodayPrimaryAnswer({
             </span>
             <ChevronRight className="size-4 shrink-0" aria-hidden />
           </button>
-          <Link href={serverState.href} className={styles.focusAction} data-today-primary-action>
+          <Link
+            href={serverState.href}
+            prefetch={false}
+            className={styles.focusAction}
+            data-today-primary-action
+          >
             {isRecommendation && duration ? `Build ${duration} practice` : serverState.action}
             <ArrowRight className="size-4" aria-hidden />
           </Link>

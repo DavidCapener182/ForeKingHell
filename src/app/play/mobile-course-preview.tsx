@@ -44,7 +44,7 @@ export function MobileCoursePreview({
           alt={`Aerial view of ${courseName} and its surroundings`}
           fill
           sizes="(max-width: 767px) calc(100vw - 32px), 720px"
-          loading="eager"
+          loading="lazy"
           // Course assets require the browser's session; Next's optimizer omits those cookies.
           unoptimized
           onError={() => setFailed(true)}

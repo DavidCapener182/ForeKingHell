@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { MobileNav, type MobileNavProfile } from "@/components/app/mobile-nav";
 import { AppCommandMenu } from "@/components/app/app-command-menu";
@@ -27,7 +27,6 @@ export function CompanionAppShell({
   isAdmin?: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const immersive = isMobileImmersiveRoute(pathname);
   const heroRoute = isMobileCompanionHeroRoute(pathname);
   const level = calculateUserLevel(totalXp);
@@ -54,21 +53,6 @@ export function CompanionAppShell({
       delete document.body.dataset.mobileImmersive;
     };
   }, [immersive]);
-
-  useEffect(() => {
-    const connection = (
-      navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }
-    ).connection;
-    if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
-    const timer = window.setTimeout(() => {
-      for (const href of ["/today", "/sessions", "/practice", "/play", "/bag"]) {
-        if (href !== window.location.pathname) router.prefetch(href);
-      }
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [router]);
 
   return (
     <div

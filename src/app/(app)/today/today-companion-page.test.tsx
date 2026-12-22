@@ -201,9 +201,12 @@ describe("mobile post-practice review", () => {
       expect.objectContaining({
         date: "2026-09-06",
         includeClubProgress: true,
+        includePreviousComparison: false,
         practiceOnly: false,
       }),
     );
+    expect(getPracticePlannerContext).not.toHaveBeenCalled();
+    expect(getTodayProgressHistory).not.toHaveBeenCalled();
     expect(html).toContain("6 Sept 2026");
     expect(html).toContain("Interactive shot patterns");
     expect(html).not.toContain("data-today-highlight");

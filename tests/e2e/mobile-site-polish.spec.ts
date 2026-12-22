@@ -52,6 +52,41 @@ test.describe("Phone navigation and golf tools", () => {
     }
   });
 
+  test("switches practice views with the chart ahead of its settings on a narrow phone", async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: "dark" });
+    const cleanup = await prepareFlightPathFixture(page, String(info.project.use.baseURL), true);
+    try {
+      const main = await openPage(page, "/today");
+      const tabs = page.getByRole("navigation", { name: "Practice views" });
+      const view = (name: string) => tabs.getByRole("link", { name, exact: true });
+      await view("Dispersion & ball flight").tap();
+      await expect(main.locator("[data-mobile-flight-layout]")).toBeVisible();
+      await view("Club trends").tap();
+      await expect(view("Club trends")).toHaveAttribute("aria-current", "page");
+      await view("Practice review").tap();
+      const review = main.locator("[data-today-practice-review]");
+      await expect(
+        review.locator("[data-mobile-dispersion-layout] circle[role=button]"),
+      ).toHaveCount(60);
+      await expect(review.getByText("Chart settings", { exact: true })).toBeVisible();
+      await expect(review.getByRole("radio", { name: "Analysis", exact: true })).toBeHidden();
+      const clubs = review.getByRole("radiogroup", { name: "Chart club" });
+      await expect(clubs).toBeVisible();
+      expect(await clubs.evaluate((row) => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(
+        1,
+      );
+      await view("Summary").tap();
+      await expect(page).toHaveURL(/\/today$/);
+      await expect(main.getByRole("button", { name: "View flight" })).toBeVisible();
+      await expect(main.locator("[data-mobile-shot-pattern]")).toHaveCount(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
   test("keeps unsaved settings and reveals the selected friend tab", async ({ page }, info) => {
     test.setTimeout(120_000);
     const cleanup = await prepareFlightPathFixture(page, String(info.project.use.baseURL));

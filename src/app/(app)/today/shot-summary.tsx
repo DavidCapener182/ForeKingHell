@@ -22,7 +22,7 @@ export function ShotSummary({ points, href }: { points: ShotPatternPoint[]; href
   const unit = 62 / extent;
   const offset = Math.round(Math.abs(medianSideYd ?? 0));
   return (
-    <Link href={href} id="today-shot-patterns" className={styles.spread}>
+    <Link href={href} prefetch={false} id="today-shot-patterns" className={styles.spread}>
       <div className={styles.spreadText}>
         <h2>
           Shot pattern <ArrowUpRight aria-hidden size={17} />

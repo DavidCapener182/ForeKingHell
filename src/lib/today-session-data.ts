@@ -40,6 +40,8 @@ export type TodayPracticeFilters = {
   scope?: "session" | "day";
   practiceOnly?: boolean;
   includeClubProgress?: boolean;
+  /** Views using their own progress history do not read a second comparison window. */
+  includePreviousComparison?: boolean;
   club?: string;
 };
 
@@ -328,7 +330,7 @@ export async function getTodayPracticeData(
     ...new Set(filteredTodayRows.flatMap((row) => (row.clubId ? [row.clubId] : []))),
   ];
   const [previousRows, progressRows, equipment] = await Promise.all([
-    comparisonClubTypes.length
+    filters.includePreviousComparison !== false && comparisonClubTypes.length
       ? buildPreviousPracticeRowsQuery(db, userId, bounds.start, comparisonClubTypes)
       : [],
     filters.includeClubProgress && comparisonClubTypes.length
