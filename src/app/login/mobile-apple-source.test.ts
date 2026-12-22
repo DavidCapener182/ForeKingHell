@@ -14,7 +14,10 @@ describe("mobile Apple login", () => {
     expect(pageSource).toContain("text-[var(--ios-secondary-label)]");
     expect(pageSource).toContain("border-[var(--ios-separator)]");
     expect(pageSource).toContain("lg:bg-[#07110B]");
-    expect(pageSource).toContain('className="-z-20 hidden');
+    expect(pageSource).toContain("<picture");
+    expect(pageSource).toContain('media="(min-width: 1024px)"');
+    expect(pageSource).toContain("srcSet={desktopArt.srcSet ?? desktopArt.src}");
+    expect(pageSource).toContain("<img {...welcomeArt}");
     expect(pageSource).toContain("lg:block");
     expect(pageSource).toContain("font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text'");
   });

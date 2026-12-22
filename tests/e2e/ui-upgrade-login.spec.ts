@@ -24,6 +24,14 @@ test("Sign-in and join keep one heading, complete modes and safe return context"
     await expect(
       page.getByRole("heading", { name: "Sign in or join", level: 1, exact: true }),
     ).toBeVisible();
+    const art = page.locator('section[aria-label="Sign in options"] picture img');
+    await expect(art).toBeVisible();
+    await expect
+      .poll(() => art.evaluate((image: HTMLImageElement) => image.currentSrc))
+      .toContain(width >= 1024 ? "final-green-desktop.avif" : "promise-walk.avif");
+    const artBounds = await art.boundingBox();
+    if (width < 1024) expect(artBounds!.height).toBeLessThan(height / 2);
+    else expect(artBounds!.height).toBeGreaterThanOrEqual(height - 1);
     await expect(page.getByText("Your session expired", { exact: true })).toBeVisible();
     await expect(page.getByText("/billing?source=fixture", { exact: true })).toBeVisible();
     expect(

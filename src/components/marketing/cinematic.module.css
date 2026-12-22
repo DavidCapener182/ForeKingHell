@@ -826,8 +826,10 @@
   .heroTitle span:last-child b {
     animation-delay: 75ms;
   }
-  .heroPlayer {
-    animation: hero-golfer-in 880ms var(--cinema-ease) backwards;
+  @media (min-width: 768px) {
+    .heroPlayer {
+      animation: hero-golfer-in 880ms var(--cinema-ease) backwards;
+    }
   }
   .heroCopy {
     animation: hero-detail-in 540ms 180ms var(--cinema-ease) backwards;

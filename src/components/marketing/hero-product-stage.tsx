@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowDown, ArrowUpRight, RotateCcw } from "lucide-react";
@@ -11,6 +11,14 @@ import { marketingDemoClubs, type MarketingDemoClub } from "@/lib/marketing-demo
 import { marketingJoinBetaHref } from "@/lib/marketing-links";
 
 import cinematic from "./cinematic.module.css";
+
+const { props: mobileCourse } = getImageProps({
+  src: "/assets/landing/hero-course-mobile.avif",
+  alt: "",
+  width: 941,
+  height: 1672,
+  sizes: "100vw",
+});
 
 // Perspective sketches for the fictional bag. The player's own charts use measured coordinates.
 const flights = {
@@ -27,7 +35,11 @@ export function HeroProductStage() {
   return (
     <section className={cinematic.hero} aria-labelledby="hero-title">
       <picture className={cinematic.heroCourse}>
-        <source media="(max-width: 767px)" srcSet="/assets/landing/hero-course-mobile.avif" />
+        <source
+          media="(max-width: 767px)"
+          srcSet={mobileCourse.srcSet ?? mobileCourse.src}
+          sizes={mobileCourse.sizes}
+        />
         <img
           src="/assets/landing/hero-course-desktop.avif"
           alt=""
@@ -76,7 +88,8 @@ export function HeroProductStage() {
             alt=""
             width={1122}
             height={1402}
-            preload
+            loading="eager"
+            fetchPriority="high"
             sizes="(max-width: 767px) 70vw, 48vw"
           />
         </div>
