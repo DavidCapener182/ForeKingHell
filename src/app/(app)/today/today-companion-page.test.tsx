@@ -151,11 +151,16 @@ describe("mobile post-practice review", () => {
       date: undefined,
       scope: "day",
       practiceOnly: false,
-      includeClubProgress: true,
+      includeClubProgress: false,
     });
     expect(html).toContain("Practice complete · Today");
     expect(html).not.toContain("data-today-progress-report");
-    expect(html).toContain("Interactive shot patterns");
+    expect(html).toContain("data-today-highlight");
+    expect(html).toContain("Shot pattern");
+    expect(html).toContain("63 of 63 within ±10 yd");
+    expect(html).toContain("panel=patterns&amp;chart=dispersion");
+    expect(html).not.toContain("Interactive shot patterns");
+    expect(html).not.toContain("Club comparison and history");
     expect(html).toContain("Next practice");
     expect(getTodayProgressHistory).not.toHaveBeenCalled();
     const analysis = renderToStaticMarkup(
@@ -180,6 +185,28 @@ describe("mobile post-practice review", () => {
     expect(hero).not.toContain("Build 20 min practice");
     expect(hero).not.toContain("3 trusted shots");
     expect(hero).not.toContain("Review ready confidence");
+  });
+
+  it("keeps interactive charts and club history on Flight with the selected date", async () => {
+    const html = renderToStaticMarkup(
+      await TodayCompanionPage({
+        searchParams: Promise.resolve({
+          date: "2026-09-06",
+          panel: "patterns",
+          chart: "dispersion",
+        }),
+      }),
+    );
+    expect(getTodayPracticeData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: "2026-09-06",
+        includeClubProgress: true,
+        practiceOnly: false,
+      }),
+    );
+    expect(html).toContain("6 Sept 2026");
+    expect(html).toContain("Interactive shot patterns");
+    expect(html).not.toContain("data-today-highlight");
   });
 
   it("shows the normal recommendation when there are no shots today", async () => {
@@ -254,7 +281,7 @@ describe("mobile post-practice review", () => {
       date: "2026-09-05",
       scope: "day",
       practiceOnly: false,
-      includeClubProgress: true,
+      includeClubProgress: false,
     });
     expect(html).toContain("date=2026-09-05&amp;panel=trends");
     await TodayCompanionPage({

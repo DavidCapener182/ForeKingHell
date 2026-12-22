@@ -16,6 +16,42 @@ test.describe("Phone navigation and golf tools", () => {
     return page.getByRole("main");
   }
 
+  test("shows the longest carry on Home and opens the same landings in Flight", async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: "dark" });
+    const cleanup = await prepareFlightPathFixture(page, String(info.project.use.baseURL), true);
+    try {
+      const main = await openPage(page, "/today");
+      const highlight = main.locator("[data-today-highlight]");
+      await expect(highlight).toContainText("245 yd");
+      await expect(highlight).toContainText("Driver");
+      await expect(main.locator("[data-mobile-shot-pattern]")).toHaveCount(0);
+      await highlight.getByRole("button", { name: "View flight" }).tap();
+      await expect(highlight.locator("[data-shot-flight]")).toContainText("Illustrative flight");
+      await highlight.getByRole("button", { name: "Close flight" }).tap();
+      const spread = main.getByRole("link", { name: /Shot pattern/ });
+      await expect(spread).toContainText("60 of 60 within ±10 yd");
+      await spread.tap();
+      await expect(page).toHaveURL(/panel=patterns&chart=dispersion/);
+      const landing = main.locator("[data-mobile-dispersion-layout] circle[role=button]");
+      await expect(landing).toHaveCount(60);
+      const clubs = main.getByRole("radiogroup", { name: "Chart club" });
+      await clubs.getByRole("radio", { name: "Driver" }).tap();
+      await expect(landing).toHaveCount(20);
+      await main.getByRole("radio", { name: "Flight", exact: true }).tap();
+      await expect(main.locator("[data-mobile-flight-layout]")).toContainText("20 flights");
+      await main.getByText("Chart settings", { exact: true }).tap();
+      await main.getByRole("radio", { name: "Analysis", exact: true }).tap();
+      await expect(main.locator("[data-mobile-flight-layout] image")).toHaveCount(0);
+      await page.goBack();
+      await expect(highlight).toBeVisible();
+    } finally {
+      await cleanup();
+    }
+  });
+
   test("keeps unsaved settings and reveals the selected friend tab", async ({ page }, info) => {
     test.setTimeout(120_000);
     const cleanup = await prepareFlightPathFixture(page, String(info.project.use.baseURL));

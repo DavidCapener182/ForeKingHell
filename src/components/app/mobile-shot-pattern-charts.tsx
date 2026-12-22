@@ -3,7 +3,9 @@
 import { LandingContours } from "@/components/visuals/landing-contours";
 import { csvCell } from "@/lib/csv";
 import { ShotTimeFilter, allShotTimes, withinShotTime } from "@/components/visuals/shot-time-range";
-import { CoursePlotBackdrop } from "@/components/visuals/course-plot-backdrop";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { normalizeClubType } from "@/lib/club-type";
+import styles from "./mobile-shot-pattern-charts.module.css";
 import { TodaySelectedShotRail } from "@/app/today/today-selected-shot-rail";
 import type { ShotMasterDetailRow } from "@/app/shots/shots-master-detail-table";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -64,6 +66,7 @@ export function MobileShotPatternCharts({
   defaultToAllClubs = false,
   defaultToAllShots = false,
   chartFirst = false,
+  startWithDispersion = false,
   layout = "mobile",
   details = [],
   correctionClubs = [],
@@ -74,6 +77,7 @@ export function MobileShotPatternCharts({
   defaultToAllClubs?: boolean;
   defaultToAllShots?: boolean;
   chartFirst?: boolean;
+  startWithDispersion?: boolean;
   layout?: "mobile" | "desktop";
   details?: ShotMasterDetailRow[];
   correctionClubs?: Array<{ value: string; label: string }>;
@@ -84,7 +88,11 @@ export function MobileShotPatternCharts({
     [layout, points],
   );
   const [requestedMode, setMode] = useState<ChartMode>(() =>
-    chartFirst && points.some(hasFlightPoint) ? "flight" : "both",
+    startWithDispersion
+      ? "dispersion"
+      : chartFirst && points.some(hasFlightPoint)
+        ? "flight"
+        : "both",
   );
   const [timeRange, setTimeRange] = useState(allShotTimes);
   const [course, setCourse] = useState(true);
@@ -265,38 +273,9 @@ export function MobileShotPatternCharts({
     </div>
   );
 
-  return (
-    <section
-      className={cn("grid min-w-0 overflow-hidden", layout === "desktop" ? "gap-4" : "gap-3")}
-      data-mobile-shot-pattern
-      data-chart-layout={layout}
-      data-mobile-shot-pattern-hydrated={hydrated ? "true" : "false"}
-    >
-      {chartFirst ? null : plotOptions}
-      {!compact ? (
-        <MobileSegmentedControl
-          value={mode}
-          onValueChange={(value) => setMode(value as ChartMode)}
-          ariaLabel="Shot pattern view"
-          options={[
-            { value: "both", label: "Both charts" },
-            { value: "dispersion", label: "Dispersion" },
-            { value: "flight", label: "Flight", disabled: !hasFlight },
-          ]}
-        />
-      ) : null}
-      <MobileFilterChipGroup
-        value={club}
-        onValueChange={setClub}
-        ariaLabel="Chart club"
-        scrollable={!chartFirst || clubOptions.length > 4}
-        className={chartFirst ? "gap-1.5 [&>button]:px-2" : undefined}
-        options={clubOptions}
-      />
-
-      {chartFirst && chart}
-      {chartFirst && plotOptions}
-      {!compact && !hasFlight ? (
+  const filters = (
+    <>
+      {!chartFirst && !compact && !hasFlight ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
           No measured apex data for these shots. Select another club or time range to see flights.
         </p>
@@ -335,7 +314,91 @@ export function MobileShotPatternCharts({
           />
         </div>
       ) : null}
+    </>
+  );
+  const mobileCourse = course && layout === "mobile";
+  const grid = chartFirst && clubOptions.length > 4;
+  return (
+    <section
+      className={cn(
+        "grid min-w-0 overflow-hidden",
+        layout === "desktop" ? "gap-4" : "gap-3",
+        mobileCourse && styles.course,
+        chartFirst && styles.preview,
+      )}
+      data-mobile-shot-pattern
+      data-chart-layout={layout}
+      data-mobile-shot-pattern-hydrated={hydrated ? "true" : "false"}
+    >
+      {chartFirst ? null : plotOptions}
+      {!compact ? (
+        <MobileSegmentedControl
+          value={mode}
+          onValueChange={(value) => setMode(value as ChartMode)}
+          ariaLabel="Shot pattern view"
+          options={[
+            { value: "both", label: "Both charts" },
+            { value: "dispersion", label: "Dispersion" },
+            { value: "flight", label: "Flight", disabled: !hasFlight },
+          ]}
+        />
+      ) : null}
+      <MobileFilterChipGroup
+        value={club}
+        onValueChange={setClub}
+        ariaLabel="Chart club"
+        scrollable={!chartFirst}
+        className={grid ? styles.clubGrid : chartFirst ? "gap-1.5 [&>button]:px-2" : undefined}
+        options={
+          grid
+            ? clubOptions.map(({ value, label }) => ({
+                value,
+                label: (
+                  <>
+                    <span className="sr-only">{label}</span>
+                    <span aria-hidden title={label}>
+                      {value !== "all" && (
+                        <i
+                          className={styles.swatch}
+                          style={{ backgroundColor: mobileClubColor(value) }}
+                        />
+                      )}
+                      {shortClub(value, label)}
+                    </span>
+                  </>
+                ),
+              }))
+            : clubOptions
+        }
+      />
 
+      {chartFirst && chart}
+      {chartFirst && !hasFlight && (
+        <p role="status" className="text-sm text-muted-foreground">
+          No measured apex for this selection. Showing landings.
+        </p>
+      )}
+      {chartFirst ? (
+        <details className={styles.settings}>
+          <summary>
+            <strong>
+              <SlidersHorizontal size={16} aria-hidden />
+              Chart settings
+            </strong>
+            <small>
+              {trustedOnly ? "Trusted" : "All shots"}
+              {timeRange.from || timeRange.to ? " · filtered" : ""}
+              <ChevronDown size={16} aria-hidden />
+            </small>
+          </summary>
+          <div>
+            {plotOptions}
+            {filters}
+          </div>
+        </details>
+      ) : (
+        filters
+      )}
       {!chartFirst && chart}
       {selected.some((s) => s.alignmentFlagged) && (
         <p className="text-xs">
@@ -470,7 +533,7 @@ function MobileDispersionVisual({
         </defs>
         <rect width={width} height={height} fill="var(--mobile-chart-surface)" />
         {course && (
-          <CoursePlotBackdrop
+          <ShotBackdrop
             view="fairway"
             x={frame.left}
             y={frame.top}
@@ -693,7 +756,7 @@ function MobileFlightVisual({
       >
         <rect width={width} height={height} fill="var(--mobile-chart-surface)" />
         {course && (
-          <CoursePlotBackdrop
+          <ShotBackdrop
             view="range"
             x={frame.left}
             y={frame.top}
@@ -854,6 +917,45 @@ function niceCeiling(value: number, step: number) {
   return Math.max(step, Math.ceil(value / step) * step);
 }
 
+function ShotBackdrop({
+  view,
+  x,
+  y,
+  width,
+  height,
+}: {
+  view: "range" | "fairway";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) {
+  return (
+    <g pointerEvents="none" aria-hidden="true">
+      <image
+        href={
+          view === "fairway"
+            ? "/assets/companion/landing-zone.avif"
+            : "/assets/companion/blue-hour.avif"
+        }
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        preserveAspectRatio="xMidYMid slice"
+        opacity={view === "fairway" ? 0.74 : 0.85}
+      />
+    </g>
+  );
+}
+
+function shortClub(value: string, label: string) {
+  if (value === "all") return "All";
+  const type = normalizeClubType(value);
+  if (type === "driver") return "Dr";
+  return type === "unknown" || type === "other" || type.length > 3 ? label : type.toUpperCase();
+}
+
 function mobileClubColor(clubType: string) {
   const series: Record<string, number> = {
     driver: 2,
@@ -865,15 +967,16 @@ function mobileClubColor(clubType: string) {
     "5i": 5,
     "6i": 4,
     "7i": 3,
-    "8i": 2,
+    "8i": 5,
     "9i": 3,
-    pw: 3,
-    gw: 2,
+    pw: 6,
+    gw: 7,
     aw: 2,
     sw: 1,
     lw: 5,
   };
-  return `var(--mobile-chart-series-${series[clubType] ?? 1})`;
+  const index = series[normalizeClubType(clubType)] ?? 1;
+  return `var(--mobile-chart-series-${index},var(--mobile-chart-series-${index === 6 ? 3 : 2}))`;
 }
 
 function AccessibleShotTable({
