@@ -401,10 +401,34 @@ describe("Course Twin virtual round", () => {
       clubType: "pw",
       shotModel: { ...gapWedge.shotModel, carryMedianYd: 112 },
     };
-    const options = courseTwinVirtualClubOptions([club, pitchingWedge, gapWedge], 20);
+    const swings = [driverSwing, wedgeSwing, { ...wedgeSwing, clubId: pitchingWedge.clubId }];
+    const options = courseTwinVirtualClubOptions(
+      [club, pitchingWedge, gapWedge],
+      20,
+      swings,
+      "fairway",
+    );
 
     expect(options.map((option) => option.clubType)).toEqual(["gw", "pw"]);
-    expect(courseTwinVirtualClubOptions([club, pitchingWedge, gapWedge], 120)).toHaveLength(3);
+    expect(
+      courseTwinVirtualClubOptions([club, pitchingWedge, gapWedge], 120, swings, "fairway"),
+    ).toHaveLength(3);
+  });
+
+  it("retains a playable iron when the wedge has no saved swing for the selected short shot", () => {
+    const iron = { ...club, clubId: "seven", clubType: "7i" };
+    const ironSwing = { ...driverSwing, clubId: iron.clubId };
+    const bag = [gapWedge, iron];
+    for (const kind of ["full", "half", "pitch", "chip", "bunker-splash"] as const) {
+      expect(courseTwinVirtualClubOptions(bag, 30, [ironSwing], "bunker", kind)).toEqual([iron]);
+    }
+    const chip = { ...wedgeSwing, kind: "chip" as const };
+    const recordings = [ironSwing, chip];
+    expect(courseTwinVirtualClubOptions(bag, 25, recordings, "fairway")).toEqual([gapWedge]);
+    expect(courseTwinVirtualClubOptions(bag, 25, recordings, "fairway", "full")).toEqual([iron]);
+    expect(courseTwinVirtualClubOptions(bag, 100.3, recordings, "fairway")).toEqual([iron]);
+    expect(courseTwinVirtualClubOptions(bag, 25, [chip], "fairway", "pitch")).toEqual(bag);
+    expect(courseTwinVirtualClubOptions(bag, 25, [chip], "fairway", "chip")).toEqual([gapWedge]);
   });
 
   it("uses a controlled half wedge by default inside one hundred yards", () => {

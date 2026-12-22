@@ -107,15 +107,41 @@ export function courseTwinVirtualShotKindOptions(
   return isScoringClub(clubType ?? "") && remainingYd <= 130 ? ["half", "full"] : ["full"];
 }
 
-export function courseTwinVirtualClubOptions(clubs: CourseTwinStrategyClub[], remainingYd: number) {
-  if (remainingYd > 100) return clubs;
-  const scoringClubs = clubs
+export function courseTwinSelectedShotKind(
+  remainingYd: number,
+  lieSurface: CourseTwinSurface,
+  clubType: string | undefined,
+  choice?: CourseTwinVirtualShotKind | null,
+) {
+  return choice &&
+    courseTwinVirtualShotKindOptions(remainingYd, lieSurface, clubType).includes(choice)
+    ? choice
+    : courseTwinVirtualShotKind(remainingYd, lieSurface, clubType);
+}
+
+export function courseTwinVirtualClubOptions(
+  clubs: CourseTwinStrategyClub[],
+  remainingYd: number,
+  recordings: readonly CourseTwinRecordedShot[],
+  lieSurface: CourseTwinSurface,
+  choice?: CourseTwinVirtualShotKind | null,
+) {
+  if (Math.round(remainingYd) > 100) return clubs;
+  // A strategy profile may have distances but no trustworthy direction.
+  // Check the saved swing before giving wedges priority over other clubs.
+  const playable = clubs.filter((club) => {
+    const kind = courseTwinSelectedShotKind(remainingYd, lieSurface, club.clubType, choice);
+    return courseTwinShotPool(recordings, club.clubId, kind).length > 0;
+  });
+  // Keep the shot-type controls available when only a different kind has data.
+  if (!playable.length) return clubs;
+  const scoringClubs = playable
     .filter((club) => isScoringClub(club.clubType))
     .sort((left, right) => left.shotModel.carryMedianYd - right.shotModel.carryMedianYd);
   if (scoringClubs.length > 0) return scoringClubs;
-  return [...clubs]
+  return playable
     .sort((left, right) => left.shotModel.carryMedianYd - right.shotModel.carryMedianYd)
-    .slice(0, Math.min(2, clubs.length));
+    .slice(0, 2);
 }
 
 export function buildCourseTwinVirtualShot({
@@ -142,11 +168,12 @@ export function buildCourseTwinVirtualShot({
   requestedShotKind?: CourseTwinVirtualShotKind;
 }): CourseTwinVirtualShot {
   const remainingYd = horizontalDistanceYd(start, hole.green);
-  const shotKindOptions = courseTwinVirtualShotKindOptions(remainingYd, lieSurface, club.clubType);
-  const shotKind =
-    requestedShotKind && shotKindOptions.includes(requestedShotKind)
-      ? requestedShotKind
-      : courseTwinVirtualShotKind(remainingYd, lieSurface, club.clubType);
+  const shotKind = courseTwinSelectedShotKind(
+    remainingYd,
+    lieSurface,
+    club.clubType,
+    requestedShotKind,
+  );
   const effectiveAimOffsetYd =
     shotKind === "full"
       ? aimOffsetYd
@@ -164,7 +191,9 @@ export function buildCourseTwinVirtualShot({
   ) {
     throw new Error("Choose a saved swing for this club and shot type.");
   }
-  if (!shotKindOptions.length) throw new Error("Take relief before playing another shot.");
+  if (!courseTwinVirtualShotKindOptions(remainingYd, lieSurface, club.clubType).length) {
+    throw new Error("Take relief before playing another shot.");
+  }
   const direction = courseTwinAimDirection(start, hole.green, effectiveAimDirectionDeg);
   // A recorded chip or pitch is replayed as struck. Only an absent short
   // stroke may use a scaled full swing, explicitly labelled in the controls.

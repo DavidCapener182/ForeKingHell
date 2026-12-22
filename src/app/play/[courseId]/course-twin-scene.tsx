@@ -214,7 +214,7 @@ import {
   courseTwinAimDirectionDegToPoint,
   courseTwinAimLimitDeg,
   courseTwinVirtualClubOptions,
-  courseTwinVirtualShotKind,
+  courseTwinSelectedShotKind,
   courseTwinVirtualShotKindOptions,
   type CourseTwinVirtualShot,
   type CourseTwinVirtualShotKind,
@@ -1169,8 +1169,21 @@ export function CourseTwinScene({
     0.9144;
   const virtualLieSurface = classifySurface(virtualStart[0], virtualStart[2]);
   const virtualClubOptions = useMemo(
-    () => courseTwinVirtualClubOptions(strategyState.document?.clubs ?? [], virtualRemainingYd),
-    [strategyState.document?.clubs, virtualRemainingYd],
+    () =>
+      courseTwinVirtualClubOptions(
+        strategyState.document?.clubs ?? [],
+        virtualRemainingYd,
+        recordings,
+        virtualLieSurface,
+        virtualShotKindChoice,
+      ),
+    [
+      strategyState.document?.clubs,
+      virtualRemainingYd,
+      recordings,
+      virtualLieSurface,
+      virtualShotKindChoice,
+    ],
   );
   const virtualStrategyClub =
     virtualClubOptions.find((club) => club.clubId === strategyClubId) ??
@@ -1181,14 +1194,12 @@ export function CourseTwinScene({
     virtualLieSurface,
     virtualStrategyClub?.clubType,
   );
-  const virtualShotKind =
-    virtualShotKindChoice && virtualShotKindOptions.includes(virtualShotKindChoice)
-      ? virtualShotKindChoice
-      : courseTwinVirtualShotKind(
-          virtualRemainingYd,
-          virtualLieSurface,
-          virtualStrategyClub?.clubType,
-        );
+  const virtualShotKind = courseTwinSelectedShotKind(
+    virtualRemainingYd,
+    virtualLieSurface,
+    virtualStrategyClub?.clubType,
+    virtualShotKindChoice,
+  );
   const shotPool = useMemo(
     () => courseTwinShotPool(recordings, virtualStrategyClub?.clubId, virtualShotKind),
     [recordings, virtualStrategyClub?.clubId, virtualShotKind],
@@ -2854,7 +2865,9 @@ export function CourseTwinScene({
         return `${virtualShot.sampled.scaled ? "Scaled · " : ""}${shortClubName(virtualShot.shot.clubType)} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · ${formatSavedSwing(virtualShot.sampled)}`;
       }
       if (strategyState.status === "ready" && shotSource === "unavailable")
-        return "No saved swing · Choose another club";
+        return Math.round(virtualRemainingYd) <= 100
+          ? "No saved swing · Try another shot type"
+          : "No saved swing · Choose another club";
       return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · ${shotSource === "scaled" ? "Scaled swing" : "Saved swing"}`;
     }
     if (mode === "replay")
@@ -5322,9 +5335,11 @@ function MobileVirtualRoundControls({
         Shot {shotNumber}. {strokes} {strokes === 1 ? "stroke" : "strokes"}.{" "}
         {remainingYd.toFixed(0)}
         yards to the pin.{" "}
-        {shotSource === "scaled"
-          ? "Scaled from one saved full swing."
-          : "Random saved swing for this club."}{" "}
+        {shotSource === "unavailable"
+          ? "No saved swing for this shot."
+          : shotSource === "scaled"
+            ? "Scaled from one saved full swing."
+            : "Random saved swing for this club."}{" "}
         Landing and roll are simulated.
       </p>
     </div>
@@ -9138,7 +9153,9 @@ function VirtualRoundControls({
           </Button>
           <p className="mt-3 text-xs leading-5 text-amber-100/70">
             {shotSource === "unavailable"
-              ? "No saved swing with carry and direction for this club. Choose another club."
+              ? Math.round(remainingYd) <= 100
+                ? "No saved swing with carry and direction for this shot. Try another shot type."
+                : "No saved swing with carry and direction for this club. Choose another club."
               : shotSource === "scaled"
                 ? "The landing surface controls bounce and roll."
                 : "A random saved swing sets the carry and shape. Course conditions affect the result."}
