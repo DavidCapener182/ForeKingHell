@@ -8,7 +8,7 @@ import { createCourseAction } from "@/app/courses/actions";
 import { GoogleCourseImporter } from "@/app/courses/google-course-importer";
 import { OsmCourseImporter } from "@/app/courses/osm-course-importer";
 import { DesktopWorkflowLayout } from "@/components/app/desktop-workbench";
-import { DataPanel, PageHeader, PageShell, SectionHeader, StatusPill } from "@/components/premium";
+import { DataPanel, PageHeader, PageShell, SectionHeader } from "@/components/premium";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -59,7 +59,7 @@ export default function NewCoursePage() {
     <PageShell>
       <div className="flex items-center justify-between gap-4">
         <Button asChild variant="ghost" className="px-0">
-          <Link href="/courses" prefetch={false}>
+          <Link href="/courses" data-page-return prefetch={false}>
             <ArrowLeft className="size-4" />
             Courses
           </Link>
@@ -67,7 +67,7 @@ export default function NewCoursePage() {
       </div>
 
       <PageHeader
-        eyebrow={<StatusPill tone="green">Add a course</StatusPill>}
+        mobileArtwork="links"
         title="Add a course"
         description="Find your course by name or enter it manually. Start with the tees you play."
       />

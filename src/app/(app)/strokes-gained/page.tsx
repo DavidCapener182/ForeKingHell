@@ -305,22 +305,26 @@ async function StrokesGainedPage({ searchParams }: { searchParams: SearchParams 
           />
         }
       >
-        <div className="flex items-center justify-end gap-4">
-          <Button asChild variant="outline">
-            <Link href="/coach" prefetch={false}>
-              <Brain className="size-4" />
-              Coach
-            </Link>
-          </Button>
-        </div>
-
         <PageHeader
+          mobileArtwork="putting"
+          actions={
+            <Button asChild variant="outline">
+              <Link href="/coach" prefetch={false}>
+                <Brain className="size-4" aria-hidden />
+                Coach
+              </Link>
+            </Button>
+          }
           eyebrow={<StatusPill tone="sky">Expected-strokes baseline</StatusPill>}
           title={activeCategory ? `${activeCategory.label} strokes gained` : "Strokes gained"}
           description={heroDescription(analysis, activeCategory)}
           metrics={heroMetrics(analysis, data.events.length, activeCategory)}
         />
 
+        <p className="text-sm text-muted-foreground">
+          Positive values show strokes gained against your baseline. Negative values show strokes
+          lost.
+        </p>
         <CalculationCoverageStrip analysis={analysis} totalEvents={data.events.length} />
 
         <div className="flex flex-wrap items-center gap-3">
@@ -1383,13 +1387,11 @@ function CauseStat({
         toneClassName,
       )}
     >
-      <div className="min-w-0">
-        <p className="text-lg font-bold leading-none tracking-normal tabular-nums text-foreground">
-          {integerFormatter.format(value)}
-        </p>
-        <p className="mt-1 truncate text-xs leading-4 text-muted-foreground">{label}</p>
-      </div>
-      <Icon className="size-5" />
+      <p className="text-lg font-bold leading-none tracking-normal tabular-nums text-foreground">
+        {integerFormatter.format(value)}
+      </p>
+      <Icon className="size-5" aria-hidden />
+      <p className="col-span-2 text-xs leading-4 text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -1443,7 +1445,7 @@ function ShotHighlightPanel({
       <SectionHeader title={title} description={description} action={icon} />
       <CardContent>
         {events.length > 0 ? (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {events.map((event) => (
               <Link
                 key={event.id}
@@ -1467,14 +1469,14 @@ function ShotHighlightPanel({
                       </span>
                     </div>
                     <p
-                      className="mt-1 truncate text-sm leading-5 text-muted-foreground"
+                      className="mt-1 [overflow-wrap:anywhere] text-sm leading-5 text-muted-foreground"
                       title={
                         shotCostNote(event)
-                          ? `${formatPosition(event.startDistanceYd, event.startLie)} -> ${formatPosition(event.endDistanceYd, event.endLie)} · ${shotCostNote(event)}`
+                          ? `${formatPosition(event.startDistanceYd, event.startLie)} → ${formatPosition(event.endDistanceYd, event.endLie)} · ${shotCostNote(event)}`
                           : undefined
                       }
                     >
-                      {formatPosition(event.startDistanceYd, event.startLie)} -&gt;{" "}
+                      {formatPosition(event.startDistanceYd, event.startLie)} →{" "}
                       {formatPosition(event.endDistanceYd, event.endLie)}
                       {shotCostNote(event) ? ` · ${shotCostNote(event)}` : null}
                     </p>
@@ -2194,7 +2196,7 @@ function heroDescription(
 
   if (activeCategory) {
     if (activeCategory.sampleSize === 0) {
-      return `${activeCategory.label} cannot be judged yet because there are no calculated events. Measured against your expected-strokes baseline. Positive numbers gained value; negative numbers lost value.`;
+      return `${activeCategory.label} has no calculated events yet.`;
     }
 
     const categoryResult =
@@ -2202,7 +2204,7 @@ function heroDescription(
         ? `${activeCategory.label} lost ${Math.abs(activeCategory.total).toFixed(1)} strokes on this analysis page.`
         : `${activeCategory.label} has net SG of ${formatSg(activeCategory.total, "0.0")} on this analysis page.`;
 
-    return `${categoryResult} ${integerFormatter.format(activeCategory.sampleSize)} calculated events are mapped to this category, with ${integerFormatter.format(activeCategory.pendingCount)} pending or unmapped. Positive numbers gained value; negative numbers lost value.`;
+    return `${categoryResult} ${integerFormatter.format(activeCategory.sampleSize)} calculated events in this category, with ${integerFormatter.format(activeCategory.pendingCount)} pending or unmapped.`;
   }
 
   if (!analysis.bestCategory) {
@@ -2210,10 +2212,10 @@ function heroDescription(
   }
 
   if (analysis.weakestCategory?.total !== null && analysis.weakestCategory.total < 0) {
-    return `${analysis.weakestCategory.label} is the main scoring leak on this analysis page, losing ${Math.abs(analysis.weakestCategory.total).toFixed(1)} strokes. Net SG is ${formatSg(analysis.totals.total, "0.0")} across ${integerFormatter.format(analysis.totals.sampleSize)} calculated events on this page. Positive numbers gained value; negative numbers lost value.`;
+    return `${analysis.weakestCategory.label} cost you the most on this page at ${Math.abs(analysis.weakestCategory.total).toFixed(1)} strokes. Net SG is ${formatSg(analysis.totals.total, "0.0")} across ${integerFormatter.format(analysis.totals.sampleSize)} calculated events on this page.`;
   }
 
-  return `${analysis.bestCategory.label} is the clearest strength so far. No negative category has separated across ${eventText} and ${roundText}. Positive numbers gained value; negative numbers lost value.`;
+  return `${analysis.bestCategory.label} is your strongest category. No category lost strokes across ${eventText} and ${roundText}.`;
 }
 
 function heroMetrics(

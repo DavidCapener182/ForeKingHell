@@ -149,11 +149,12 @@ export default async function CoachReportsPage({
     <PageShell>
       <div className="grid gap-5">
         <PageHeader
+          mobileArtwork="scorecard"
           title="Coach reports"
           description="Choose the sessions and figures to share. Each report is a dated snapshot and you can withdraw access."
           actions={
             <Button asChild variant="outline" className="min-h-11 rounded-xl">
-              <Link href="/coach">
+              <Link href="/coach" data-page-return>
                 <ArrowLeft className="size-4" aria-hidden />
                 Coach
               </Link>

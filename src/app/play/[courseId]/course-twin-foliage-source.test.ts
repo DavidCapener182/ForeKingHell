@@ -31,7 +31,7 @@ const highDetailSurfaceMaps = [
 ] as const;
 
 describe("Course Twin high-detail foliage", () => {
-  it("uses matching Blender albedo impostors in the instanced authenticated renderer", () => {
+  it("uses instanced foliage with wind, alpha shadows and fallback Blender impostors", () => {
     for (const asset of ["tree_small_02-impostor.png", "shrub_04-impostor.png"]) {
       expect(sceneSource).toContain(`/course-twins/common/blender-v1/${asset}`);
       expect(
@@ -39,17 +39,38 @@ describe("Course Twin high-detail foliage", () => {
       ).toBeGreaterThan(150_000);
     }
 
-    expect(sceneSource).toContain("InstancedVegetationBillboard");
-    expect(sceneSource).toContain("InstancedBillboardPlane");
-    expect(sceneSource).toContain("alphaTest={0.34}");
-
-    const billboardSource = sceneSource.slice(
-      sceneSource.indexOf("function InstancedBillboardPlane"),
-      sceneSource.indexOf("function HoleGeometry"),
+    const canopy = readFileSync(
+      resolve(process.cwd(), "src/app/play/[courseId]/course-twin-canopy.tsx"),
+      "utf8",
     );
-    expect(billboardSource).toContain("<meshStandardMaterial");
-    expect(billboardSource).toContain("transparent");
-    expect(billboardSource).not.toContain("vertexColors");
+    expect(sceneSource).toContain("<FoliageLayer");
+    expect(sceneSource).toContain("<BranchLeaves");
+    expect(canopy).toContain("<instancedMesh");
+    expect(canopy).toContain("<meshBasicMaterial");
+    expect(canopy).toContain("alphaTest={0.31}");
+    expect(canopy).toContain("customDepthMaterial={depth}");
+    expect(canopy).toContain("courseWindShader(shader, true)");
+    expect(canopy).not.toContain("transparent");
+  });
+
+  it("keeps both skies and transparent tree canopies local with a creation record", async () => {
+    const dir = resolve(process.cwd(), "public/course-twins/common");
+    const ledger = JSON.parse(readFileSync(resolve(dir, "atmosphere-assets.json"), "utf8"));
+    expect(ledger.decorativeOnly).toBe(true);
+    let total = 0;
+    for (const file of ["summer-sky.webp", "low-sun.webp", "oak-crown.webp", "palm-crown.webp"]) {
+      const path = resolve(dir, file);
+      const info = await sharp(path).metadata();
+      total += statSync(path).size;
+      expect(info.format).toBe("webp");
+      if (file.endsWith("-crown.webp")) expect(info.hasAlpha).toBe(true);
+      else expect(info.width!).toBeGreaterThan(info.height!);
+      expect(ledger.assets).toContainEqual(
+        expect.objectContaining({ file, prompt: expect.any(String) }),
+      );
+      expect(sceneSource).toContain("/course-twins/common/" + file);
+    }
+    expect(total).toBeLessThan(500 * 1024);
   });
 
   it("keeps the high-detail assets local, alpha-bearing and documented", async () => {

@@ -55,6 +55,7 @@ export default async function TournamentsPage({
   return (
     <PageShell>
       <PageHeader
+        mobileArtwork="green"
         title="Tournaments"
         description={`${events.length} ${tab} ${events.length === 1 ? "event" : "events"} in this selection.`}
         actions={

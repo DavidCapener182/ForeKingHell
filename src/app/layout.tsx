@@ -28,6 +28,7 @@ const libreBaskerville = Libre_Baskerville({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-editorial-source",
+  preload: false,
   display: "swap",
 });
 

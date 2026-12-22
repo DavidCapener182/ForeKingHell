@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CourseTwinManifest } from "@/lib/course-twin-contract";
-type CameraView = "golfer" | "aerial";
+import type { CourseTwinCameraView as CameraView } from "@/lib/course-twin-camera";
 
 export function CourseTwinViewOptions({
   holes,
@@ -32,7 +32,12 @@ export function CourseTwinViewOptions({
       aria-label="Course view options"
     >
       <p>
-        Hole {selectedHole} · {camera === "aerial" ? "Aerial view" : "Shot view"}
+        Hole {selectedHole} ·{" "}
+        {camera === "aerial"
+          ? "Aerial view"
+          : camera === "broadcast"
+            ? "Broadcast view"
+            : "Shot view"}
       </p>
       <label className="grid gap-1">
         Find hole, par or yardage
@@ -80,6 +85,7 @@ export function CourseTwinViewOptions({
               onChange={(event) => setDraftCamera(event.target.value as CameraView)}
               className="min-h-11 rounded border border-white/20 bg-[#07150e] px-2"
             >
+              <option value="broadcast">Broadcast view</option>
               <option value="aerial">Aerial view</option>
               <option value="golfer">Shot view</option>
             </select>

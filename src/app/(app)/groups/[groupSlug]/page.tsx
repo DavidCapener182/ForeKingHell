@@ -64,6 +64,7 @@ export default async function GroupDetailPage({ params, searchParams }: GroupDet
       <div className="grid min-w-0 gap-6" data-group-clubhouse>
         <Link
           href="/groups"
+          data-page-return
           prefetch={false}
           className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
@@ -331,10 +332,10 @@ function GroupMembers({ data }: { data: GroupDetailData }) {
 function GroupClubhouseFooter({ data }: { data: GroupDetailData }) {
   return (
     <section
-      className="grid gap-4 border-t pt-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start"
+      className="grid gap-4 border-t pt-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:pr-40"
       aria-label="Group membership controls"
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-4 empty:hidden">
         {data.canAdmin && data.group.inviteCode ? (
           <Card className="p-4">
             <p className="flex items-center gap-2 font-semibold">
@@ -355,7 +356,7 @@ function GroupClubhouseFooter({ data }: { data: GroupDetailData }) {
           </Card>
         ) : null}
       </div>
-      <div className="lg:pt-1">
+      <div className="min-w-0 lg:pt-1">
         <GroupDangerActions
           groupId={data.group.id}
           groupName={data.group.name}

@@ -82,7 +82,7 @@ test("Notification preferences round-trip through both settings entry points at 
         ).toBe(true);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: info.outputPath(`P72-${surface}-${width}.png`) });
-        await page.locator('a[href="/settings?section=notifications"]').click();
+        await page.locator('a[href="/settings?section=notifications"]:visible').click();
         await expect(
           page.getByRole("heading", { level: 1, name: "Settings", exact: true }),
         ).toBeVisible({ timeout: 60000 });

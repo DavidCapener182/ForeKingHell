@@ -77,6 +77,11 @@ test("Rounds retain URL history filters and compare matching source and hole cou
         });
         await expect(page.locator("[data-scoring-trend]")).toContainText(/9-hole course/);
         if (surface === "workbench") {
+          // The server-rendered summary can arrive before the surface has switched.
+          await expect(
+            page.getByRole("combobox", { name: "Round type", exact: true }),
+          ).toBeEnabled();
+          await expect(page.locator("[data-scoring-trend]")).toBeVisible();
           const sections = await page.locator("[data-scoring-trend]").evaluate((el) =>
             Array.from(el.children).map((child) => {
               const r = child.getBoundingClientRect();

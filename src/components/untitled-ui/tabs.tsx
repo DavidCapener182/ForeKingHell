@@ -1,13 +1,15 @@
 "use client";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { useTabList, useTab, useTabPanel } from "react-aria/useTabList";
 import { useFocusRing } from "react-aria/useFocusRing";
 import { mergeProps } from "react-aria/mergeProps";
 import { useTabListState, type TabListState } from "react-stately/useTabListState";
 import { Item } from "react-stately/Item";
 
-type TabItem = { id: string; label: string; content: ReactNode };
 import styles from "./tabs.module.css";
+
+type TabItem = { id: string; label: string; content: ReactNode };
 
 function revealTab(container: HTMLDivElement, tab: HTMLElement) {
   const left = tab.offsetLeft;
@@ -32,6 +34,8 @@ export function UntitledTabs({
   keepMounted?: boolean;
   disabled?: boolean;
 }) {
+  const rail = useRef<HTMLDivElement>(null);
+  const [slots, setSlots] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const instanceId = useId();
@@ -49,36 +53,91 @@ export function UntitledTabs({
   const { tabListProps } = useTabList({ "aria-label": label, isDisabled: disabled }, state, list);
   useEffect(() => {
     const root = strip.current;
-    if (!root) return;
+    const outer = rail.current;
+    const tabs = list.current;
+    if (!root || !outer || !tabs) return;
+    const labels = Array.from(tabs.querySelectorAll<HTMLElement>("[data-tab-text]"));
     const revealSelected = () => {
+      if (!outer.clientWidth || !labels.length) return;
+      // Measure labels independently of any current picker. When scrolling
+      // is needed, show a whole number of tabs, including at larger font sizes.
+      const listStyle = getComputedStyle(tabs);
+      const gap = parseFloat(listStyle.columnGap) || 0;
+      const inset =
+        parseFloat(listStyle.paddingInlineStart) + parseFloat(listStyle.paddingInlineEnd);
+      const available = outer.clientWidth - inset;
+      const widths = labels.map((label) => {
+        const style = getComputedStyle(label.parentElement!);
+        return Math.max(
+          parseFloat(style.minWidth) || 0,
+          label.getBoundingClientRect().width +
+            parseFloat(style.paddingInlineStart) +
+            parseFloat(style.paddingInlineEnd),
+        );
+      });
+      const total = widths.reduce((sum, width) => sum + width, 0) + (widths.length - 1) * gap;
+      if (listStyle.display === "none") return;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const mobile = getComputedStyle(outer).display === "flex";
+      const room = available - 3.25 * rem; // Picker width and gap
+      setSlots(
+        mobile && total > available + 0.5
+          ? Math.max(1, Math.floor((room + gap) / (Math.max(...widths) + gap)))
+          : 0,
+      );
       const active = root.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (!active) return;
-      revealTab(root, active);
+      if (active) revealTab(root, active);
     };
     revealSelected();
     const observer = new ResizeObserver(revealSelected);
     observer.observe(root);
-    if (root.firstElementChild) observer.observe(root.firstElementChild);
+    observer.observe(outer);
+    labels.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [selectedKey]);
+  }, [selectedKey, items, slots]);
   return (
     <div className={styles.root}>
       <div
-        className={styles.strip}
-        ref={strip}
-        onFocusCapture={(event) => {
-          const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
-          if (tab) revealTab(event.currentTarget, tab);
-        }}
-        role="region"
-        aria-label={`${label} tabs`}
-        tabIndex={0}
+        ref={rail}
+        className={styles.rail}
+        data-count={items.length}
+        data-slots={slots || undefined}
+        style={slots ? ({ "--tab-slots": slots } as CSSProperties) : undefined}
       >
-        <div {...tabListProps} ref={list} className={styles.list}>
-          {items.map((item) => (
-            <UnderlineTab key={item.id} item={item} state={state} instanceId={instanceId} />
-          ))}
+        <div
+          className={styles.strip}
+          ref={strip}
+          onFocusCapture={(event) => {
+            const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
+            if (tab) revealTab(event.currentTarget, tab);
+          }}
+          role="region"
+          aria-label={`${label} tabs`}
+          tabIndex={0}
+        >
+          <div {...tabListProps} ref={list} className={styles.list}>
+            {items.map((item) => (
+              <UnderlineTab key={item.id} item={item} state={state} instanceId={instanceId} />
+            ))}
+          </div>
         </div>
+        {slots > 0 ? (
+          <div className={styles.picker}>
+            <ChevronDown className="size-5" aria-hidden />
+            <select
+              aria-label={`Choose from ${label}`}
+              disabled={disabled}
+              value={selectedKey}
+              onChange={(event) => onSelectionChange(event.currentTarget.value)}
+            >
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
       </div>
       {items.map((item) => (
         <UnderlinePanel
@@ -116,7 +175,7 @@ function UnderlineTab({
       data-disabled={isDisabled || undefined}
       data-focus-visible={isFocusVisible || undefined}
     >
-      {item.label}
+      <span data-tab-text>{item.label}</span>
     </div>
   );
 }

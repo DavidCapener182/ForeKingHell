@@ -23,6 +23,7 @@ const hiddenRoutePrefixes = [
   "/equipment",
   "/handicap",
   "/courses",
+  "/course-twins",
   "/course-records",
   "/tournaments",
   "/practice",

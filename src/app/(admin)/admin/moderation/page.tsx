@@ -1,4 +1,4 @@
-import { AdminNav, formatDateTime, label } from "@/app/admin/admin-components";
+import { AdminMetrics, AdminNav, formatDateTime, label } from "@/app/admin/admin-components";
 import { ModerationQueue, type ModerationRecord } from "@/app/admin/moderation-queue";
 import { PageHeader, PageShell } from "@/components/premium";
 import { getAdminModerationData } from "@/lib/admin";
@@ -60,7 +60,7 @@ export default async function AdminModerationPage({
           title="Moderation queue"
           description="Review reports and detected events. Resolving a case keeps its original content."
         />
-        <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
+        <AdminMetrics columns={3}>
           {[
             ["Loaded reports", reports.length],
             ["Loaded events", events.length],
@@ -71,7 +71,7 @@ export default async function AdminModerationPage({
               <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
-        </dl>
+        </AdminMetrics>
         <ModerationQueue
           kind="report"
           rows={reports}

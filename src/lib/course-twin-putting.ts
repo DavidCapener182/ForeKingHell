@@ -1,5 +1,11 @@
+import {
+  BALL_RADIUS_M,
+  courseTwinCupPlayback,
+  flatGreenSpeed,
+  simulateCourseTwinContact,
+} from "./course-twin-contact";
 import type { CourseTwinSurface } from "@/lib/course-twin-surface";
-import type { CourseTwinReplayShot } from "@/lib/course-twin-contract";
+import type { CourseTwinPoint, CourseTwinReplayShot } from "@/lib/course-twin-contract";
 import type { CourseTwinReplaySimulation } from "@/lib/course-twin-physics";
 
 export type CourseTwinPuttVector = { x: number; y: number; z: number };
@@ -36,12 +42,47 @@ export type CourseTwinPuttResult = {
   provenance: "survey-contour-model";
 };
 
-const GRAVITY = 9.80665;
-const BALL_RADIUS_M = 0.02135;
-const CUP_CAPTURE_RADIUS_M = 0.054;
-const MAX_CAPTURE_SPEED_MPS = 1.8;
-const GREEN_ROLLING_DECELERATION_MPS2 = 0.34;
-const OFF_GREEN_ROLLING_DECELERATION_MPS2 = 1.25;
+/** Summarise the crossfall over the intended putt, on the same mesh as the
+ * rolling solver. A positive sideways grade rises to the golfer's right. */
+export function readCourseTwinGreen(
+  start: CourseTwinPoint,
+  cup: CourseTwinPoint,
+  ground: (x: number, z: number) => number,
+) {
+  const dx = cup[0] - start[0],
+    dz = cup[2] - start[2],
+    length = Math.hypot(dx, dz);
+  if (length < 0.05) return { riseCm: 0, breakDirection: "straight" as const };
+  const sx = (-dz / length) * 0.25,
+    sz = (dx / length) * 0.25;
+  const samples = 12;
+  let sum = 0,
+    changing = false;
+  let direction = 0;
+  for (let i = 0; i < samples; i++) {
+    const t = (i + 0.5) / samples;
+    const x = start[0] + dx * t,
+      z = start[2] + dz * t;
+    const grade = (ground(x + sx, z + sz) - ground(x - sx, z - sz)) / 0.5;
+    if (Math.abs(grade) > 0.005) {
+      if (direction * grade < 0) changing = true;
+      direction = Math.sign(grade);
+    }
+    sum += grade;
+  }
+  const crossfall = sum / samples;
+  const breakDirection = changing
+    ? "mixed"
+    : Math.abs(crossfall) < 0.003
+      ? "straight"
+      : crossfall > 0
+        ? "left"
+        : "right";
+  return {
+    riseCm: Math.round((ground(cup[0], cup[2]) - ground(start[0], start[2])) * 100),
+    breakDirection,
+  };
+}
 
 export function simulateCourseTwinPutt(
   input: CourseTwinPuttInput,
@@ -59,96 +100,40 @@ export function simulateCourseTwinPutt(
     (input.aimOffsetDeg * Math.PI) / 180,
   );
   const targetDistanceM = Math.hypot(input.hole.x - input.start.x, input.hole.z - input.start.z);
-  const terminalCupSpeedMps = 0.42;
-  const flatTargetSpeedMps = Math.sqrt(
-    terminalCupSpeedMps ** 2 + 2 * GREEN_ROLLING_DECELERATION_MPS2 * targetDistanceM,
-  );
-  const launchSpeedMps = flatTargetSpeedMps * (input.pacePercent / 100);
-  let position = {
-    x: input.start.x,
-    y: environment.groundHeight(input.start.x, input.start.z) + BALL_RADIUS_M,
-    z: input.start.z,
-  };
-  let velocity = { x: direction.x * launchSpeedMps, y: 0, z: direction.z * launchSpeedMps };
-  const frames: CourseTwinPuttFrame[] = [];
-  let timeS = 0;
-  let nextFrameTimeS = 0;
-  let totalDistanceM = 0;
-  let holed = false;
-
-  while (timeS < maxTimeS) {
-    const surface = environment.surfaceAt(position.x, position.z);
-    if (timeS + Number.EPSILON >= nextFrameTimeS) {
-      frames.push(frame(timeS, position, velocity, "roll", surface));
-      nextFrameTimeS += frameIntervalS;
-    }
-
-    const previous = { ...position };
-    const normal = terrainNormal(environment.groundHeight, position.x, position.z);
-    const gravity = { x: 0, y: -GRAVITY, z: 0 };
-    const downhill = subtract(gravity, multiply(normal, dot(gravity, normal)));
-    const speed = Math.hypot(velocity.x, velocity.z);
-    const rollingDeceleration =
-      surface === "green" ? GREEN_ROLLING_DECELERATION_MPS2 : OFF_GREEN_ROLLING_DECELERATION_MPS2;
-    const friction =
-      speed > 0.0001
-        ? {
-            x: (-velocity.x / speed) * rollingDeceleration,
-            y: 0,
-            z: (-velocity.z / speed) * rollingDeceleration,
-          }
-        : { x: 0, y: 0, z: 0 };
-    const acceleration = add(downhill, friction);
-    const nextVelocity = add(velocity, multiply(acceleration, stepS));
-
-    if (
-      speed > 0 &&
-      dot2d(velocity, nextVelocity) <= 0 &&
-      magnitude2d(downhill) < rollingDeceleration
-    ) {
-      velocity = { x: 0, y: 0, z: 0 };
-    } else {
-      velocity = { x: nextVelocity.x, y: 0, z: nextVelocity.z };
-      position = add(position, multiply(velocity, stepS));
-      position.y = environment.groundHeight(position.x, position.z) + BALL_RADIUS_M;
-      totalDistanceM += Math.hypot(position.x - previous.x, position.z - previous.z);
-    }
-
-    const segmentDistance = distanceToSegment2d(input.hole, previous, position);
-    if (segmentDistance <= CUP_CAPTURE_RADIUS_M && magnitude2d(velocity) <= MAX_CAPTURE_SPEED_MPS) {
-      position = {
-        x: input.hole.x,
-        y: environment.groundHeight(input.hole.x, input.hole.z) + BALL_RADIUS_M,
-        z: input.hole.z,
-      };
-      velocity = { x: 0, y: 0, z: 0 };
-      holed = true;
-    }
-
-    timeS += stepS;
-    if (holed || (magnitude2d(velocity) < 0.025 && magnitude2d(downhill) < rollingDeceleration)) {
-      break;
-    }
-  }
-
-  const finalSurface = environment.surfaceAt(position.x, position.z);
-  frames.push(frame(timeS, position, { x: 0, y: 0, z: 0 }, "stopped", finalSurface));
-  return {
-    input: {
-      start: { ...input.start },
-      hole: { ...input.hole },
-      aimOffsetDeg: input.aimOffsetDeg,
-      pacePercent: input.pacePercent,
+  const launchSpeedMps = flatGreenSpeed(targetDistanceM, 0.42) * (input.pacePercent / 100);
+  const contact = simulateCourseTwinContact({
+    carry: {
+      ...input.start,
+      y: environment.groundHeight(input.start.x, input.start.z) + BALL_RADIUS_M,
     },
+    velocity: { x: direction.x * launchSpeedMps, y: 0, z: direction.z * launchSpeedMps },
+    spin: { x: 0, y: 0, z: 0 },
+    environment,
+    cup: input.hole,
+    rolling: true,
+    timeS: 0,
+    stepS,
+    frameIntervalS,
+    maxTimeS,
+  });
+  const frames = contact.frames as CourseTwinPuttFrame[]; // Rolling contacts cannot become airborne.
+  const totalDistanceM = frames.reduce((total, frame, i) => {
+    if (!i) return 0;
+    const previous = frames[i - 1].position;
+    return total + Math.hypot(frame.position.x - previous.x, frame.position.z - previous.z);
+  }, 0);
+  const { finalPosition, holed, finalSurface, totalTimeS } = contact;
+  return {
+    input: { ...input, start: { ...input.start }, hole: { ...input.hole } },
     frames,
-    finalPosition: position,
+    finalPosition,
     holed,
     totalDistanceM,
+    finalSurface,
+    totalTimeS,
     remainingDistanceM: holed
       ? 0
-      : Math.hypot(input.hole.x - position.x, input.hole.z - position.z),
-    totalTimeS: timeS,
-    finalSurface,
+      : Math.hypot(input.hole.x - finalPosition.x, input.hole.z - finalPosition.z),
     provenance: "survey-contour-model",
   };
 }
@@ -196,6 +181,7 @@ export function buildCourseTwinPuttReplay({
     result.input.hole.x - result.input.start.x,
     result.input.hole.z - result.input.start.z,
   );
+  const { frames, totalTimeS, cupEntryTimeS } = courseTwinCupPlayback(result);
   const shot: CourseTwinReplayShot = {
     id,
     holeNumber,
@@ -229,14 +215,15 @@ export function buildCourseTwinPuttReplay({
         launchAngleDeg: 0,
         backSpinRpm: 0,
       },
-      frames: result.frames,
+      frames,
+      ...(cupEntryTimeS !== undefined ? { cupEntryTimeS } : {}),
       carryPosition: { ...result.input.start },
       finalPosition: { ...result.finalPosition },
       carryDistanceM: 0,
       totalDistanceM: result.totalDistanceM,
       apexM: 0,
       flightTimeS: 0,
-      totalTimeS: result.totalTimeS,
+      totalTimeS,
       bounceCount: 0,
       landingSurface: "green",
       finalSurface: result.finalSurface,
@@ -273,8 +260,9 @@ function validatePuttInput(input: CourseTwinPuttInput) {
     }
   }
   const distance = Math.hypot(input.hole.x - input.start.x, input.hole.z - input.start.z);
-  if (distance < 0.05 || distance > 70) {
-    throw new Error("Putt distance must be between 0.05 m and 70 m.");
+  // A previous round can resume with a ball already resting on the lip.
+  if (distance > 70) {
+    throw new Error("Putt distance must be at most 70 m.");
   }
   if (!Number.isFinite(input.aimOffsetDeg) || Math.abs(input.aimOffsetDeg) > 45) {
     throw new Error("Putt aim must be within 45 degrees of the hole.");
@@ -288,44 +276,6 @@ function vectorToPosition(value: CourseTwinPuttVector): [number, number, number]
   return [value.x, value.y, value.z];
 }
 
-function frame(
-  timeS: number,
-  position: CourseTwinPuttVector,
-  velocity: CourseTwinPuttVector,
-  phase: CourseTwinPuttFrame["phase"],
-  surface: CourseTwinSurface,
-): CourseTwinPuttFrame {
-  return { timeS, position: { ...position }, velocity: { ...velocity }, phase, surface };
-}
-
-function terrainNormal(height: CourseTwinPuttingEnvironment["groundHeight"], x: number, z: number) {
-  const epsilon = 0.12;
-  return normalise3d({
-    x: height(x - epsilon, z) - height(x + epsilon, z),
-    y: epsilon * 2,
-    z: height(x, z - epsilon) - height(x, z + epsilon),
-  });
-}
-
-function distanceToSegment2d(
-  point: CourseTwinPuttVector,
-  start: CourseTwinPuttVector,
-  end: CourseTwinPuttVector,
-) {
-  const deltaX = end.x - start.x;
-  const deltaZ = end.z - start.z;
-  const lengthSquared = deltaX * deltaX + deltaZ * deltaZ;
-  if (lengthSquared <= Number.EPSILON) {
-    return Math.hypot(point.x - start.x, point.z - start.z);
-  }
-  const amount = clamp(
-    ((point.x - start.x) * deltaX + (point.z - start.z) * deltaZ) / lengthSquared,
-    0,
-    1,
-  );
-  return Math.hypot(point.x - (start.x + deltaX * amount), point.z - (start.z + deltaZ * amount));
-}
-
 function normalise2d(x: number, z: number) {
   const length = Math.hypot(x, z) || 1;
   return { x: x / length, z: z / length };
@@ -335,35 +285,6 @@ function rotate2d(x: number, z: number, radians: number) {
   const cosine = Math.cos(radians);
   const sine = Math.sin(radians);
   return { x: x * cosine - z * sine, z: x * sine + z * cosine };
-}
-
-function normalise3d(value: CourseTwinPuttVector) {
-  const length = Math.hypot(value.x, value.y, value.z) || 1;
-  return { x: value.x / length, y: value.y / length, z: value.z / length };
-}
-
-function add(left: CourseTwinPuttVector, right: CourseTwinPuttVector) {
-  return { x: left.x + right.x, y: left.y + right.y, z: left.z + right.z };
-}
-
-function subtract(left: CourseTwinPuttVector, right: CourseTwinPuttVector) {
-  return { x: left.x - right.x, y: left.y - right.y, z: left.z - right.z };
-}
-
-function multiply(value: CourseTwinPuttVector, amount: number) {
-  return { x: value.x * amount, y: value.y * amount, z: value.z * amount };
-}
-
-function dot(left: CourseTwinPuttVector, right: CourseTwinPuttVector) {
-  return left.x * right.x + left.y * right.y + left.z * right.z;
-}
-
-function dot2d(left: CourseTwinPuttVector, right: CourseTwinPuttVector) {
-  return left.x * right.x + left.z * right.z;
-}
-
-function magnitude2d(value: CourseTwinPuttVector) {
-  return Math.hypot(value.x, value.z);
 }
 
 function lerpVector(left: CourseTwinPuttVector, right: CourseTwinPuttVector, amount: number) {

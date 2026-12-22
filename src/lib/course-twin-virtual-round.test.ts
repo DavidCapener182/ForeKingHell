@@ -1,3 +1,4 @@
+import { simulateCourseTwinReplayShot } from "./course-twin-physics";
 import { describe, expect, it } from "vitest";
 
 import type { CourseTwinHole, CourseTwinPoint } from "@/lib/course-twin-contract";
@@ -273,6 +274,33 @@ describe("Course Twin virtual round", () => {
     expect(greenLanding.sampled.totalYd - greenLanding.sampled.carryYd).toBeGreaterThan(
       roughLanding.sampled.totalYd - roughLanding.sampled.carryYd,
     );
+  });
+
+  it("scales impact spin to the short stroke and lets the solver finish the shot", () => {
+    for (const yards of [5, 10, 20, 30]) {
+      for (const kind of ["bunker-splash", "chip", "pitch"] as const) {
+        const result = buildCourseTwinVirtualShot({
+          courseId: "bootle",
+          hole,
+          club: gapWedge,
+          shotNumber: 3,
+          aimOffsetYd: 0,
+          start: [hole.green[0] - yards * 0.9144, 0, hole.green[2]],
+          lieSurface: kind === "bunker-splash" ? "bunker" : "rough",
+          requestedShotKind: kind,
+          surfaceAt: () => "green",
+        });
+        const sim = simulateCourseTwinReplayShot(
+          result.shot,
+          { groundHeight: () => 0, surfaceAt: () => "green" },
+          { simulateRunout: true },
+        );
+        if (yards === 5) expect(sim.input.backSpinRpm).toBeLessThan(3000);
+        expect(sim.finalPosition.x).toBeGreaterThan(result.shot.start[0]);
+        expect(sim.totalDistanceM).toBeLessThan(yards * 1.8);
+        expect(sim.frames.at(-1)?.phase).toBe("stopped");
+      }
+    }
   });
 
   it("uses a high soft splash from a short bunker lie", () => {

@@ -18,10 +18,15 @@ test("Shared twin exposes readable scope and canonical read-only fallback", asyn
     jsx: "automatic",
     platform: "browser",
     define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
+    // This in-memory fixture has no Next.js public directory on its test origin.
+    loader: { ".svg": "dataurl" },
     plugins: [
       {
         name: "stub-three-scene",
         setup(build) {
+          build.onResolve({ filter: /^\/assets\/green-contours\.svg$/ }, () => ({
+            path: path.resolve("public/assets/green-contours.svg"),
+          }));
           build.onResolve({ filter: /^\.\/course-twin-scene$/ }, () => ({
             path: path.resolve("tests/fixtures/ui-upgrade/twin-scene-stub.tsx"),
           }));
@@ -71,7 +76,12 @@ test("Shared twin exposes readable scope and canonical read-only fallback", asyn
         exact: true,
       }),
     ).toBeVisible();
-    await expect(page.getByText(/Only the linked reconstructed shot path/)).toBeVisible();
+    await expect(page.getByText(/read-only Course Twin/)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Shared 3D round replay" }),
+    ).toHaveAccessibleDescription(
+      /Replay the shared shot path.*Player account details and source files are private\./,
+    );
     await expect(page.getByRole("link", { name: "Product home", exact: true })).toBeVisible();
     if (width >= 1024) {
       const plan = page.locator("[data-course-twin-low-power-fallback]");

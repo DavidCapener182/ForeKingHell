@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CourseTwinTerrainAsset } from "./course-twin-contract";
+import {
+  courseTwinPhotoTransform,
+  courseTwinDisplayBounds,
+  holeHasTerrainCoverage,
+} from "./course-twin-coverage";
 import { courseTwinTerrainRenderGrid } from "./course-twin-terrain-lod";
 import { createCourseTwinTerrainSampler } from "./course-twin-terrain";
 
@@ -49,6 +54,44 @@ describe("balanced Course Twin terrain", () => {
     expect(samples).toEqual(before);
     expect(physics(12.3, 45.6)).toBe(expected);
   });
+  it.each([32, "native"] as const)(
+    "covers off-tile holes without stretching the photo or resampling the original grid (%s)",
+    (detail) => {
+      const hole = {
+        holeNumber: 4,
+        tee: [150, 2, 20],
+        green: [212, 3, -200],
+        centerline: [],
+        yards: 254,
+        par: 4,
+        strokeIndex: null,
+      } as const;
+      const route = {
+        ...hole,
+        tee: [...hole.tee] as [number, number, number],
+        green: [...hole.green] as [number, number, number],
+        centerline: [],
+      };
+      const bounds = courseTwinDisplayBounds(asset.localBounds, [route]);
+      expect(holeHasTerrainCoverage(route, asset.localBounds)).toBe(false);
+      expect(holeHasTerrainCoverage(route, bounds)).toBe(true);
+      const values = Float32Array.from(
+        { length: asset.width * asset.height },
+        (_, i) => (i % asset.width) / 8,
+      );
+      const grid = courseTwinTerrainRenderGrid(asset, values, detail, bounds);
+      const [sx, sz, tx, tz] = courseTwinPhotoTransform(asset.localBounds, bounds);
+      const stride = detail === "native" ? asset.width + 2 : 35;
+      const tl = stride + 1;
+      expect(grid.uv[tl * 2] * sx + tx).toBeCloseTo(0, 5);
+      expect(grid.uv[tl * 2 + 1] * sz + tz).toBeCloseTo(1, 5);
+      expect(grid.positions[3 * tl]).toBe(asset.localBounds.minX);
+      expect(grid.positions[3 * (tl + stride - 3)]).toBe(asset.localBounds.maxX);
+      expect(grid.positions[3 * (tl + stride - 2) + 1]).toBe(values[asset.width - 1]);
+      expect(grid.positions[grid.positions.length - 3]).toBeGreaterThan(route.green[0]);
+      expect(grid.positions[2]).toBeLessThan(route.green[2]);
+    },
+  );
   it("does not upsample small source grids and rejects invalid dimensions", () => {
     expect(
       courseTwinTerrainRenderGrid({ ...asset, width: 2, height: 2 }, new Float32Array(4)).positions

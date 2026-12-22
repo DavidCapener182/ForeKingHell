@@ -279,12 +279,13 @@ export function ClubDetailClient({
       <div className="grid gap-6" data-mobile-club-detail>
         <PageHeader
           title={clubIdentityName}
-          description={`${clubModelName}${club.active === false ? " · Retired club" : ""}`}
-          actions={
-            <Button asChild variant="outline">
-              <Link href="/bag">Back to bag</Link>
-            </Button>
-          }
+          mobileArtwork="bag"
+          description={[
+            clubModelName !== clubIdentityName && clubModelName,
+            club.active === false && "Retired club",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         />
         {contextControl}
         {scopedIntelligence ? (

@@ -1,3 +1,4 @@
+import { isRoundSessionType } from "@/lib/round-sessions";
 import { TodayPanelNav } from "@/components/app/today-panel-nav";
 import { selectedTodayPanel, todayPanelHref } from "@/lib/today-panels";
 import { TodayClubTrendsPanel } from "@/components/app/today-club-trends-panel";
@@ -29,7 +30,7 @@ import { MobileSection } from "@/components/app/mobile-screen";
 import { MobileGroupedList, MobileListRow } from "@/components/app/mobile-primitives";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ShieldAlert } from "lucide-react";
+import { ArrowUpRight, ShieldAlert } from "lucide-react";
 
 import { LazyMobileShotPatternCharts as MobileShotPatternCharts } from "@/components/app/lazy-mobile-shot-pattern-charts";
 import { TodayPrimaryAnswer } from "@/components/app/today-primary-answer";
@@ -100,6 +101,8 @@ export default async function TodayCompanionPage({
   ]);
   const recommendation = buildTodayRecommendation(context);
   const latestShots = latestData?.rawShots ?? [];
+  const roundOnly =
+    latestShots.length > 0 && latestShots.every((shot) => isRoundSessionType(shot.sessionType));
   const confidenceWarning = context.bag.issues.find(
     (issue) => !issue.startsWith("Bag trust is building"),
   );
@@ -189,6 +192,11 @@ export default async function TodayCompanionPage({
     <PageShell>
       <MobileAppShell className="gap-6" data-today-companion>
         <MobileTodayGreeting initialNow={now.toISOString()} />
+        <Button asChild variant="outline" className="min-h-11 w-fit">
+          <Link href="/practice" data-next-practice>
+            Next practice <ArrowUpRight className="size-4" aria-hidden />
+          </Link>
+        </Button>
         {panel === "home" ? (
           <>
             {activeRound ? (
@@ -208,7 +216,7 @@ export default async function TodayCompanionPage({
                 <h2 className="text-xl font-semibold">Practice & progress</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {latestData?.rawShots.length
-                    ? `Your latest measured practice · ${latestData.dateLabel}`
+                    ? `${roundOnly ? "Saved round shots" : "Your latest measured practice"} · ${latestData.dateLabel}`
                     : "No measured practice recorded yet."}
                 </p>
               </div>
@@ -322,7 +330,9 @@ export default async function TodayCompanionPage({
             />
             <details className="rounded-2xl border p-4">
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
-                Practice-day overview · daily aggregate
+                {roundOnly
+                  ? "Saved shots · daily overview"
+                  : "Practice-day overview · daily aggregate"}
               </summary>
               <MobileHomeOverview
                 shotCount={latestShots.length}
@@ -359,17 +369,10 @@ export default async function TodayCompanionPage({
         {panel === "patterns" || panel === "home" ? (
           <section id="today-shot-patterns" className="grid scroll-mt-20 gap-3">
             <h2 className="text-xl font-semibold">Dispersion &amp; ball flight</h2>
-            <ClubProgressPanel
-              clubs={(latestData?.clubProgress ?? []).map((progress) => ({
-                id: progress.clubType,
-                label: formatCompanionClubType(progress.clubType),
-                comparison: progress.form,
-                configuration: progress.configuration,
-              }))}
-            />
             {evidencePatternPoints.length ? (
               <MobileShotPatternCharts
                 points={evidencePatternPoints}
+                chartFirst={panel === "patterns"}
                 defaultToAllClubs
                 defaultToAllShots
                 details={shotDetails}
@@ -378,6 +381,14 @@ export default async function TodayCompanionPage({
             ) : (
               <p>No measured shot coordinates in this selection.</p>
             )}
+            <ClubProgressPanel
+              clubs={(latestData?.clubProgress ?? []).map((progress) => ({
+                id: progress.clubType,
+                label: formatCompanionClubType(progress.clubType),
+                comparison: progress.form,
+                configuration: progress.configuration,
+              }))}
+            />
             {panel === "patterns" ? (
               <BestShotsEntry />
             ) : (

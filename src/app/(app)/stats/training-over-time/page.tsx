@@ -45,11 +45,7 @@ async function TrainingOverTimePage({ searchParams }: TrainingOverTimePageProps)
     <PageShell>
       <DesktopWorkbenchLayout scope="training-load">
         <PageHeader
-          eyebrow={
-            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Training management
-            </span>
-          }
+          mobileArtwork="speed"
           title="Training Load"
           description={`${data.sessions.length} activities in this training history. Readiness is app guidance, not medical clearance.`}
         />

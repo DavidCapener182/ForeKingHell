@@ -3,13 +3,24 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Cuboid,
+  Pause,
+  Play,
+  RotateCcw,
+  MapPinned,
+  Flag,
+} from "lucide-react";
 import type {
   CourseTwinManifest,
   CourseTwinReplayDocument,
   CourseTwinReplayShot,
 } from "@/lib/course-twin-contract";
-import { overheadProjection, overheadReplayPosition } from "@/lib/course-twin-overhead";
+import type { MapFlightSolver } from "@/lib/course-twin-map-flight";
+import { CourseTwinHoleMap } from "./course-twin-hole-map";
 import { formatClubType } from "@/lib/club-format";
 import styles from "./course-twin-overhead.module.css";
 import { CourseTwinMobilePlan } from "./course-twin-mobile-plan";
@@ -44,6 +55,7 @@ export function CourseTwinMobileOverhead({
     () => replay?.shots.filter((s) => s.holeNumber === hole?.holeNumber) ?? [],
     [replay, hole?.holeNumber],
   );
+  const screen = useRef<HTMLElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   function navigate(nextHole: number, nextMode = mode) {
     const url = new URL(window.location.href);
@@ -51,56 +63,100 @@ export function CourseTwinMobileOverhead({
     url.searchParams.set("mode", nextMode);
     url.searchParams.delete("shot");
     window.history.replaceState(null, "", url);
+    screen.current?.scrollTo({ top: 0 });
   }
   if (!hole) return <p className={styles.screen}>No mapped holes are available.</p>;
   return (
-    <section className={styles.screen} data-course-twin-mobile-overhead aria-label="2D Course Twin">
-      <header className={styles.header}>
-        <div>
-          <p>{manifest.course.name}</p>
-          <span>Course Twin · map view</span>
-        </div>
-        {onEnable3d ? (
-          <button type="button" onClick={onEnable3d} aria-label="Open balanced 3D course view">
-            3D
-          </button>
-        ) : null}
-      </header>
+    <section
+      ref={screen}
+      className={styles.screen}
+      data-mobile-preserve-dark
+      data-read-only={readOnly || undefined}
+      data-course-twin-mobile-overhead
+      aria-label="2D Course Twin"
+    >
+      <div className={styles.topBar}>
+        <header className={styles.header}>
+          <div>
+            <p>{manifest.course.name}</p>
+            <span>Course Twin · map view</span>
+          </div>
+          {onEnable3d ? (
+            <button type="button" onClick={onEnable3d} aria-label="Open balanced 3D course view">
+              <Cuboid aria-hidden />
+              3D
+            </button>
+          ) : null}
+        </header>
+      </div>
       {rendererUnavailable ? (
         <p className={styles.detail} role="status">
           3D is unavailable. Your mapped course and replay remain available in 2D.
         </p>
       ) : null}
+      <nav className={styles.navigation} aria-label="Hole navigation">
+        <button
+          aria-label="Previous"
+          disabled={holeIndex === 0}
+          onClick={() => navigate(manifest.holes[holeIndex - 1].holeNumber)}
+        >
+          <ChevronLeft aria-hidden />
+        </button>
+        <div className={styles.holeHeading}>
+          <h1>Hole {hole.holeNumber}</h1>
+          <p>
+            Par {hole.par} · {hole.yards} yd
+          </p>
+          <ChevronDown aria-hidden />
+          <select
+            aria-label="Jump to hole"
+            value={hole.holeNumber}
+            onChange={(event) => navigate(Number(event.target.value))}
+          >
+            {manifest.holes.map((item) => (
+              <option key={item.holeNumber} value={item.holeNumber}>
+                Hole {item.holeNumber} · Par {item.par} · {item.yards} yd
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          aria-label="Next"
+          disabled={holeIndex === manifest.holes.length - 1}
+          onClick={() => navigate(manifest.holes[holeIndex + 1].holeNumber)}
+        >
+          <ChevronRight aria-hidden />
+        </button>
+      </nav>
       <div
         className={styles.modes}
         data-read-only={readOnly || undefined}
+        role="group"
         aria-label="Course Twin mode"
       >
         <button
           aria-pressed={mode === "strategy"}
           onClick={() => navigate(hole.holeNumber, "strategy")}
         >
+          <MapPinned aria-hidden />
           Plan
         </button>
-        {!readOnly ? (
-          <Link href={`/play?courseId=${encodeURIComponent(manifest.course.id)}`} prefetch={false}>
-            Play
-          </Link>
-        ) : null}
         <button
           aria-pressed={mode === "replay"}
           onClick={() => navigate(hole.holeNumber, "replay")}
         >
+          <RotateCcw aria-hidden />
           Replay
         </button>
-      </div>
-      <div className={styles.holeHeading}>
-        <h1>Hole {hole.holeNumber}</h1>
-        <p>
-          Par {hole.par} · {hole.yards} yd
-        </p>
+        {!readOnly && (
+          <Link href={`/play?courseId=${encodeURIComponent(manifest.course.id)}`} prefetch={false}>
+            <Flag aria-hidden />
+            Play
+          </Link>
+        )}
       </div>
       <div
+        className={styles.mapBody}
         onTouchStart={(event) => {
           if (
             event.touches.length !== 1 ||
@@ -146,6 +202,12 @@ export function CourseTwinMobileOverhead({
       {!readOnly ? (
         <div className={styles.links}>
           <Link
+            href={`/play/${encodeURIComponent(manifest.course.id)}?mode=plan&hole=${hole.holeNumber}`}
+            prefetch={false}
+          >
+            Round plan
+          </Link>
+          <Link
             href={`/courses/strategy?courseId=${encodeURIComponent(manifest.course.id)}&hole=${hole.holeNumber}`}
             prefetch={false}
           >
@@ -161,7 +223,7 @@ export function CourseTwinMobileOverhead({
         <p>
           {replay && mode === "replay"
             ? replay.disclosure
-            : "Course geometry uses the reference tee. Estimated outlines are labelled in Plan; hazard comparisons cover mapped surfaces only."}
+            : "Course geometry uses the reference tee. We label estimated outlines in Plan and compare hazards only on mapped surfaces."}
         </p>
         <p>
           2D uses the saved reconstruction. Terrain-aware 3D simulation can produce different roll
@@ -179,30 +241,11 @@ export function CourseTwinMobileOverhead({
           </p>
         ))}
       </details>
-      <nav className={styles.navigation} aria-label="Hole navigation">
-        <button
-          disabled={holeIndex === 0}
-          onClick={() => navigate(manifest.holes[holeIndex - 1].holeNumber)}
-        >
-          <ChevronLeft aria-hidden />
-          Previous
-        </button>
-        <span>
-          {holeIndex + 1} / {manifest.holes.length}
-        </span>
-        <button
-          disabled={holeIndex === manifest.holes.length - 1}
-          onClick={() => navigate(manifest.holes[holeIndex + 1].holeNumber)}
-        >
-          Next
-          <ChevronRight aria-hidden />
-        </button>
-      </nav>
     </section>
   );
 }
 
-function HolePlayback({
+export function HolePlayback({
   manifest,
   holeIndex,
   shots,
@@ -233,7 +276,21 @@ function HolePlayback({
   }, []);
   const reduced = useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => true);
   const shot = shots[index];
-  const project = useMemo(() => overheadProjection(hole, shots), [hole, shots]);
+  const [solve, setSolver] = useState<MapFlightSolver | null>(null);
+  useEffect(() => {
+    if (!replayMode || !shots.length) return;
+    const controller = new AbortController();
+    void import("@/lib/course-twin-map-flight")
+      .then((module) => module.mapFlightEnvironment(manifest, hole.holeNumber, controller.signal))
+      .then((solver) => {
+        if (!controller.signal.aborted) setSolver(() => solver);
+      })
+      .catch(() => {
+        /* The saved polyline is available offline. */
+      });
+    return () => controller.abort();
+  }, [manifest, hole.holeNumber, shots.length, replayMode]);
+  const timeline = useMemo(() => (shot && solve ? solve(shot) : null), [shot, solve]);
   function selectShot(next: number) {
     if (!shots[next]) return;
     setPlaying(false);
@@ -250,7 +307,7 @@ function HolePlayback({
     let elapsed = progressRef.current;
     let published = last;
     const tick = (now: number) => {
-      elapsed = Math.min(1, elapsed + Math.min(100, now - last) / 4000);
+      elapsed = Math.min(1, elapsed + Math.min(100, now - last) / (timeline?.duration ?? 4000));
       last = now;
       if (now - published >= 1000 / 30 || elapsed === 1) {
         updateProgress(elapsed);
@@ -277,86 +334,19 @@ function HolePlayback({
       document.removeEventListener("visibilitychange", stop);
       motionPreference.removeEventListener("change", stopForMotionPreference);
     };
-  }, [playing, reduced, shot, updateProgress]);
-  const map = useMemo(
-    () => (
-      <g>
-        {manifest.features
-          .filter(
-            (feature) => feature.holeNumber === hole.holeNumber || feature.holeNumber === null,
-          )
-          .map((feature) => (
-            <path
-              key={feature.id}
-              d={feature.rings
-                .map((ring) => `M${ring.map((p) => project(p).join(",")).join("L")}Z`)
-                .join(" ")}
-              fillRule="evenodd"
-              className={styles[feature.type]}
-            />
-          ))}
-        <polyline
-          points={hole.centerline.map((p) => project(p).join(",")).join(" ")}
-          className={styles.centerline}
-        />
-        <circle cx={project(hole.tee)[0]} cy={project(hole.tee)[1]} r="4" className={styles.tee} />
-        <circle
-          cx={project(hole.green)[0]}
-          cy={project(hole.green)[1]}
-          r="5"
-          className={styles.greenMarker}
-        />
-      </g>
-    ),
-    [manifest.features, hole, project],
-  );
-  const ball = shot ? project(overheadReplayPosition(shot, progress)) : null;
+  }, [playing, reduced, shot, timeline, updateProgress]);
   return (
-    <>
-      <div className={styles.map}>
-        <p>
-          {replayMode ? "Derived placement · reconstructed flight" : "Mapped hole · reference tee"}
-        </p>
-        <svg
-          viewBox="0 0 320 360"
-          role="img"
-          aria-label={`Hole ${hole.holeNumber} overhead ${replayMode ? "replay" : "map"}`}
-        >
-          {map}
-          {shots.slice(0, index).map((s) => (
-            <polyline
-              key={s.id}
-              points={[
-                s.start,
-                s.carryEnd,
-                ...(s.rollProvenance === "reconstructed" ? [s.totalEnd] : []),
-              ]
-                .map((p) => project(p).join(","))
-                .join(" ")}
-              className={styles.completed}
-            />
-          ))}
-          {shot ? (
-            <>
-              <polyline
-                points={[shot.start, ...shot.trajectory, shot.carryEnd]
-                  .map((p) => project(p).join(","))
-                  .join(" ")}
-                className={styles.flight}
-              />
-              {shot.rollProvenance === "reconstructed" ? (
-                <polyline
-                  points={[shot.carryEnd, shot.totalEnd].map((p) => project(p).join(",")).join(" ")}
-                  className={styles.roll}
-                />
-              ) : null}
-            </>
-          ) : null}
-          {ball ? (
-            <circle data-replay-ball cx={ball[0]} cy={ball[1]} r="5" className={styles.ball} />
-          ) : null}
-        </svg>
-      </div>
+    <div className={styles.planLayout} data-overview={!replayMode || undefined}>
+      <CourseTwinHoleMap
+        manifest={manifest}
+        hole={hole}
+        shots={shots}
+        index={index}
+        progress={progress}
+        timeline={timeline}
+        replay={replayMode}
+        measure={!replayMode}
+      />
       {replayMode ? (
         shot ? (
           <section className={styles.playback} aria-label="Shot replay">
@@ -384,7 +374,7 @@ function HolePlayback({
               )}
             </div>
             <label className={styles.shotSelect}>
-              Shot on this hole
+              <span className="sr-only">Shot on this hole</span>
               <span className={styles.selectWrap}>
                 <select
                   aria-label="Replay shot"
@@ -459,6 +449,7 @@ function HolePlayback({
               </button>
             </div>
             <p className={styles.result}>
+              Reconstructed flight ·{" "}
               {shot.metrics.totalYd.value !== null
                 ? `${Math.round(shot.metrics.totalYd.value)} yd total · ${shot.metrics.totalYd.provenance}`
                 : "Total not recorded"}
@@ -481,7 +472,7 @@ function HolePlayback({
           </div>
         )
       ) : null}
-    </>
+    </div>
   );
 }
 function subscribeReducedMotion(listener: () => void) {

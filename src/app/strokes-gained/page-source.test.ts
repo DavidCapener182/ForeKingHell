@@ -116,10 +116,9 @@ describe("strokes gained desktop workbench", () => {
     expect(highlightBlock).toContain('<section className="grid items-start gap-4 md:grid-cols-2">');
     expect(highlightBlock).toContain("<DataPanel>");
     expect(highlightBlock).not.toContain("<DataPanel stretch>");
-    expect(highlightBlock).toContain('className="grid gap-2"');
-    expect(highlightBlock).toContain(
-      'className="mt-1 truncate text-sm leading-5 text-muted-foreground"',
-    );
+    expect(highlightBlock).toContain('className="grid grid-cols-1 gap-2"');
+    expect(highlightBlock).toContain("[overflow-wrap:anywhere]");
+    expect(highlightBlock).not.toContain("truncate");
     expect(highlightBlock).not.toContain("auto-rows-fr");
   });
 

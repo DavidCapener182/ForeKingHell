@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { partitionScenery, sceneryClearOfPlay, type SceneryInstance } from "./course-twin-scenery";
-import { buildTreeInstances, buildBushInstances } from "./course-twin-vegetation-placement";
+import {
+  buildTreeInstances,
+  buildBushInstances,
+  courseTwinHoleVegetation,
+  visibleCourseTwinTrees,
+  woodlandAt,
+} from "./course-twin-vegetation-placement";
 import { createCourseTwinTerrainSampler, decodeCourseTwinHeightmap } from "./course-twin-terrain";
 import type { CourseTwinManifest } from "./course-twin-contract";
 
@@ -29,6 +35,50 @@ describe("Blender scenery uses authoritative course placement", () => {
         }
       }
     });
+  it("prioritises the selected hole deterministically and keeps decorations clear of play", () => {
+    const manifest: CourseTwinManifest = JSON.parse(
+      readFileSync("src/generated/course-twins/aberystwyth-golf-course-v1.json", "utf8"),
+    );
+    const hole = manifest.holes[0];
+    const bounds = manifest.terrain.heightmap!.localBounds;
+    const ground = (x: number, z: number) => x / 1000 + z / 1000;
+    const args = [manifest.features, manifest.holes, hole, bounds, ground, false] as const;
+    const view = courseTwinHoleVegetation(...args);
+    expect(view).toEqual(courseTwinHoleVegetation(...args));
+    expect(view.trees.length).toBeGreaterThan(0);
+    expect(view.trees.length).toBeLessThanOrEqual(280);
+    for (const p of [...view.trees, ...view.bushes, ...view.grass]) {
+      expect(p.y).toBe(ground(p.x, p.z));
+      expect(sceneryClearOfPlay(p, manifest.features)).toBe(true);
+    }
+  });
+  it("preserves side trees while clearing the lens-to-tee sight line", () => {
+    const blocker: SceneryInstance = {
+      x: 0,
+      y: 0,
+      z: 20,
+      height: 15,
+      widthScale: 1,
+      tint: 0.5,
+      variant: 1,
+      rotation: 0,
+    };
+    const outside = { ...blocker, x: 25 };
+    const trees = [blocker, outside];
+    expect(visibleCourseTwinTrees(trees, [0, 15, 40], [0, 0, 0])).toEqual([outside]);
+    expect(visibleCourseTwinTrees(trees, [0, 60, 40], [0, 0, 0])).toEqual(trees);
+    expect(visibleCourseTwinTrees(trees, undefined, [0, 0, 0])).toBe(trees);
+  });
+  it("uses varied dark green patches only for optional foliage", () => {
+    const mask = { size: 3, pixels: new Uint8ClampedArray(36) };
+    for (let i = 0; i < 9; i++) mask.pixels.set([25, 47, 17, 255], i * 4);
+    expect(woodlandAt(mask, 0.5, 0.5)).toBe(false);
+    mask.pixels[17] = 63;
+    expect(woodlandAt(mask, 0.5, 0.5)).toBe(true);
+    expect(woodlandAt(mask, 0, 1)).toBe(false);
+    mask.pixels.fill(224);
+    expect(woodlandAt(mask, 0.5, 0.5)).toBe(false);
+  });
   it("partitions instances once, with bounded near and mid counts", () => {
     const points = Array.from(
       { length: 500 },

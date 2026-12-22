@@ -34,6 +34,7 @@ export function CourseTwinShowcase() {
   const [capability, setCapability] = useState(initialCapability);
 
   useEffect(() => {
+    if (!isVisible) return;
     const frame = window.requestAnimationFrame(() => {
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const connection = (navigator as Navigator & { connection?: unknown }).connection as
@@ -43,28 +44,31 @@ export function CourseTwinShowcase() {
         connection?.effectiveType === "slow-2g" ||
         connection?.effectiveType === "2g";
       const compactViewport = window.matchMedia("(max-width: 767px)").matches;
+      // A WebGL capability probe can start the GPU process. The compact
+      // illustration and the reduced-motion plan never need a context.
+      if (reducedMotion || compactViewport || lowPowerConnection) {
+        setCapability({
+          canLoad: false,
+          fallbackMode: reducedMotion ? "reduced-motion" : "data-saving",
+        });
+        return;
+      }
+
       const canvas = document.createElement("canvas");
-      const webglAvailable = Boolean(
+      const context =
         canvas.getContext("webgl2") ||
         canvas.getContext("webgl") ||
-        canvas.getContext("experimental-webgl"),
-      );
-
-      if (reducedMotion) {
-        setCapability({ canLoad: false, fallbackMode: "reduced-motion" });
-      } else if (compactViewport) {
-        setCapability({ canLoad: false, fallbackMode: "data-saving" });
-      } else if (lowPowerConnection) {
-        setCapability({ canLoad: false, fallbackMode: "data-saving" });
-      } else if (!webglAvailable) {
-        setCapability({ canLoad: false, fallbackMode: "unsupported" });
-      } else {
-        setCapability({ canLoad: true, fallbackMode: "approaching" });
-      }
+        canvas.getContext("experimental-webgl");
+      setCapability({
+        canLoad: Boolean(context),
+        fallbackMode: context ? "approaching" : "unsupported",
+      });
+      if (context && "getExtension" in context)
+        context.getExtension("WEBGL_lose_context")?.loseContext();
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [isVisible]);
 
   useEffect(() => {
     if (!requested || !isVisible || !capability.canLoad || Runtime) return;

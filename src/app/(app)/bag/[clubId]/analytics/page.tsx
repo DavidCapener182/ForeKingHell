@@ -162,7 +162,7 @@ async function ClubAnalyticsPage({ params }: PageProps) {
     <PageShell>
       <div className="flex items-center justify-between gap-4">
         <Button asChild variant="ghost" className="px-0">
-          <Link href={`/bag/${club.id}`} prefetch={false}>
+          <Link href={`/bag/${club.id}`} data-page-return prefetch={false}>
             <ArrowLeft className="size-4" />
             Club profile
           </Link>
@@ -227,9 +227,10 @@ async function ClubAnalyticsPage({ params }: PageProps) {
       >
         <div className="grid gap-4" data-desktop-club-analytics>
           <PageHeader
+            mobileArtwork="bag"
             eyebrow={<StatusPill tone="sky">Advanced club analytics</StatusPill>}
             title={`${clubName} analytics`}
-            description={`${brandModel}. Saved-shot analysis; stock metrics use the latest 50 qualifying shots.`}
+            description={`${brandModel}. Stock metrics use the latest 50 qualifying shots.`}
             actions={
               <Button
                 asChild
@@ -307,6 +308,7 @@ async function ClubAnalyticsPage({ params }: PageProps) {
                   </div>
 
                   <CompactReadoutGrid
+                    wrapText
                     columnsClassName="md:grid-cols-2"
                     items={analytics.insights.map((insight) => ({
                       label: insight.title,
@@ -1340,14 +1342,17 @@ function DistanceDistribution({ analytics, accent }: { analytics: ClubAnalytics;
   return (
     <div className="space-y-3">
       {values.map(([label, value]) => (
-        <div key={label} className="grid grid-cols-[82px_1fr_70px] items-center gap-3">
+        <div
+          key={label}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_minmax(0,1fr)_4.375rem]"
+        >
           <span className="text-sm text-muted-foreground">{label}</span>
-          <div className="h-3 overflow-hidden rounded-full bg-muted">
+          <div className="col-span-2 row-start-2 h-2.5 overflow-hidden rounded-full bg-muted sm:col-auto sm:row-auto sm:h-3">
             <div
               className="h-full rounded-full"
               style={{
                 width: `${((value ?? 0) / maxValue) * 100}%`,
-                background: label === "Recommended" ? "#111827" : accent,
+                background: label === "Recommended" ? "var(--foreground)" : accent,
               }}
             />
           </div>

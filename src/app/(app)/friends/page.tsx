@@ -3,8 +3,7 @@ import Link from "next/link";
 import { FriendInviteDialog } from "@/app/friends/friend-invite-dialog";
 import { FriendsTabs, type FriendsTab } from "@/app/friends/friends-tabs";
 import { PeopleDirectory, type PeopleDirectoryRow } from "@/app/friends/people-directory";
-import { PageShell } from "@/components/premium";
-import { Button } from "@/components/ui/button";
+import { PageHeader, PageShell } from "@/components/premium";
 import { getFriendsPageData, type SocialProfileSummary } from "@/lib/social";
 import { getSiteOrigin } from "@/lib/site-origin";
 
@@ -41,34 +40,30 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
   return (
     <PageShell>
       <div className="grid min-w-0 gap-4" data-friends-workspace>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button asChild variant="outline">
-            <Link href="/profile" prefetch={false}>
-              @{data.profile.username}
-            </Link>
-          </Button>
-        </div>
-
-        <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              People directory
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Friends</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-              {data.friends.length} connected · {data.outgoingRequests.length} requests sent.{" "}
+        <PageHeader
+          mobileArtwork="partners"
+          title="Friends"
+          description={
+            <>
+              <Link
+                className="inline-flex min-h-11 max-w-full items-center break-all font-medium underline underline-offset-4"
+                href="/profile"
+                prefetch={false}
+              >
+                @{data.profile.username}
+              </Link>
               {data.incomingRequests.length > 0 && (
                 <Link
-                  className="font-semibold underline underline-offset-4"
+                  className="flex min-h-11 items-center font-semibold underline underline-offset-4"
                   href="/friends?tab=incoming"
                 >
                   Review incoming requests ({data.incomingRequests.length})
                 </Link>
               )}
-            </p>
-          </div>
-          <FriendInviteDialog username={data.profile.username} profileUrl={profileUrl} />
-        </header>
+            </>
+          }
+          actions={<FriendInviteDialog username={data.profile.username} profileUrl={profileUrl} />}
+        />
 
         <FriendsTabs
           activeTab={activeTab}

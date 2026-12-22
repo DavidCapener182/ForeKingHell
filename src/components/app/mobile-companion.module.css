@@ -195,6 +195,7 @@
 .roundSetup label {
   display: grid;
   grid-template-columns: 4rem minmax(0, 1fr);
+  padding-block: clamp(0.125rem, 0.8svh, 0.5rem);
 }
 .roundSetup select,
 .roundSetup input {
@@ -318,6 +319,29 @@
   font-size: 0.875rem;
   color: var(--ios-secondary-label);
   line-height: 1.5;
+}
+.activeRound .courseHeading {
+  background: linear-gradient(112deg, #103c2c, #186343);
+}
+.activeRound :global([data-course-photo]) .courseHeading {
+  background: transparent;
+}
+.activeRound .courseHeading,
+:global([data-course-photo]) .courseHeading {
+  gap: 0.3rem;
+  align-content: end;
+  color: #fff;
+  text-shadow: 0 1px 6px #022015a6;
+  overflow-wrap: anywhere;
+}
+.activeRound .courseHeading p,
+:global([data-course-photo]) .courseHeading p {
+  color: #e9ffb6;
+  font-weight: 620;
+}
+.activeRound .courseHeading > span,
+:global([data-course-photo]) .courseHeading > span {
+  color: #ecf6ed;
 }
 .courseActions {
   display: grid;
@@ -516,14 +540,21 @@
 
 .activeRound {
   display: grid;
+  min-width: 0;
   gap: var(--mobile-space-compact);
-  padding-block: var(--mobile-space-standard);
+  padding: 0 1rem 0.5rem;
+  overflow: hidden;
+  border-radius: 1.375rem;
+  background: var(--mobile-surface);
+}
+.activeRound > :first-child {
+  margin-inline: -1rem;
 }
 .activeRoundMetrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
-  padding-block: 1.5rem;
+  padding-block: 0.625rem;
 }
 .activeRoundMetrics > div {
   display: grid;
@@ -586,4 +617,23 @@
 }
 .reviewBrief .focusEvidence span > span {
   display: none;
+}
+
+@media (max-width: 359px), (max-height: 680px) {
+  .courseHeading {
+    padding: 0.75rem;
+  }
+  .courseHeading h2 {
+    font-size: 1.375rem;
+  }
+  .courseHeading > span {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+}
+
+@media (max-height: 680px) {
+  .roundSetup label {
+    padding-block: 0.0625rem;
+  }
 }

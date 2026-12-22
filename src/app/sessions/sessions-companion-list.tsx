@@ -125,15 +125,20 @@ export function SessionsCompanionHistory({
                 </span>
               </h2>
               {grouped.map((session) => (
-                <div key={session.id} className="grid gap-2 border-b pb-3 last:border-b-0">
+                <div
+                  key={session.id}
+                  className={`grid min-w-0 rounded-2xl border bg-card ${session.id === focused?.id ? "border-primary/40" : "border-border"}`}
+                >
                   <Link
                     data-session-id={session.id}
                     data-session-focused={session.id === focused?.id ? "true" : undefined}
                     href={session.isRound ? `/rounds/${session.id}` : `/sessions/${session.id}`}
-                    className={`grid gap-3 rounded-2xl border bg-card p-4 active:bg-secondary ${session.id === focused?.id ? "border-primary/40" : "border-border"}`}
+                    className="grid min-w-0 gap-2.5 rounded-t-2xl p-4 [overflow-wrap:anywhere] active:bg-secondary"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <span
+                        className={`grid size-10 shrink-0 place-items-center rounded-xl ${session.isRound ? "bg-primary/10 text-primary" : "bg-sky-500/10 text-sky-800 dark:text-sky-300"}`}
+                      >
                         {session.isRound ? (
                           <Flag className="size-5" aria-hidden />
                         ) : (
@@ -158,21 +163,21 @@ export function SessionsCompanionHistory({
                       </p>
                     ) : null}
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <strong className="text-xl font-semibold tabular-nums">
+                      <strong className="text-xl font-semibold tracking-tight tabular-nums">
                         {session.isRound
                           ? (session.roundScoreLabel ?? session.resultLabel)
                           : `${session.shotCount} shots`}
                       </strong>
                       <span className="text-xs text-muted-foreground">
-                        {session.clubs.length} clubs · {session.evidenceConfidence.toLowerCase()}{" "}
-                        confidence
+                        {session.clubs.length} {session.clubs.length === 1 ? "club" : "clubs"} ·{" "}
+                        {session.evidenceConfidence.toLowerCase()} confidence
                       </span>
                     </div>
                     {session.clubsLabel !== session.title ? (
                       <p className="text-sm text-muted-foreground">{session.clubsLabel}</p>
                     ) : null}
                     {session.verdict !== "Measured review ready" || session.planLinked ? (
-                      <p className="border-t border-border pt-2 text-sm">
+                      <p className="text-[13px] font-medium text-primary">
                         {session.verdict}
                         {session.planLinked ? " · Practice plan linked" : ""}
                       </p>

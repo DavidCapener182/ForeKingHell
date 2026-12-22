@@ -343,6 +343,7 @@ test.describe("public landing responsive and Course Twin verification", () => {
             contextId === "webgl" ||
             contextId === "experimental-webgl"
           ) {
+            document.documentElement.dataset.webglProbed = "true";
             return null;
           }
           return Reflect.apply(originalGetContext, this, [contextId, ...args]);
@@ -359,6 +360,15 @@ test.describe("public landing responsive and Course Twin verification", () => {
         .getByRole("dialog", { name: "Course Twin example plan" })
         .locator("[data-course-twin-fallback]"),
     ).toBeVisible();
+    await expect(section.locator("[data-course-twin-runtime]")).toHaveCount(0);
+    await expect(section.locator('[data-fallback-mode="data-saving"]')).toBeAttached();
+    await expect(page.locator("html")).not.toHaveAttribute("data-webgl-probed", "true");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.locator('[data-fallback-mode="unsupported"]')).toBeAttached();
+    await expect(page.locator("html")).toHaveAttribute("data-webgl-probed", "true");
     await expect(section.locator("[data-course-twin-runtime]")).toHaveCount(0);
   });
 });

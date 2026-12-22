@@ -48,23 +48,34 @@ export function MarketingMobileMenu({
           </span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className={styles.mobileSheet} showCloseButton={false}>
+      <SheetContent
+        data-public-menu
+        side="right"
+        className={styles.mobileSheet}
+        showCloseButton={false}
+      >
         <SheetDescription className="sr-only">
           Navigate the LM World Tour product pages, sign in or join the beta.
         </SheetDescription>
         <div className={styles.mobileSheetTop}>
           <SheetTitle className={styles.mobileSheetTitle}>{BRAND_NAME}</SheetTitle>
           <SheetClose asChild>
-            <Button variant="ghost" size="icon" aria-label="Close navigation">
+            <Button variant="ghost" size="icon" className="size-11" aria-label="Close navigation">
               <span className={styles.closeGlyph} aria-hidden>
                 ×
               </span>
             </Button>
           </SheetClose>
         </div>
-        <label className="grid gap-2 px-4 text-sm">
+        <label className="grid shrink-0 gap-1.5 text-sm">
           Find a page or section
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Input
+            inputMode="search"
+            enterKeyHint="search"
+            className="min-h-11 text-base text-foreground bg-background"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
         </label>
         <nav className={styles.mobileLinks} aria-label="Public product navigation">
           {shown.map(([label, href]) => (

@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { localCourseTwinMetadataByCourseId } from "@/generated/course-twins/local-catalogue";
+import previews from "./scene-previews.json";
 
 const source = readFileSync(join(process.cwd(), "src/app/(app)/course-twins/page.tsx"), "utf8");
 const catalogueSource = readFileSync(
@@ -9,6 +12,27 @@ const catalogueSource = readFileSync(
 );
 
 describe("Course Twin catalogue page", () => {
+  it("pairs each bundled 3D preview with its own course and an available hole", async () => {
+    const entries = Object.entries(previews);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [id, preview] of entries) {
+      const course = localCourseTwinMetadataByCourseId[id];
+      expect(course?.previewImageUrl).toBe(`/course-twins/${preview.file}-v1/imagery.jpg`);
+      expect(preview.hole).toBeGreaterThan(0);
+      expect(preview.hole).toBeLessThanOrEqual(course.mappedHoles);
+      const asset = join(
+        process.cwd(),
+        "public/course-twins/common/previews",
+        preview.file + ".webp",
+      );
+      expect(statSync(asset).size).toBeLessThan(100 * 1024);
+      expect(await sharp(asset).metadata()).toMatchObject({
+        format: "webp",
+        width: 896,
+        height: 420,
+      });
+    }
+  });
   it("gives generated courses a first-class golfer-facing destination", () => {
     expect(source).toContain("listAvailableCourseTwins(userId)");
     expect(source).toContain('title="Course Twin"');
@@ -24,7 +48,14 @@ describe("Course Twin catalogue page", () => {
   });
 
   it("shares a responsive catalogue with accuracy warnings and a disclosed 2D fallback", () => {
-    expect(catalogueSource).toContain("grid gap-3 md:grid-cols-2 xl:grid-cols-3");
+    const styles = readFileSync(
+      join(process.cwd(), "src/app/course-twins/course-twin-catalogue.module.css"),
+      "utf8",
+    );
+    expect(catalogueSource).toContain("styles.courses");
+    expect(styles).toMatch(/repeat\(auto-(?:fit|fill), minmax\(min\(100%, 20rem\), 1fr\)\)/);
+    expect(catalogueSource).toContain("href={`/play/${twin.courseId}?quality=2d`}");
+    expect(catalogueSource).toContain("object-contain");
     expect(catalogueSource).toContain("{twin.warning}");
     expect(catalogueSource).toContain("Course details and 2D fallback");
     expect(catalogueSource).toContain("<details");

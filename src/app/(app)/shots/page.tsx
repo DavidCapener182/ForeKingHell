@@ -214,7 +214,9 @@ export default async function ShotsPage({ searchParams }: { searchParams: Search
     <PageShell contentClassName="gap-4 lg:gap-4">
       <PageHeader
         title="Shots"
-        description={`${integerFormatter.format(totalFilteredShots)} matching shots out of ${integerFormatter.format(stats.shotCount)} saved. Select a shot to see its measurements.`}
+        mobileArtwork="range"
+        compactMobileSummary
+        description={`${integerFormatter.format(totalFilteredShots)} matching ${totalFilteredShots === 1 ? "shot" : "shots"}`}
         actions={
           <Button asChild>
             <Link href="/import">

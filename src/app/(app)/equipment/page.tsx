@@ -160,8 +160,9 @@ export default async function EquipmentPage({ searchParams }: EquipmentPageProps
 
         <PageHeader
           eyebrow={<StatusPill tone="sky">Equipment centre</StatusPill>}
+          mobileArtwork="fitting"
           title="Equipment"
-          description="Check what’s in the bag, record a setup change and compare shots before and after."
+          description="Track your setup and compare shots before and after a change."
           actions={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
@@ -545,7 +546,7 @@ function CurrentBagScorePanel({ intelligence }: { intelligence: EquipmentIntelli
             {intelligence.bagFitScore}%
           </p>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{intelligence.fitDetail}</p>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.75rem),1fr))] gap-2 text-sm">
             <DataPair label="Confidence" value={`${intelligence.averageConfidence}%`} />
             <DataPair label="Trusted clubs" value={intelligence.trustedCount.toString()} />
           </div>
@@ -645,7 +646,7 @@ function ClubIntelligenceSection({ profiles }: { profiles: ClubProfile[] }) {
                     </div>
                     <StatusPill tone={profile.statusTone}>{profile.statusLabel}</StatusPill>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.75rem),1fr))] gap-2 text-sm">
                     <DataPair label="Carry" value={profile.carryLabel} />
                     <DataPair label="Confidence" value={`${profile.confidence}%`} />
                   </div>

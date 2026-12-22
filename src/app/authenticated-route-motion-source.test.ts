@@ -109,8 +109,14 @@ describe("authenticated route and feedback motion", () => {
     expect(courseTwinSource).toContain("const playbackRef = useRef(0)");
     expect(courseTwinSource).toContain("element.style.transform = `scaleX(${normalizedPlayback})`");
     expect(courseTwinSource).toContain("<PlaybackProgress");
-    expect(courseTwinSource).toContain("function ReplayBall(");
-    expect(courseTwinSource).toContain("useFrame(() => {");
+    const ball = source("src/app/play/[courseId]/course-twin-ball.tsx").split(
+      "export function CourseTwinBall(",
+    )[1];
+    expect(courseTwinSource).toContain("<CourseTwinBall");
+    expect(ball).toContain("useFrame(");
+    expect(ball).toContain("sampleCourseTwinSimulation(shot.simulation, shot.playback.current)");
+    expect(ball).toContain("ball.position.set(");
+    expect(ball).not.toContain("useState(");
 
     const playbackEffect =
       courseTwinSource.match(

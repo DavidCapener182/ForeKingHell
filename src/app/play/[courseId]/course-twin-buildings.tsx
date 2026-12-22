@@ -1,4 +1,5 @@
 "use client";
+import { coursePerspective } from "./course-twin-atmosphere";
 
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
@@ -314,6 +315,7 @@ export function CourseTwinBuildings({ context }: { context: CourseContext | null
         side={THREE.DoubleSide}
         customProgramCacheKey={() => "course-masonry-v1"}
         onBeforeCompile={(shader) => {
+          coursePerspective(shader);
           const varyings = "varying vec3 vMasonry;\n";
           shader.vertexShader =
             varyings +

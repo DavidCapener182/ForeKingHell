@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { ArrowLeft, Cuboid, Flag, MapPinned, RotateCcw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Component, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -11,22 +12,27 @@ import {
   courseTwinRenderQuality,
   type CourseTwinRenderQuality,
 } from "@/lib/course-twin-performance";
-import { Button } from "@/components/ui/button";
 
-import mobileStyles from "./course-twin-mobile.module.css";
-import { CourseTwinMobileOverhead } from "./course-twin-mobile-overhead";
+import styles from "./course-twin-overhead.module.css";
+import { CourseTwinHoleMap } from "./course-twin-hole-map";
+import { CourseTwinMobileOverhead, HolePlayback } from "./course-twin-mobile-overhead";
 
 const CourseTwinScene = dynamic(
   () => import("./course-twin-scene").then((module) => module.CourseTwinScene),
   {
     ssr: false,
-    loading: () => (
-      <div className="grid min-h-[560px] place-items-center bg-[#07150e] text-sm text-emerald-100">
-        <p role="status">Preparing the Course Twin renderer…</p>
-      </div>
-    ),
+    loading: CourseTwinLoading,
   },
 );
+
+function CourseTwinLoading() {
+  return (
+    <div className={styles.loading} role="status">
+      <Flag aria-hidden />
+      <p>Preparing Course Twin…</p>
+    </div>
+  );
+}
 
 export function CourseTwinRuntime({
   manifest,
@@ -42,50 +48,38 @@ export function CourseTwinRuntime({
   readOnly?: boolean;
   tournamentId?: string | null;
   tournamentRoundNumber?: number | null;
-  initialMode?: "strategy" | "replay";
+  initialMode?: "strategy" | "replay" | "play";
   initialHoleNumber?: number;
 }) {
-  const detectedRenderQuality = useSyncExternalStore(
+  const renderQuality = useSyncExternalStore<CourseTwinRenderQuality | null>(
     subscribeToStaticDeviceSignals,
     readBrowserRenderQuality,
     readServerRenderQuality,
   );
-  const [renderQualityOverride, setRenderQualityOverride] =
-    useState<CourseTwinRenderQuality | null>(null);
-  const renderQuality = renderQualityOverride ?? detectedRenderQuality;
   const compact = useSyncExternalStore(subscribeCompactViewport, readCompactViewport, () => false);
 
+  if (renderQuality === null) return <CourseTwinLoading />;
+  const MapView = compact ? CourseTwinMobileOverhead : CourseTwinLowPowerFallback;
+  const mapProps = {
+    manifest,
+    replay,
+    readOnly,
+    initialMode: initialMode === "play" ? undefined : initialMode,
+    initialHoleNumber,
+  };
   if (renderQuality === "fallback") {
-    if (compact)
-      return (
-        <CourseTwinMobileOverhead
-          manifest={manifest}
-          replay={replay}
-          readOnly={readOnly}
-          initialMode={initialMode}
-          initialHoleNumber={initialHoleNumber}
-          rendererUnavailable={webGlAvailable === false}
-          onEnable3d={
-            webGlAvailable === false
-              ? undefined
-              : () => {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("quality", "balanced");
-                  window.location.assign(url);
-                }
-          }
-        />
-      );
     return (
-      <CourseTwinLowPowerFallback
-        manifest={manifest}
-        replay={replay}
-        initialHoleNumber={initialHoleNumber}
+      <MapView
+        {...mapProps}
         rendererUnavailable={webGlAvailable === false}
         onEnable3d={
           webGlAvailable === false
             ? undefined
-            : () => setRenderQualityOverride(canCreateWebGlContext() ? "balanced" : "fallback")
+            : () => {
+                const url = new URL(window.location.href);
+                url.searchParams.set("quality", "balanced");
+                window.location.assign(url);
+              }
         }
       />
     );
@@ -95,25 +89,7 @@ export function CourseTwinRuntime({
     <CourseTwinRendererBoundary
       key={`${manifest.course.id}:${renderQuality}`}
       fallback={
-        compact ? (
-          <CourseTwinMobileOverhead
-            manifest={manifest}
-            replay={replay}
-            readOnly={readOnly}
-            initialMode={initialMode}
-            initialHoleNumber={initialHoleNumber}
-            rendererUnavailable
-            onEnable3d={() => window.location.reload()}
-          />
-        ) : (
-          <CourseTwinLowPowerFallback
-            manifest={manifest}
-            replay={replay}
-            initialHoleNumber={initialHoleNumber}
-            rendererUnavailable
-            onEnable3d={() => window.location.reload()}
-          />
-        )
+        <MapView {...mapProps} rendererUnavailable onEnable3d={() => window.location.reload()} />
       }
     >
       <CourseTwinScene
@@ -176,20 +152,24 @@ function canCreateWebGlContext() {
   return webGlAvailable;
 }
 
-function readServerRenderQuality(): CourseTwinRenderQuality {
-  // Do not request the 3D chunk before the browser can choose its quality tier.
-  return "fallback";
+function readServerRenderQuality() {
+  // Wait for device capabilities before loading either view.
+  return null;
 }
 
 function CourseTwinLowPowerFallback({
   manifest,
   replay,
+  readOnly,
+  initialMode,
   initialHoleNumber,
   onEnable3d,
   rendererUnavailable = false,
 }: {
   manifest: CourseTwinManifest;
   replay: CourseTwinReplayDocument | null;
+  readOnly: boolean;
+  initialMode?: "strategy" | "replay";
   initialHoleNumber?: number;
   onEnable3d?: () => void;
   rendererUnavailable?: boolean;
@@ -209,166 +189,238 @@ function CourseTwinLowPowerFallback({
     ...(selectedHole ? { hole: String(selectedHole.holeNumber) } : {}),
     ...(query.get("teeSetId") ? { teeSetId: query.get("teeSetId")! } : {}),
   });
-  const bounds = manifest.terrain.heightmap?.localBounds ?? manifest.bounds;
-  const width = Math.max(1, bounds.maxX - bounds.minX);
-  const height = Math.max(1, bounds.maxZ - bounds.minZ);
-  const project = ([x, , z]: [number, number, number]) =>
-    `${((x - bounds.minX) / width) * 1000},${((z - bounds.minZ) / height) * 700}`;
-
+  const replayMode = (query.get("mode") ?? initialMode) === "replay" && Boolean(replay);
+  function changeView(hole: number, watch = replayMode) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("hole", String(hole));
+    url.searchParams.set("mode", watch ? "replay" : "strategy");
+    if (hole !== selectedHole?.holeNumber || !watch) url.searchParams.delete("shot");
+    window.history.replaceState(null, "", url);
+  }
   return (
     <section
       data-course-twin-low-power-fallback
       aria-labelledby="course-twin-fallback-title"
-      className={`${mobileStyles.fallback} grid content-start gap-5 bg-[#07150e] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white lg:h-auto lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(0,1fr)_22rem] lg:p-6`}
+      className={styles.desktop}
+      data-mobile-preserve-dark
     >
-      <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#10271a]">
-        <div className="border-b border-white/10 p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200/70">
-            2D Course Twin · low-power mode
-          </p>
-          <h1 id="course-twin-fallback-title" className="mt-1 text-2xl font-bold">
-            {manifest.course.name}
-          </h1>
-          <p className="mt-1 text-sm text-emerald-50/70">
-            The mapped hole plan remains available without loading the animated 3D renderer.
-          </p>
-          {rendererUnavailable ? <p role="status">3D is unavailable on this device.</p> : null}
+      <header className={styles.desktopHeader}>
+        {!readOnly && (
+          <Link href="/course-twins" prefetch={false}>
+            <ArrowLeft aria-hidden />
+            Course Twin
+          </Link>
+        )}
+        <div>
+          <h1 id="course-twin-fallback-title">{manifest.course.name}</h1>
+          <p>2D Course Twin · Low-power mode</p>
         </div>
-        <svg
-          viewBox="0 0 1000 700"
-          role="img"
-          aria-label={`Overhead course plan showing ${manifest.holes.length} mapped holes`}
-          className="aspect-[10/7] w-full bg-[#173b25]"
-        >
-          <rect width="1000" height="700" fill="#173b25" />
-          {manifest.holes.map((hole) => (
-            <g key={hole.holeNumber}>
+        {onEnable3d && (
+          <button type="button" className={styles.save} onClick={onEnable3d}>
+            <Cuboid aria-hidden />
+            {rendererUnavailable ? "Retry 3D" : "Try balanced 3D"}
+          </button>
+        )}
+      </header>
+      {rendererUnavailable ? <p role="status">3D is unavailable on this device.</p> : null}
+      <div className={styles.desktopColumns}>
+        <div>
+          {selectedHole ? (
+            <>
+              <div className={styles.desktopTitle}>
+                <h2>Hole {selectedHole.holeNumber}</h2>
+                <p>
+                  Par {selectedHole.par} · {selectedHole.yards} yd
+                </p>
+                {replay && (
+                  <div
+                    className={styles.modes}
+                    role="group"
+                    aria-label="Course Twin mode"
+                    data-read-only
+                  >
+                    <button
+                      aria-pressed={!replayMode}
+                      onClick={() => changeView(selectedHole.holeNumber, false)}
+                    >
+                      <MapPinned aria-hidden />
+                      Map
+                    </button>
+                    <button
+                      aria-pressed={replayMode}
+                      onClick={() => changeView(selectedHole.holeNumber, true)}
+                    >
+                      <RotateCcw aria-hidden />
+                      Replay
+                    </button>
+                  </div>
+                )}
+              </div>
+              {replayMode ? (
+                <HolePlayback
+                  key={selectedHole.holeNumber}
+                  manifest={manifest}
+                  holeIndex={manifest.holes.indexOf(selectedHole)}
+                  shots={selectedShots}
+                  replay={replay}
+                  replayMode
+                  initialShotId={query.get("shot")}
+                />
+              ) : (
+                <CourseTwinHoleMap
+                  key={selectedHole.holeNumber}
+                  manifest={manifest}
+                  hole={selectedHole}
+                />
+              )}
+            </>
+          ) : (
+            <p role="status">No mapped holes are available.</p>
+          )}
+        </div>
+        <aside className={styles.holeList}>
+          <CourseOverview manifest={manifest} current={selectedHole?.holeNumber} />
+          <label>
+            Find hole, par or yardage
+            <input
+              type="search"
+              placeholder="Hole, par or yards"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <span className="sr-only" role="status">
+            {visibleHoles.length} of {manifest.holes.length} holes · selected hole{" "}
+            {selectedHole?.holeNumber ?? "unavailable"}
+          </span>
+          {visibleHoles.length ? (
+            <ol aria-label="Course holes">
+              {visibleHoles.map((hole) => (
+                <li key={hole.holeNumber}>
+                  <button
+                    type="button"
+                    aria-label={`Hole ${hole.holeNumber}`}
+                    aria-pressed={hole === selectedHole}
+                    onClick={() => changeView(hole.holeNumber)}
+                  >
+                    <strong>{hole.holeNumber}</strong>
+                    <span>
+                      Par {hole.par} · {hole.yards} yd
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <button type="button" onClick={() => setSearch("")}>
+              Clear hole search
+            </button>
+          )}
+          <details className={styles.detail}>
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">
+              Selected-hole replay and mapping evidence
+            </summary>
+            <p>{replay?.disclosure ?? "No measured replay session selected."}</p>
+            {selectedShots.length ? (
+              selectedShots.map((shot) => (
+                <div key={shot.id} className="border-t border-white/15 py-3">
+                  <p>
+                    {shot.clubType} · shot {shot.holeShotNumber ?? "unrecorded"}
+                  </p>
+                  <p>
+                    Carry ·{" "}
+                    {shot.metrics.carryYd.value == null
+                      ? "unavailable"
+                      : shot.metrics.carryYd.value + " yd"}{" "}
+                    · {shot.metrics.carryYd.provenance}
+                  </p>
+                  <p>
+                    Total ·{" "}
+                    {shot.metrics.totalYd.value == null
+                      ? "unavailable"
+                      : shot.metrics.totalYd.value + " yd"}{" "}
+                    · {shot.metrics.totalYd.provenance}
+                  </p>
+                  <p>
+                    Placement {shot.placementProvenance} · trajectory {shot.trajectoryProvenance}.
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p>No measured shots on the selected hole.</p>
+            )}
+            {manifest.quality.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+            <p>Reconstruction uses the course reference tee regardless of your scoring tee.</p>
+            {manifest.attribution.map((source) => (
+              <p key={source.url}>
+                <a className="underline" href={source.url} target="_blank" rel="noreferrer">
+                  {source.label}
+                </a>{" "}
+                · {source.licence}
+              </p>
+            ))}
+          </details>
+          {!readOnly && (
+            <div className={styles.links}>
+              <Link href={`/courses/strategy?${strategyQuery}`} prefetch={false}>
+                Open Strategy map
+              </Link>
+              <Link
+                href={`/play/${manifest.course.id}?mode=plan&hole=${selectedHole?.holeNumber ?? 1}`}
+                prefetch={false}
+              >
+                Round plan
+              </Link>
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function CourseOverview({ manifest, current }: { manifest: CourseTwinManifest; current?: number }) {
+  const points = manifest.holes.flatMap((hole) => [hole.tee, ...hole.centerline, hole.green]);
+  if (!points.length) return null;
+  const xs = points.map((p) => p[0]),
+    zs = points.map((p) => p[2]);
+  const left = Math.min(...xs),
+    right = Math.max(...xs),
+    top = Math.min(...zs),
+    bottom = Math.max(...zs);
+  const scale = Math.min(282 / Math.max(1, right - left), 106 / Math.max(1, bottom - top));
+  const project = ([x, , z]: [number, number, number]) => [
+    160 + (x - (left + right) / 2) * scale,
+    65 + (z - (top + bottom) / 2) * scale,
+  ];
+  return (
+    <svg
+      viewBox="0 0 320 130"
+      className={styles.overview}
+      role="img"
+      aria-label={`Overhead course plan showing ${manifest.holes.length} mapped holes`}
+    >
+      {[...manifest.holes]
+        .sort((a, b) => Number(a.holeNumber === current) - Number(b.holeNumber === current))
+        .map((hole) => {
+          const active = hole.holeNumber === current;
+          const [cx, cy] = project(hole.green);
+          return (
+            <g key={hole.holeNumber} color={active ? "#e7ff79" : "#96c8a7"}>
               <polyline
-                points={hole.centerline.map(project).join(" ")}
+                points={hole.centerline.map((p) => project(p).join(",")).join(" ")}
                 fill="none"
-                stroke={hole.holeNumber === selectedHole?.holeNumber ? "#e7ff6a" : "#b9e59f"}
-                strokeWidth="7"
+                stroke="currentColor"
+                strokeWidth={active ? 3 : 1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.88"
               />
-              <circle
-                cx={Number(project(hole.green).split(",")[0])}
-                cy={Number(project(hole.green).split(",")[1])}
-                r="10"
-                fill="#e7ff6a"
-              />
+              <circle cx={cx} cy={cy} r={active ? 4 : 2.5} fill="currentColor" />
             </g>
-          ))}
-        </svg>
-      </div>
-      <aside className="grid content-start gap-4 rounded-2xl border border-white/15 bg-white/5 p-4">
-        <div>
-          <h2 className="font-semibold">Accessible hole plan</h2>
-          <p className="mt-1 text-sm text-emerald-50/70">
-            Hole, par and measured distance remain readable in this mode.
-          </p>
-        </div>
-        <label className="grid gap-2 text-sm">
-          Find hole, par or yardage
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="min-h-11 rounded-lg border border-white/20 bg-black/20 px-3"
-          />
-        </label>
-        <p role="status" className="text-sm">
-          {visibleHoles.length} of {manifest.holes.length} holes · selected hole{" "}
-          {selectedHole?.holeNumber ?? "unavailable"}
-        </p>
-        {!visibleHoles.length ? (
-          <Button variant="outline" className="min-h-11" onClick={() => setSearch("")}>
-            Clear hole search
-          </Button>
-        ) : null}
-        <ol className="grid max-h-[48dvh] gap-2 overflow-y-auto" aria-label="Course holes">
-          {visibleHoles.map((hole) => (
-            <li
-              key={hole.holeNumber}
-              className="flex min-h-11 items-center justify-between rounded-xl border border-white/10 px-3 py-2"
-            >
-              <button
-                type="button"
-                className="min-h-11 text-left font-semibold"
-                aria-pressed={hole.holeNumber === selectedHole?.holeNumber}
-                onClick={() => {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("hole", String(hole.holeNumber));
-                  url.searchParams.delete("shot");
-                  window.history.replaceState(window.history.state, "", url);
-                }}
-              >
-                Hole {hole.holeNumber}
-              </button>
-              <span className="text-sm text-emerald-50/70">
-                Par {hole.par} · {hole.yards} yd
-              </span>
-            </li>
-          ))}
-        </ol>
-        <details className="text-sm">
-          <summary className="min-h-11 cursor-pointer content-center font-semibold">
-            Selected-hole replay and mapping evidence
-          </summary>
-          <p>
-            {replay?.disclosure ??
-              "No measured replay session selected. This is a mapped hole plan, not a saved virtual round."}
-          </p>
-          {selectedShots.length ? (
-            selectedShots.map((shot) => (
-              <div key={shot.id} className="border-t border-white/15 py-3">
-                <p>
-                  {shot.clubType} · shot {shot.holeShotNumber ?? "unrecorded"}
-                </p>
-                <p>
-                  Carry: {shot.metrics.carryYd.value ?? "unavailable"} yd ·{" "}
-                  {shot.metrics.carryYd.provenance}
-                </p>
-                <p>
-                  Total: {shot.metrics.totalYd.value ?? "unavailable"} yd ·{" "}
-                  {shot.metrics.totalYd.provenance}
-                </p>
-                <p>
-                  Placement {shot.placementProvenance}; trajectory {shot.trajectoryProvenance}.
-                </p>
-              </div>
-            ))
-          ) : (
-            <p>No measured shots on the selected hole.</p>
-          )}
-          {manifest.quality.warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-          <p>
-            Geometry uses the package reference tee; a selected scoring tee does not change this
-            reconstruction.
-          </p>
-          {manifest.attribution.map((source) => (
-            <p key={source.url}>
-              <a className="underline" href={source.url} target="_blank" rel="noreferrer">
-                {source.label}
-              </a>{" "}
-              · {source.licence}
-            </p>
-          ))}
-        </details>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-          <Button asChild className="min-h-11">
-            <Link href={`/courses/strategy?${strategyQuery}`}>Open Strategy map</Link>
-          </Button>
-          {onEnable3d ? (
-            <Button type="button" variant="outline" className="min-h-11" onClick={onEnable3d}>
-              Try balanced 3D
-            </Button>
-          ) : null}
-        </div>
-      </aside>
-    </section>
+          );
+        })}
+    </svg>
   );
 }

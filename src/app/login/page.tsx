@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import { LockKeyhole, ShieldCheck } from "lucide-react";
 
@@ -11,6 +11,23 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BRAND_NAME } from "@/lib/brand";
 import { getOptionalCurrentUserId } from "@/lib/current-user";
 import { safeNextPath } from "@/lib/safe-next-path";
+
+const { props: welcomeArt } = getImageProps({
+  src: "/assets/landing/promise-walk.avif",
+  alt: "",
+  width: 1672,
+  height: 941,
+  sizes: "100vw",
+  loading: "eager",
+  fetchPriority: "high",
+});
+const { props: desktopArt } = getImageProps({
+  src: "/assets/landing/final-green-desktop.avif",
+  alt: "",
+  width: 1825,
+  height: 862,
+  sizes: "100vw",
+});
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -33,18 +50,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       className="ios-public-auth relative isolate overflow-hidden bg-[var(--ios-background)] px-0 py-0 pb-0 font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text','Helvetica_Neue',Arial,sans-serif] text-[var(--ios-label)] sm:px-0 sm:pb-0 sm:pt-0 lg:bg-[#07110B] lg:px-0 lg:font-[var(--font-ui-source)] lg:text-white"
       contentClassName="relative min-h-[100svh] w-full !max-w-none gap-0 overflow-hidden lg:min-h-screen lg:w-screen"
     >
-      <div className="-z-20 hidden absolute inset-0 overflow-hidden lg:block">
-        <Image
-          src="/assets/landing/final-green-desktop.avif"
-          alt=""
-          fill
-          loading="eager"
-          fetchPriority="high"
-          sizes="(max-width: 1023px) 1px, 100vw"
-          className="object-cover object-center"
-        />
-        <div className={styles.shade} />
-      </div>
       <div className="grid min-h-[100svh] w-full min-w-0 content-start gap-5 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:min-h-screen lg:grid-cols-[minmax(0,1fr)_460px] lg:content-normal lg:items-center lg:gap-10 lg:px-[5vw] lg:py-6">
         <header className={styles.intro}>
           <Link href="/" className={styles.brand} aria-label={`${BRAND_NAME} home`}>
@@ -73,7 +78,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           className={`${styles.panel} min-w-0 rounded-3xl bg-[var(--ios-grouped-surface)] p-5 text-[var(--ios-label)] sm:p-7 lg:bg-white lg:text-slate-950 lg:shadow-2xl`}
           aria-label="Sign in options"
         >
-          <div className="mb-5">
+          <div className={`${styles.welcome} mb-5`}>
+            <picture className={styles.welcomePhoto}>
+              <source
+                media="(min-width: 1024px)"
+                srcSet={desktopArt.srcSet ?? desktopArt.src}
+                sizes={desktopArt.sizes}
+              />
+              <img {...welcomeArt} alt="" />
+            </picture>
             <h1 className="text-[2.125rem] font-bold leading-tight tracking-[-0.035em]">
               {joining ? "Join the beta" : "Sign in or join"}
             </h1>

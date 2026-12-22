@@ -63,12 +63,12 @@ async function CoursesPageContent({
 
   return (
     <PageShell contentClassName="gap-5 lg:gap-6">
-      <header className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-3xl">
+      <header className="flex flex-wrap items-end justify-between gap-3 sm:border-b sm:border-border/70 sm:pb-5">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
             Course library
           </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight tracking-tight text-foreground text-balance sm:text-4xl">
             Find your next course
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
@@ -77,10 +77,12 @@ async function CoursesPageContent({
             Course Twin
           </p>
         </div>
-        <Button asChild className="min-h-11 w-full sm:w-auto">
+        <Button asChild className="min-h-11 max-sm:px-3">
           <Link href="/courses/new">
             <Plus className="size-4" aria-hidden />
-            Add course
+            <span>
+              Add<span className="max-sm:sr-only"> course</span>
+            </span>
           </Link>
         </Button>
       </header>

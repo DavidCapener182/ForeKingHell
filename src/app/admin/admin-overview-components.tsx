@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,26 +17,29 @@ export type OperationalStatusItem = {
 
 export function OperationalStatusStrip({ items }: { items: OperationalStatusItem[] }) {
   return (
-    <div className="grid overflow-hidden rounded-lg border border-border bg-background md:grid-cols-5">
+    <div className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-5">
       {items.map((item) => (
         <div
           key={item.label}
-          className="min-w-0 border-b border-border px-3 py-3 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0"
+          className="relative flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-border px-3 py-3 last:border-b-0 max-lg:has-[a]:pr-9 focus-within:bg-muted lg:block lg:border-b-0 lg:border-r lg:last:border-r-0"
         >
-          <p className="break-words text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          <p className="break-words text-sm font-semibold lg:text-xs lg:uppercase lg:tracking-wide lg:text-muted-foreground">
             {item.label}
           </p>
-          <div className="mt-2">
+          <div className="lg:mt-2">
             <OperationalBadge status={item.status}>{item.value}</OperationalBadge>
           </div>
-          <p className="mt-2 text-xs leading-4 text-muted-foreground">{item.detail}</p>
+          <p className="w-full text-[13px] leading-4 text-muted-foreground lg:mt-2">
+            {item.detail}
+          </p>
           {item.href ? (
             <Link
               href={item.href}
               prefetch={false}
-              className="mt-2 inline-flex min-h-11 items-center text-sm underline"
+              className="inline-flex min-h-11 items-center text-sm underline max-lg:absolute max-lg:inset-0 max-lg:justify-end max-lg:pr-2 lg:mt-2"
             >
-              Review {item.label.toLowerCase()}
+              <span className="max-lg:sr-only">Review {item.label.toLowerCase()}</span>
+              <ChevronRight className="size-4 text-muted-foreground lg:hidden" aria-hidden />
             </Link>
           ) : null}
         </div>

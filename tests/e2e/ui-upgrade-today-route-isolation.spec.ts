@@ -74,7 +74,9 @@ test("Public Today keeps owned evidence, surface, query and history across viewp
         expect(new URL(page.url()).searchParams.get("check")).toBe("retained");
         const tabs = page.locator("[data-today-workspace-tabs]");
         await tabs.getByRole("tab", { name: "Shot evidence", exact: true }).click();
-        await expect(tabs.getByRole("tabpanel")).toHaveAccessibleName("Shot evidence");
+        await expect(
+          tabs.getByRole("tabpanel", { name: "Shot evidence", exact: true }),
+        ).toBeVisible();
         await tabs.getByRole("tab", { name: "Data quality", exact: true }).click();
         await page.goBack();
         await expect(tabs.getByRole("tab", { name: "Shot evidence", exact: true })).toHaveAttribute(

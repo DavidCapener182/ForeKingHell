@@ -1,9 +1,36 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import {
+  Bell,
+  LayoutGrid,
+  ChevronRight,
+  CircleUser,
+  CreditCard,
+  Database,
+  Gauge,
+  LockKeyhole,
+  Moon,
+  Search,
+  Trash2,
+  UsersRound,
+  WifiOff,
+} from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useClientReady } from "@/hooks/use-client-ready";
 import styles from "./settings-workspace.module.css";
+const sectionIcons: Record<string, typeof Bell> = {
+  general: CircleUser,
+  appearance: Moon,
+  privacy: LockKeyhole,
+  sharing: UsersRound,
+  notifications: Bell,
+  data: Database,
+  offline: WifiOff,
+  billing: CreditCard,
+  danger: Trash2,
+};
 export function SettingsWorkspace({
   initialSection,
   items,
@@ -12,6 +39,8 @@ export function SettingsWorkspace({
   items: Array<{ id: string; label: string; description: string; content: ReactNode }>;
 }) {
   const ready = useClientReady();
+  const sectionParam = useSearchParams().get("section");
+  const returnTo = useRef<HTMLButtonElement | null>(null);
   const [active, setActive] = useState<string | null>(initialSection);
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -24,12 +53,12 @@ export function SettingsWorkspace({
     if (!focusSelection.current) return;
     focusSelection.current = false;
     if (active) document.getElementById(`settings-heading-${active}`)?.focus();
-    else searchRef.current?.focus();
+    else (returnTo.current ?? searchRef.current)?.focus();
   }, [active]);
   useEffect(() => {
     const sync = (event?: PopStateEvent) => {
       if (event) focusSelection.current = true;
-      const key = new URL(location.href).searchParams.get("section");
+      const key = event ? new URL(location.href).searchParams.get("section") : sectionParam;
       setActive(
         items.some((i) => i.id === key)
           ? key
@@ -41,7 +70,7 @@ export function SettingsWorkspace({
     sync();
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
-  }, [items]);
+  }, [items, sectionParam]);
   const select = (key: string | null) => {
     if (key === active) {
       if (key) document.getElementById(`settings-heading-${key}`)?.focus();
@@ -60,10 +89,12 @@ export function SettingsWorkspace({
   return (
     <div className={styles.workspace} data-has-selection={!!active}>
       <nav className={styles.navigation} aria-label="Settings sections">
-        <label className="grid gap-2 text-sm">
-          Find a settings section
+        <label className={styles.search}>
+          <span className="max-lg:sr-only">Find a settings section</span>
+          <Search size={18} aria-hidden className="lg:hidden" />
           <input
             ref={searchRef}
+            placeholder="Find a settings section"
             type="search"
             aria-describedby="settings-search-results"
             className="min-h-11 rounded-lg border bg-background px-3"
@@ -71,25 +102,38 @@ export function SettingsWorkspace({
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <div className={styles.choices}>
-          {matchingItems.map((i) => (
-            <Button
-              key={i.id}
-              disabled={!ready}
-              variant={active === i.id ? "secondary" : "outline"}
-              className="min-h-11 h-auto justify-start whitespace-normal text-left"
-              aria-current={active === i.id ? "page" : undefined}
-              onClick={() => select(i.id)}
-            >
-              <span className="flex-1">{i.label}</span>
-              <ChevronRight size={16} className="text-muted-foreground" aria-hidden />
-            </Button>
-          ))}
+        <div className={styles.rows}>
+          {matchingItems.map((i) => {
+            const Icon = sectionIcons[i.id] ?? CircleUser;
+            return (
+              <Button
+                key={i.id}
+                data-kind={i.id}
+                disabled={!ready}
+                variant={active === i.id ? "secondary" : "outline"}
+                className="min-h-11 h-auto justify-start whitespace-normal text-left"
+                aria-current={active === i.id ? "page" : undefined}
+                onClick={(event) => {
+                  returnTo.current = event.currentTarget;
+                  select(i.id);
+                }}
+              >
+                <span aria-hidden className={styles.symbol}>
+                  <Icon size={17} />
+                </span>
+                {i.label}
+                <ChevronRight
+                  aria-hidden
+                  className="ml-auto size-4 text-muted-foreground lg:hidden"
+                />
+              </Button>
+            );
+          })}
         </div>
         <p
           id="settings-search-results"
-          role="status"
-          className="mt-3 text-sm text-muted-foreground"
+          role={query || matchingItems.length === 0 ? "status" : undefined}
+          className="mt-3 text-sm text-muted-foreground empty:hidden"
         >
           {matchingItems.length === 0
             ? "No settings sections match. Try account, privacy, notifications or billing."
@@ -110,14 +154,28 @@ export function SettingsWorkspace({
             Clear search
           </Button>
         ) : null}
+        {!q ? (
+          <Link className={styles.calibration} href="/equipment/launch-monitors/calibration">
+            <Gauge aria-hidden size={19} />
+            Launch monitor calibration
+            <ChevronRight aria-hidden className="ml-auto size-4" />
+          </Link>
+        ) : null}
       </nav>
       <div className="min-w-0">
         {active ? (
-          <Button variant="outline" className={styles.back} onClick={() => select(null)}>
-            All settings sections
+          <Button
+            variant="outline"
+            className={styles.back}
+            onClick={() => select(null)}
+            aria-label="All settings sections"
+          >
+            <LayoutGrid className="size-4" aria-hidden />
+            <span className="hidden lg:inline">All settings sections</span>
+            <span className="lg:hidden">Sections</span>
           </Button>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground lg:block">
             Choose a section. Unsaved changes stay on this page when you move between sections.
           </p>
         )}
@@ -131,7 +189,7 @@ export function SettingsWorkspace({
               <h2
                 id={`settings-heading-${i.id}`}
                 tabIndex={-1}
-                className="text-xl font-semibold outline-none focus-visible:underline"
+                className="min-h-11 content-center scroll-mt-20 text-2xl font-bold leading-tight tracking-tight outline-none focus-visible:underline lg:text-xl lg:font-semibold"
               >
                 {i.label}
               </h2>

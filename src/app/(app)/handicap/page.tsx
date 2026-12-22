@@ -144,7 +144,8 @@ export default async function HandicapPage({
         <PageHeader
           eyebrow={<StatusPill tone="amber">Unofficial scoring estimates</StatusPill>}
           title="Handicap"
-          description="Separate best-form differentials from a conservative playing estimate. LM World Tour uses score differentials and reduced-score-count logic, but this is not an official Handicap Index."
+          mobileArtwork="links"
+          description="Compare your best rounds with a conservative playing estimate. This is not an official Handicap Index."
           actions={
             <Button asChild size="sm" className="rounded-lg">
               <Link href="/rounds" prefetch={false}>

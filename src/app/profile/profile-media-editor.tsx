@@ -1,5 +1,6 @@
 "use client";
 
+import { profileHeaderImageUrl } from "@/app/profile/profile-cover";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Camera, ImageIcon, Trash2 } from "lucide-react";
@@ -14,7 +15,6 @@ const HEADER_SIZE = {
   height: 360,
 };
 const MAX_DATA_URL_LENGTH = 650_000;
-const TOUR_COVER_COUNT = 10;
 
 export function ProfileMediaEditor({
   displayName,
@@ -276,20 +276,6 @@ function ProfileEditorAvatarImage({ src }: { src: string }) {
 
 function profileHeaderBackground(imageUrl: string) {
   return `linear-gradient(90deg, rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0)), url("${imageUrl.replace(/"/g, "%22")}")`;
-}
-
-function profileHeaderImageUrl(headerImageUrl: string, username: string) {
-  return headerImageUrl || tourCoverForKey(username);
-}
-
-function tourCoverForKey(key: string) {
-  let hash = 0;
-
-  for (let index = 0; index < key.length; index += 1) {
-    hash = (hash * 31 + key.charCodeAt(index)) % TOUR_COVER_COUNT;
-  }
-
-  return `/assets/tour-covers/tour-cover-${String(hash + 1).padStart(2, "0")}.webp`;
 }
 
 async function resizeImage(file: File, width: number, height: number, quality: number) {

@@ -146,7 +146,8 @@ export function LeaderboardPlayerControls({
       data-leaderboard-player-controls
     >
       <p role="status" className="text-sm">
-        {resultCount} golfers · {activeTab === "public" ? "Global" : "Friends"} ·{" "}
+        {resultCount} {resultCount === 1 ? "golfer" : "golfers"} ·{" "}
+        {activeTab === "public" ? "Global" : "Friends"} ·{" "}
         {period === "monthly" ? monthLabel : "All time"} · Ranking:{" "}
         {period === "monthly" ? "Monthly" : "Total"} XP
       </p>

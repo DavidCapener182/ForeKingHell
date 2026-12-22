@@ -192,15 +192,14 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         <header className="border-b border-border pb-4 pt-1">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="hidden sm:block text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Admin operations
               </p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="sm:mt-2 text-[1.75rem] font-semibold tracking-tight sm:text-3xl">
                 Operations console
               </h1>
               <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-                Review recorded failures, queued work and operator activity from one protected
-                control surface.
+                Review recorded failures, queued work and operator activity.
               </p>
             </div>
             <Badge variant="outline" className="w-fit rounded-md">

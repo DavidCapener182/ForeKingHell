@@ -553,10 +553,7 @@ export function PracticeCompanionClient({
       className={cn("grid gap-4", routeDirection && "t-route-step")}
       data-direction={routeDirection ?? undefined}
     >
-      <PageHeader
-        title="Practice"
-        description={`${plan.estimatedTimeMinutes} minutes · ${plan.blocks.length} ${plan.blocks.length === 1 ? "block" : "blocks"} · ${activityPresentation.label}`}
-      />
+      <PageHeader title="Practice" />
       {activeMeasuredResult ? (
         <MeasuredPracticeResultCard result={activeMeasuredResult} blocks={plan.blocks} />
       ) : null}
@@ -566,7 +563,7 @@ export function PracticeCompanionClient({
       {finished ? <FinishedActions message={message} planId={savedPlanId} /> : null}
       {!savedPlanId ? (
         <div className="grid gap-2">
-          <p className="text-sm font-medium">Time for practice</p>{" "}
+          <p className={styles.timePrompt}>Time for practice</p>{" "}
           <MobileSegmentedControl
             ariaLabel="Practice duration"
             value={String(options.timeMinutes)}
@@ -588,13 +585,9 @@ export function PracticeCompanionClient({
       >
         <div className={styles.summary}>
           <div className={styles.heading}>
-            <p className="mobile-type-footnote font-semibold text-primary">
-              {activityPresentation.label}
-            </p>
+            <p className={styles.planLabel}>{activityPresentation.label}</p>
             <h2 className="mobile-type-title2">{plan.title}</h2>
-            <p className="mobile-type-callout text-muted-foreground">
-              {plan.why[0] ?? plan.summary}
-            </p>
+            <p className={styles.reason}>{plan.why[0] ?? plan.summary}</p>
           </div>
           <div className={styles.metrics} aria-label="Plan summary">
             <p className={styles.metric}>

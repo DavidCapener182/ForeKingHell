@@ -3,7 +3,17 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, MoreHorizontal, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  LogOut,
+  Monitor,
+  MoreHorizontal,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { NotificationCentre } from "@/components/app/workbench/notification-centre";
 
 import {
@@ -64,6 +74,8 @@ type MobileNavProps = {
 
 const xpFormatter = new Intl.NumberFormat("en-GB");
 
+const frequentTools = ["/practice", "/rounds", "/course-twins", "/profile"];
+
 export function MobileNav({
   pathname: rawPathname,
   totalXp,
@@ -97,6 +109,10 @@ export function MobileNav({
     [pathname, savedPlanId, settingsSection],
   );
   const groups = useMemo(() => buildMobileMoreGroups(isAdmin), [isAdmin]);
+  const shortcuts = useMemo(() => {
+    const items = groups.flatMap((group) => group.items);
+    return frequentTools.flatMap((href) => items.filter((item) => item.href === href));
+  }, [groups]);
   const [query, setQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -105,6 +121,7 @@ export function MobileNav({
     return () => window.clearTimeout(timer);
   }, []);
   const moreCloseRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const search = params.toString();
   const location = `${pathname}${search ? `?${search}` : ""}`;
   const { compactTitle, compactTitleVisible, prepareNavigation } =
@@ -114,7 +131,12 @@ export function MobileNav({
   const normalizedQuery = query.trim().toLowerCase();
   const filteredGroups = useMemo(() => {
     if (!normalizedQuery) {
-      return groups;
+      return groups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => !frequentTools.includes(item.href)),
+        }))
+        .filter((group) => group.items.length > 0);
     }
 
     const terms = normalizedQuery.split(/\s+/);
@@ -142,23 +164,44 @@ export function MobileNav({
       const keyboardOpen = Boolean(
         editing && viewport && window.innerHeight - viewport.height > 150,
       );
-      if (shell) shell.dataset.mobileKeyboard = keyboardOpen ? "open" : "closed";
+      if (shell) {
+        shell.dataset.mobileKeyboard = keyboardOpen ? "open" : "closed";
+        if (keyboardOpen && viewport) {
+          shell.style.setProperty("--mobile-visual-height", `${viewport.height}px`);
+        } else {
+          shell.style.removeProperty("--mobile-visual-height");
+        }
+      }
+      const sheet = sheetRef.current;
+      if (sheet && viewport) {
+        // The iOS keyboard can resize only the visual viewport. Keep the
+        // focused search and the scrollable results above its upper edge.
+        sheet.style.setProperty("--sheet-available", `${viewport.height}px`);
+        sheet.style.bottom = keyboardOpen
+          ? `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`
+          : "";
+      }
     };
     const queueKeyboard = () => {
       if (frame === null) frame = requestAnimationFrame(updateKeyboard);
     };
     queueKeyboard();
     viewport?.addEventListener("resize", queueKeyboard);
+    viewport?.addEventListener("scroll", queueKeyboard);
     window.addEventListener("resize", queueKeyboard);
     document.addEventListener("focusin", queueKeyboard);
     document.addEventListener("focusout", queueKeyboard);
     return () => {
       viewport?.removeEventListener("resize", queueKeyboard);
+      viewport?.removeEventListener("scroll", queueKeyboard);
       window.removeEventListener("resize", queueKeyboard);
       document.removeEventListener("focusin", queueKeyboard);
       document.removeEventListener("focusout", queueKeyboard);
       if (frame !== null) cancelAnimationFrame(frame);
-      if (shell) delete shell.dataset.mobileKeyboard;
+      if (shell) {
+        delete shell.dataset.mobileKeyboard;
+        shell.style.removeProperty("--mobile-visual-height");
+      }
     };
   }, []);
 
@@ -198,11 +241,22 @@ export function MobileNav({
                   href={backNavigation.href}
                   scroll={false}
                   onNavigate={(event) => {
-                    if (prepareNavigation(backNavigation.href)) event.preventDefault();
+                    if (prepareNavigation(backNavigation.href)) {
+                      event.preventDefault();
+                    } else if (settingsSection) {
+                      // Change the local list/detail state without remounting dirty settings forms.
+                      event.preventDefault();
+                      window.history.pushState(null, "", backNavigation.href);
+                    }
                   }}
                   aria-label={`Back to ${backNavigation.label}`}
                 >
                   <ArrowLeft className="size-5" aria-hidden />
+                  {!compactTitleVisible && (
+                    <span aria-hidden className="ios-parent-title hidden truncate">
+                      {backNavigation.label}
+                    </span>
+                  )}
                 </Link>
               </Button>
             ) : (
@@ -214,16 +268,26 @@ export function MobileNav({
                   aria-label={`Open more tools and profile for ${profileLabel}`}
                 >
                   <span
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-bold text-primary"
+                    className="ios-profile-mark grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
                     aria-hidden
                   >
-                    {profileLabel.slice(0, 1).toUpperCase()}
+                    {profileLabel
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((word) => word.charAt(0))
+                      .join("")
+                      .toUpperCase()}
                   </span>
-                  <span className="truncate text-sm font-semibold">More tools</span>
+                  <span className="ios-profile-name truncate text-sm font-semibold">
+                    {compactTitleVisible ? pageTitle : profileLabel}
+                  </span>
+                  <ChevronDown className="size-4 shrink-0" aria-hidden />
                 </Button>
               </SheetTrigger>
             )}
             <SheetContent
+              ref={sheetRef}
               side="bottom"
               showCloseButton={false}
               onOpenAutoFocus={(event) => {
@@ -234,13 +298,19 @@ export function MobileNav({
             >
               <span className="ios-sheet-handle" aria-hidden />
               <SheetHeader className="ios-sheet-header border-b px-4 pb-3 pt-2 text-left">
-                <div className="min-w-0 pr-10">
+                <div className="min-w-0 pr-24">
                   <SheetTitle className="text-[1.375rem] font-bold tracking-tight">
                     Your golf
                   </SheetTitle>
                   <SheetDescription className="mt-0.5 break-words">
-                    {profileLabel} · Level {level} · {xpFormatter.format(totalXp)} XP
+                    <span className="block truncate">{profileLabel}</span>
+                    <span>
+                      Level {level} · {xpFormatter.format(totalXp)} XP
+                    </span>
                   </SheetDescription>
+                </div>
+                <div className="absolute right-16 top-3">
+                  <NotificationCentre />
                 </div>
                 <SheetClose asChild>
                   <Button
@@ -269,8 +339,32 @@ export function MobileNav({
                   />
                 </label>
               </SheetHeader>
-              <ScrollArea className="min-h-0 flex-1">
-                <div className="grid gap-5 px-4 py-4">
+              <ScrollArea key={normalizedQuery ? "search" : "all"} className="min-h-0 flex-1">
+                <div className="ios-directory grid gap-4 px-4 py-4">
+                  {!normalizedQuery && (
+                    <nav
+                      className="ios-tool-shortcuts grid grid-cols-4 gap-1"
+                      aria-label="Quick links"
+                    >
+                      {shortcuts.map((tool) => {
+                        const Icon = tool.icon;
+                        return (
+                          <SheetClose key={tool.href} asChild>
+                            <Link
+                              href={tool.href}
+                              className="focus-aaa flex min-h-12 min-w-0 flex-col items-center gap-1 text-center text-xs font-semibold"
+                              aria-current={tool.isActive(pathname) ? "page" : undefined}
+                            >
+                              <span>
+                                <Icon className="size-5" aria-hidden />
+                              </span>
+                              {tool.label}
+                            </Link>
+                          </SheetClose>
+                        );
+                      })}
+                    </nav>
+                  )}
                   {filteredGroups.length > 0 ? (
                     filteredGroups.map((group) => (
                       <MobileNavGroup key={group.label} group={group} pathname={pathname} />
@@ -288,65 +382,66 @@ export function MobileNav({
                     />
                   )}
                 </div>
-              </ScrollArea>
-              <div className="ios-sheet-footer mt-auto grid gap-3 border-t px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
-                <NotificationCentre embedded />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-12 justify-start"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    window.setTimeout(
-                      () => window.dispatchEvent(new Event("fkh:open-command-centre")),
-                      180,
-                    );
-                  }}
-                >
-                  <Search className="size-4" aria-hidden />
-                  Search clubs, rounds and people
-                </Button>
-                <Button asChild variant="outline" className="min-h-12 justify-start">
-                  <SheetClose asChild>
-                    <AppSurfaceLink href={appSurfaceHref("workbench", location)} preserveLocation>
-                      <Search className="size-4" />
-                      Open full desktop site
-                    </AppSurfaceLink>
-                  </SheetClose>
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 w-full justify-start"
-                    >
-                      Sign out
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Sign out of {BRAND_NAME}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Private offline golf data will be cleared from this device before the
-                        session ends.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Stay signed in</AlertDialogCancel>
-                      <form
-                        action="/auth/sign-out"
-                        method="post"
-                        onSubmit={clearPrivateDataBeforeSignOut}
+                <Separator />
+                <div className="ios-sheet-footer grid gap-2 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-12 justify-start"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      window.setTimeout(
+                        () => window.dispatchEvent(new Event("fkh:open-command-centre")),
+                        180,
+                      );
+                    }}
+                  >
+                    <Search className="size-4" aria-hidden />
+                    Search clubs, rounds and people
+                  </Button>
+                  <Button asChild variant="outline" className="min-h-12 justify-start">
+                    <SheetClose asChild>
+                      <AppSurfaceLink href={appSurfaceHref("workbench", location)} preserveLocation>
+                        <Monitor className="size-4" aria-hidden />
+                        Open full desktop site
+                      </AppSurfaceLink>
+                    </SheetClose>
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 w-full justify-start"
                       >
-                        <AlertDialogAction type="submit" variant="destructive">
-                          Sign out
-                        </AlertDialogAction>
-                      </form>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
+                        <LogOut className="size-4" aria-hidden />
+                        Sign out
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Sign out of {BRAND_NAME}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Private offline golf data will be cleared from this device before the
+                          session ends.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Stay signed in</AlertDialogCancel>
+                        <form
+                          action="/auth/sign-out"
+                          method="post"
+                          onSubmit={clearPrivateDataBeforeSignOut}
+                        >
+                          <AlertDialogAction type="submit" variant="destructive">
+                            Sign out
+                          </AlertDialogAction>
+                        </form>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </ScrollArea>
             </SheetContent>
           </Sheet>
 
@@ -383,10 +478,11 @@ export function MobileNav({
             <Button
               asChild
               variant="ghost"
-              className="ios-nav-button focus-aaa min-h-11 justify-self-end rounded-full border border-border px-3 text-sm font-bold"
+              className="ios-nav-button ios-import-button focus-aaa min-h-11 justify-self-end px-4 text-sm font-semibold"
             >
               <Link href="/import" aria-label="Import launch-monitor data">
-                <span aria-hidden>+ Import</span>
+                <Plus className="size-4" strokeWidth={2.5} aria-hidden />
+                <span aria-hidden>Import</span>
               </Link>
             </Button>
           )}
@@ -436,14 +532,8 @@ async function clearPrivateDataBeforeSignOut(event: FormEvent<HTMLFormElement>) 
 
 function MobileNavGroup({ group, pathname }: { group: AppNavGroup; pathname: string }) {
   return (
-    <section className="ios-drawer-group overflow-hidden border border-border/80 bg-card shadow-sm">
-      <div className="px-4 py-3">
-        <p className="text-sm font-semibold text-foreground">{group.label}</p>
-        <p className="mt-0.5 text-xs leading-4 text-muted-foreground">
-          {mobileGroupDescription(group.label)}
-        </p>
-      </div>
-      <Separator />
+    <section className="ios-drawer-group overflow-hidden rounded-xl border border-border/80 bg-card">
+      <h3 className="ios-directory-heading px-3 py-2 text-sm font-semibold">{group.label}</h3>
       <div className="grid sm:grid-cols-2">
         {group.items.map((item) => {
           const Icon = item.icon;
@@ -474,6 +564,7 @@ function MobileNavGroup({ group, pathname }: { group: AppNavGroup; pathname: str
                       </Badge>
                     </ItemActions>
                   ) : null}
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                 </Item>
               </Link>
             </SheetClose>
@@ -482,11 +573,4 @@ function MobileNavGroup({ group, pathname }: { group: AppNavGroup; pathname: str
       </div>
     </section>
   );
-}
-
-function mobileGroupDescription(label: string) {
-  if (label === "Golf") return "Bag numbers, goals and import";
-  if (label === "Compete") return "Current challenges, tournaments and achievements";
-  if (label === "Account") return "Profile, notifications and preferences";
-  return `More ${BRAND_NAME} tools`;
 }

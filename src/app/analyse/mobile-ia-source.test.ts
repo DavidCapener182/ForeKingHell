@@ -37,7 +37,10 @@ describe("Analyse companion and workbench boundaries", () => {
     expect(page).not.toContain("MobileFilterSheet");
     expect(page).not.toContain("BottomSheet");
     expect(page).not.toContain("@/components/app/ios-mobile");
-    expect(page).toContain("mt-3 grid gap-3 lg:hidden");
+    // The workbench shell forces lg: utilities on at every width. Use the
+    // physical viewport for the same set of comparison values on both surfaces.
+    expect(page).toContain("mt-3 grid gap-3 min-[64rem]:hidden");
+    expect(page).toContain("min-[64rem]:block");
     expect(page).toContain("provenance.map((metric)");
     expect(page).not.toContain("hidden lg:");
   });

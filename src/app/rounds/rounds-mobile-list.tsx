@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { CourseScenePhoto } from "@/app/course-twins/course-scene-photo";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRoundUrlFilter } from "./round-url-filter";
 import { ChevronRight, Search } from "lucide-react";
@@ -158,7 +159,7 @@ export function RoundsMobileList({ rounds }: { rounds: RoundsWorkspaceRound[] })
       </p>
       <IOSSectionHeader
         title={<span id="mobile-round-history">Recent rounds</span>}
-        description={`${filteredRounds.length} ${activeLabel.toLowerCase()}${searchTerm.trim() ? ` matching “${searchTerm.trim()}”` : ""}`}
+        description={`${filteredRounds.length} ${activeFilter === "all" ? "" : `${activeLabel.toLowerCase()} `}${filteredRounds.length === 1 ? "round" : "rounds"}${searchTerm.trim() ? ` matching “${searchTerm.trim()}”` : ""}`}
       />
       <IOSGroupedList label="Recent round history">
         {recentRounds.length > 0 ? (
@@ -236,65 +237,153 @@ function roundTitle(round: RoundsWorkspaceRound) {
 }
 
 function MobileRoundScoringTrend({ rounds }: { rounds: RoundsWorkspaceRound[] }) {
+  const fillId = useId();
   const latest = rounds.find(
     (round) =>
       [9, 18].includes(round.scorecardHoles.length) &&
       roundHistoryScore(round.scorecardHoles, round.roundStatus).complete,
   );
-  const points = latest
+  const comparable = latest
     ? comparableScoringRounds(
         rounds,
         latest.type === "real_round" ? "course" : "simulator",
         latest.scorecardHoles.length,
       )
     : [];
+  // Keep every plotted score aligned with a full-width tap target, even on
+  // narrow screens where the iOS layer gives links a 44px minimum width.
+  const chart = useRef<HTMLDivElement>(null);
+  const [capacity, setCapacity] = useState(6);
+  const showPlot = comparable.length > 1;
+  useEffect(() => {
+    const element = chart.current;
+    if (!showPlot || !element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const target = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const width = Math.max(44, target * 2.75);
+      setCapacity(Math.min(8, Math.max(2, Math.floor(entry.contentRect.width / width))));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [showPlot]);
+  const points = comparable.slice(-capacity);
   const values = points.map(
     (round) => roundHistoryScore(round.scorecardHoles, round.roundStatus).toPar!,
   );
-  const minimum = Math.min(...values, 0);
-  const maximum = Math.max(...values, minimum + 4);
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const y = (value: number) =>
+    maximum === minimum ? 60 : 28 + ((maximum - value) / (maximum - minimum)) * 62;
+  const path = points
+    .map((_, index) => `${index === 0 ? "M" : "L"} ${index + 0.5} ${y(values[index])}`)
+    .join(" ");
   const change = values.length >= 2 ? values[values.length - 1] - values[0] : null;
   const format = (value: number) => (value === 0 ? "E" : value > 0 ? `+${value}` : String(value));
+  if (points.length === 1 && latest) {
+    const score = roundHistoryScore(latest.scorecardHoles, latest.roundStatus);
+    return (
+      <section
+        aria-label="Scoring trend"
+        data-scoring-trend
+        className="overflow-hidden rounded-[1.375rem] bg-[linear-gradient(125deg,#174739,#05211d)] text-white"
+      >
+        <CourseScenePhoto courseId={latest.courseId}>
+          <Link href={`/rounds/${latest.id}`} className="focus-aaa grid gap-1.5 p-4 text-white">
+            <p className="text-[13px] font-semibold text-lime-100">Your first scoring point</p>
+            <h2 className="text-balance text-[1.5rem] font-bold leading-tight tracking-tight">
+              {roundTitle(latest)}
+            </h2>
+            <div className="flex items-center gap-3 tabular-nums">
+              <strong className="text-4xl font-bold leading-none tracking-tight">
+                {score.totalScore}
+              </strong>
+              <span className="rounded-full bg-white/15 px-2 py-1 text-sm font-semibold">
+                {format(values[0])} to par
+              </span>
+              <ChevronRight aria-hidden className="ml-auto size-5" />
+            </div>
+            <p className="text-sm text-white/90">
+              {latest.scorecardHoles.length}-hole{" "}
+              {latest.type === "real_round" ? "course" : "simulator"} · {latest.dateLabel}
+            </p>
+          </Link>
+        </CourseScenePhoto>
+      </section>
+    );
+  }
   return (
-    <section className="mobile-section" aria-label="Scoring trend" data-scoring-trend>
+    <section
+      className="mobile-section rounded-2xl border bg-card p-4"
+      aria-label="Scoring trend"
+      data-scoring-trend
+    >
       <div>
         <p className="mobile-type-footnote text-muted-foreground">Scoring trend</p>
         <h2 className="mobile-type-title2 mt-1">
           {change === null
-            ? latest
-              ? "Your first scoring point"
-              : "Your scoring story starts here"
+            ? "Your scoring story starts here"
             : change === 0
               ? "Holding steady"
-              : `${Math.abs(change)} shots ${change < 0 ? "better" : "higher"}`}
+              : `${Math.abs(change)} ${Math.abs(change) === 1 ? "shot" : "shots"} ${change < 0 ? "better" : "higher"}`}
         </h2>
         <p className="mobile-type-footnote mt-1 text-muted-foreground">
           {latest
-            ? `${latest.scorecardHoles.length}-hole ${latest.type === "real_round" ? "course" : "simulator"} rounds · score to par`
+            ? `${latest.scorecardHoles.length}-hole ${latest.type === "real_round" ? "course" : "simulator"} rounds · ${points.length ? `last ${points.length} scores to par` : "score to par"}`
             : "Complete a 9- or 18-hole scorecard to see your trend."}
         </p>
       </div>
       {points.length ? (
         <>
-          <div className="mobile-round-trend" aria-label="Recent comparable scores">
-            {points.map((round, index) => (
-              <Link
-                key={round.id}
-                href={`/rounds/${round.id}`}
-                className="focus-aaa mobile-round-trend-point"
-                aria-label={`${round.dateLabel}, ${roundTitle(round)}, ${format(values[index])} to par`}
+          <div ref={chart} className="-mx-4 overflow-x-auto" aria-label="Recent comparable scores">
+            <div
+              className="relative flex h-[120px]"
+              style={{ minWidth: `${points.length * 2.75}rem` }}
+            >
+              <svg
+                aria-hidden
+                className="absolute inset-0 size-full text-primary"
+                preserveAspectRatio="none"
+                viewBox={`0 0 ${points.length} 120`}
               >
-                <span className="mobile-type-caption tabular-nums">{format(values[index])}</span>
-                <span
-                  aria-hidden
-                  className="mobile-round-trend-bar"
-                  style={{
-                    height: `${20 + ((values[index] - minimum) / (maximum - minimum)) * 40}px`,
-                  }}
+                <defs>
+                  <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="currentColor" stopOpacity=".2" />
+                    <stop offset="100%" stopColor="currentColor" stopOpacity=".01" />
+                  </linearGradient>
+                </defs>
+                <path fill={`url(#${fillId})`} d={`${path} L ${points.length - 0.5} 118 H .5 Z`} />
+                <path
+                  fill="none"
+                  d={path}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  vectorEffect="non-scaling-stroke"
                 />
-                <span className="mobile-type-caption text-muted-foreground">{index + 1}</span>
-              </Link>
-            ))}
+              </svg>
+              {points.map((round, index) => (
+                <Link
+                  key={round.id}
+                  href={`/rounds/${round.id}`}
+                  className="focus-aaa relative flex flex-1 justify-center rounded-lg active:bg-primary/10"
+                  aria-label={`${round.dateLabel}, ${roundTitle(round)}, ${format(values[index])} to par`}
+                >
+                  <span
+                    style={{ top: y(values[index]) - 26 }}
+                    className="absolute text-[13px] font-bold tabular-nums"
+                  >
+                    {format(values[index])}
+                  </span>
+                  <span
+                    aria-hidden
+                    style={{ top: y(values[index]) - 5 }}
+                    className="absolute size-2.5 rounded-full border-2 border-current bg-card text-primary"
+                  />
+                  <span className="absolute bottom-0 text-xs text-muted-foreground">
+                    {index + 1}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
           <p className="mobile-type-caption text-muted-foreground">
             {points.length > 1

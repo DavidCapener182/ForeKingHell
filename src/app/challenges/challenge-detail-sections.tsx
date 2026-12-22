@@ -24,8 +24,7 @@ export function ChallengeDetailSections({
   return (
     <section className="grid min-w-0 gap-3">
       <p className="text-sm text-muted-foreground">
-        Swipe the section strip for all five views. Your comment and invitation drafts stay within
-        this page.
+        Comment and invitation drafts stay on this page when you change sections.
       </p>
       <UntitledTabs
         label="Challenge sections"

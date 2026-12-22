@@ -1,4 +1,5 @@
 "use client";
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { useClientReady } from "@/hooks/use-client-ready";
 import { Button } from "@/components/ui/button";
@@ -131,78 +132,94 @@ export function HistoryToolbar({
       aria-busy={pending}
       data-ready={ready}
     >
-      <div className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-2 lg:gap-3">
         <UntitledTextField
           label="Search history"
           name="historySearch"
           type="search"
-          placeholder="Session, source or club"
+          placeholder="Session or club"
           value={filters.search ?? ""}
           onValueChange={(search) => onChange({ search })}
         />
-        <p role="status" className="py-3 text-sm tabular-nums text-muted-foreground">
+        <div className="lg:hidden">
+          <Sheet
+            open={open}
+            onOpenChange={(value) => {
+              setOpen(value);
+              if (value) setDraft(filters);
+            }}
+          >
+            <SheetTrigger asChild>
+              <Button
+                variant={active.length ? "default" : "outline"}
+                className="min-h-11 gap-2 px-3"
+              >
+                <SlidersHorizontal aria-hidden className="size-4" />
+                <span className="max-[374px]:sr-only">Filters</span>
+                {active.length ? (
+                  <span>
+                    {active.length}
+                    <span className="sr-only"> active</span>
+                  </span>
+                ) : null}
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              className="max-h-[90dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
+              showCloseButton={false}
+            >
+              <SheetHeader>
+                <SheetTitle>Filter history</SheetTitle>
+                <SheetDescription>
+                  Filter by type, source, club or date. Choose a session to highlight it in the
+                  results.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="grid gap-3 px-4">
+                {fields(draft, (patch) => setDraft({ ...draft, ...patch }))}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      setDraft({ ...DEFAULT_SESSION_HISTORY_FILTERS, search: filters.search })
+                    }
+                  >
+                    Reset
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      onChange(draft);
+                      setOpen(false);
+                    }}
+                  >
+                    Apply filters
+                  </Button>
+                </div>
+                <SheetClose asChild>
+                  <Button variant="ghost" className="min-h-11">
+                    Cancel
+                  </Button>
+                </SheetClose>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+        <p
+          role="status"
+          className="col-span-full text-[13px] tabular-nums text-muted-foreground lg:col-span-1 lg:py-3 lg:text-sm"
+        >
           {pending
             ? "Searching saved history…"
-            : matchingTotal !== undefined
-              ? `${matchingTotal} matching sessions · ${count} on this page`
-              : `${count} of ${sessions.length} loaded sessions`}
+            : matchingTotal === count
+              ? `${count} matching ${count === 1 ? "session" : "sessions"}`
+              : matchingTotal !== undefined
+                ? `${matchingTotal} matching sessions · ${count} on this page`
+                : `${count} of ${sessions.length} loaded sessions`}
         </p>
       </div>
       <div className="hidden gap-3 lg:grid lg:grid-cols-5">{fields(filters, onChange)}</div>
-      <div className="lg:hidden">
-        <Sheet
-          open={open}
-          onOpenChange={(value) => {
-            setOpen(value);
-            if (value) setDraft(filters);
-          }}
-        >
-          <SheetTrigger asChild>
-            <Button variant="outline" className="min-h-11 w-full">
-              Filters{active.length ? ` · ${active.length} active` : ""}
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            className="max-h-[90dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
-            showCloseButton={false}
-          >
-            <SheetHeader>
-              <SheetTitle>Filter history</SheetTitle>
-              <SheetDescription>
-                Choose a type, source, club, period and focused session. Apply keeps them in the
-                page address.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="grid gap-3 px-4">
-              {fields(draft, (patch) => setDraft({ ...draft, ...patch }))}
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({ ...DEFAULT_SESSION_HISTORY_FILTERS, search: filters.search })
-                  }
-                >
-                  Reset
-                </Button>
-                <Button
-                  onClick={() => {
-                    onChange(draft);
-                    setOpen(false);
-                  }}
-                >
-                  Apply filters
-                </Button>
-              </div>
-              <SheetClose asChild>
-                <Button variant="ghost" className="min-h-11">
-                  Cancel
-                </Button>
-              </SheetClose>
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
+
       {active.length || filters.sessionId ? (
         <div className="flex flex-wrap items-center gap-2">
           {active.map((label) => (

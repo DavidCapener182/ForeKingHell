@@ -6,7 +6,7 @@ import {
   modelledHazardChance,
   type MobilePlanIntent,
 } from "./course-twin-mobile-plan";
-import type { RoundPlanHole } from "./course-twin-round-plan-model";
+import { roundPlanHoleCount, type RoundPlanHole } from "./course-twin-round-plan-model";
 
 /** Uses only existing simulated options; missing geometry and options stay unavailable. */
 export function assembleRoundPlan(
@@ -14,7 +14,7 @@ export function assembleRoundPlan(
   bag: CourseTwinBagProfile[],
   intent: MobilePlanIntent,
 ): RoundPlanHole[] {
-  return Array.from({ length: 18 }, (_, i) => {
+  return Array.from({ length: roundPlanHoleCount(manifest) }, (_, i) => {
     const holeNumber = i + 1;
     const hole = manifest.holes.find((h) => h.holeNumber === holeNumber);
     const valid =
@@ -23,6 +23,7 @@ export function assembleRoundPlan(
       hole.centerline.length >= 2;
     const document = valid ? buildCourseTwinStrategy({ manifest, bag, holeNumber }) : null;
     const selected = document ? mobileCourseTwinPlanOptions(document)[intent] : null;
+    const mapped = mobilePlanHasMappedSurfaces(manifest, holeNumber);
     return {
       holeNumber,
       intent,
@@ -31,13 +32,11 @@ export function assembleRoundPlan(
       clubType: selected?.clubType ?? null,
       carryMedianYd: selected?.carryMedianYd ?? null,
       confidence: selected?.confidence ?? null,
-      hazardChance: selected ? modelledHazardChance(selected) : null,
+      hazardChance: selected && mapped ? modelledHazardChance(selected) : null,
       modelVersion: "dispersion-monte-carlo-v1",
       disclosure: [
         document?.disclosure ?? "Hole geometry unavailable.",
-        mobilePlanHasMappedSurfaces(manifest, holeNumber)
-          ? ""
-          : "Estimated outline — treat hazards cautiously.",
+        valid && !mapped ? "Estimated outline. Check hazards on the course." : "",
       ]
         .filter(Boolean)
         .join(" "),

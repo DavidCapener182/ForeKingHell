@@ -652,7 +652,7 @@ export function mobileBackNavigation(pathname: string): MobileBackNavigation | n
     "/import/result": { href: "/import", label: "Import" },
     "/practice/quick-range": { href: "/practice", label: "Practice" },
     "/rounds/new": { href: "/rounds", label: "Rounds" },
-    "/settings/notifications": { href: "/settings", label: "Settings" },
+    "/settings/notifications": { href: "/settings?section=notifications", label: "Settings" },
   };
 
   if (exactParents[pathname]) {
@@ -716,6 +716,10 @@ export function mobileBackNavigation(pathname: string): MobileBackNavigation | n
     /^\/courses\/([^/]+)\/(holes|records|shot-pattern|tournaments)\/?$/,
   );
   if (courseSection) {
+    return { href: "/courses", label: "Courses" };
+  }
+
+  if (/^\/courses\/[^/]+\/?$/.test(pathname)) {
     return { href: "/courses", label: "Courses" };
   }
 

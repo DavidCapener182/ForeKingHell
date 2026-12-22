@@ -30,9 +30,17 @@ export function CourseTwinVisualProbe() {
   useEffect(() => {
     const state = get();
     const target = window as typeof window & { courseTwinVisualQa?: unknown };
+    // Let deterministic flight captures advance the water, flag and tree wind
+    // on the same clock as the replay, even if a frame takes longer to render.
+    const advance = (event: Event) => {
+      const ms = (event as CustomEvent<number>).detail;
+      if (state.scene.userData.courseTimeS !== undefined && Number.isFinite(ms))
+        state.scene.userData.courseTimeS += Math.max(0, ms) / 1000;
+    };
+    window.addEventListener("course-twin-advance-time", advance);
     target.courseTwinVisualQa = {
       configure: ({ dpr }: { dpr: number }) => {
-        state.scene.userData.freezeWind = true;
+        state.scene.userData.courseTimeS = 0;
         fixedDpr.current = Math.min(2, Math.max(0.75, dpr));
       },
       resetFrames: () => {
@@ -56,7 +64,7 @@ export function CourseTwinVisualProbe() {
       },
       release: () => {
         pose.current = null;
-        state.scene.userData.freezeWind = false;
+        delete state.scene.userData.courseTimeS;
         const controls = state.controls as OrbitControls | null;
         if (controls) controls.enabled = true;
       },
@@ -108,6 +116,8 @@ export function CourseTwinVisualProbe() {
       },
     };
     return () => {
+      window.removeEventListener("course-twin-advance-time", advance);
+      delete state.scene.userData.courseTimeS;
       delete target.courseTwinVisualQa;
     };
   }, [get]);

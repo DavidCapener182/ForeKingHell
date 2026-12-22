@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clubSortValue,
   currentBagClubs,
   formatClubIdentityLabel,
   formatCompanionClubType,
@@ -8,6 +9,14 @@ import {
 } from "@/lib/club-format";
 
 describe("companion club labels", () => {
+  it("keeps full names and compact codes in club order for adjacent gaps", () => {
+    const clubs = ["Pitching Wedge", "7 Iron", "Driver", "5w", "4 Hybrid", "SW"];
+    const ordered = [...clubs].sort((a, b) => clubSortValue(a) - clubSortValue(b));
+    expect(ordered).toEqual(["Driver", "5w", "4 Hybrid", "7 Iron", "Pitching Wedge", "SW"]);
+    expect(ordered.map(clubSortValue)).toEqual(
+      ["driver", "5w", "4h", "7i", "pw", "sw"].map(clubSortValue),
+    );
+  });
   it.each([
     ["driver", "Driver"],
     ["7i", "7 Iron"],

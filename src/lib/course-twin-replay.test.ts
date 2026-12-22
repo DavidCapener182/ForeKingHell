@@ -180,6 +180,30 @@ describe("Course Twin replay reconstruction", () => {
     expect(headingCosine).toBeGreaterThan(Math.cos((35 * Math.PI) / 180));
   });
 
+  it("keeps carry beyond total when the recorded ball spins back", () => {
+    const { shots } = buildCourseTwinReplay({
+      manifest,
+      session: {
+        id: "session-backspin",
+        title: "Checked wedge",
+        date: new Date(0),
+        source: "rapsodo",
+      },
+      shots: [
+        {
+          ...measuredShot,
+          carryYd: 90,
+          totalYd: 87,
+          clubType: "SW",
+          distanceRemainingYd: 240,
+          sideCarryYd: 0,
+        },
+      ],
+    });
+    expect(shots[0].rollProvenance).toBe("reconstructed");
+    expect(shots[0].carryEnd[0] - shots[0].totalEnd[0]).toBeCloseTo(3 * 0.9144, 2);
+  });
+
   it("ignores shots that cannot be tied to mapped hole evidence", () => {
     const replay = buildCourseTwinReplay({
       manifest,

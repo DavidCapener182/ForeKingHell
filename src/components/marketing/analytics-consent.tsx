@@ -14,6 +14,7 @@ import {
 } from "@/lib/analytics-consent";
 import styles from "./public-ui.module.css";
 
+const analyticsScript = "/_vercel/insights/script.js";
 const serverConsent = () => "unknown" as const;
 const subscribeHydration = () => () => {};
 const browserHydrated = () => true;
@@ -35,6 +36,13 @@ export function AnalyticsConsent() {
     window.addEventListener(CONSENT_SETTINGS_EVENT, open);
     return () => window.removeEventListener(CONSENT_SETTINGS_EVENT, open);
   }, []);
+  useEffect(() => {
+    // The analytics component injects a script into <head> and leaves it there on
+    // unmount. Keep the per-event consent guard too, including for in-flight loads.
+    if (hydrated && consent !== "granted") {
+      document.head.querySelector(`script[src="${analyticsScript}"]`)?.remove();
+    }
+  }, [consent, hydrated]);
   const choose = (allow: boolean) => {
     saveAnalyticsConsent(allow);
     setSettingsOpen(false);
@@ -48,7 +56,7 @@ export function AnalyticsConsent() {
           beforeSend={filterAnalyticsEvent}
           route={pathname}
           path={pathname}
-          scriptSrc="/_vercel/insights/script.js"
+          scriptSrc={analyticsScript}
           debug={false}
         />
       ) : null}
@@ -61,8 +69,8 @@ export function AnalyticsConsent() {
           <div>
             <h2 id="cookie-choice-title">Cookies & privacy</h2>
             <p>
-              Essential cookies keep you signed in. May we also use cookie-free analytics on public
-              pages? <Link href="/cookies">Read the details</Link>.
+              Essential storage supports sign-in and settings. Allow cookie-free analytics on public
+              pages? <Link href="/cookies">Read the details</Link>
             </p>
           </div>
           <div className={styles.cookieActions}>

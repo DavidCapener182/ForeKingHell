@@ -131,6 +131,105 @@ describe("Course Twin deterministic golf physics", () => {
     expect(finish?.position).toEqual(first.finalPosition);
   });
 
+  it("fits measured carry and apex while new shots can roll away from the recorded total", () => {
+    const slope: CourseTwinPhysicsEnvironment = {
+      groundHeight: (_, z) => z * 0.02,
+      surfaceAt: () => "green",
+    };
+    const saved = simulateCourseTwinReplayShot(replayShot, slope);
+    const played = simulateCourseTwinReplayShot(replayShot, slope, { simulateRunout: true });
+    expect(played.carryPosition).toEqual(saved.carryPosition);
+    expect(played.apexM).toBeCloseTo(82 * 0.3048, 1);
+    expect(played.flightTimeS).toBeGreaterThan(4);
+    expect(played.finalPosition.z).toBeLessThan(saved.finalPosition.z - 0.5);
+    expect(saved.finalPosition.x).toBe(207);
+    expect(saved.finalPosition.z).toBe(9);
+    for (const result of [played, saved]) {
+      expect(result.frames.every((f, i) => i === 0 || f.timeS > result.frames[i - 1].timeS)).toBe(
+        true,
+      );
+      expect(
+        sampleCourseTwinSimulation(result, result.flightTimeS / result.totalTimeS)?.position.x,
+      ).toBeCloseTo(190);
+    }
+  });
+
+  it("captures the last roll of a chip only in simulated play and leaves the measured finish alone", () => {
+    const green = environment(() => "green");
+    const chip: CourseTwinReplayShot = {
+      ...replayShot,
+      clubType: "Pitching Wedge",
+      carryEnd: [12, 0, 0],
+      totalEnd: [16, 0, 0],
+      metrics: {
+        ...replayShot.metrics,
+        carryYd: { value: 13.12, provenance: "measured" },
+        totalYd: { value: 17.5, provenance: "measured" },
+        sideCarryYd: { value: 0, provenance: "measured" },
+        apexFt: { value: 5, provenance: "measured" },
+        ballSpeedMph: { value: 29, provenance: "measured" },
+        launchAngleDeg: { value: 24, provenance: "measured" },
+        spinRate: { value: 2700, provenance: "measured" },
+        spinAxis: { value: 0, provenance: "measured" },
+      },
+    };
+    const free = simulateCourseTwinReplayShot(chip, green, { simulateRunout: true });
+    const cup = { x: free.finalPosition.x - 0.25, z: 0 };
+    const captured = simulateCourseTwinReplayShot(chip, green, { simulateRunout: true, cup });
+    expect(captured.finalPosition).toMatchObject(cup);
+    expect(captured.cupEntryTimeS).toBeGreaterThan(captured.flightTimeS);
+    expect(captured.totalTimeS).toBeCloseTo(captured.cupEntryTimeS! + 0.13);
+    expect(captured.frames.at(-2)?.position.x).toBeLessThan(cup.x);
+    expect(captured.frames.at(-1)?.phase).toBe("stopped");
+    const outside = simulateCourseTwinReplayShot(chip, green, {
+      simulateRunout: true,
+      cup: { ...cup, z: 0.08 },
+    });
+    expect(outside.finalPosition).toEqual(free.finalPosition);
+    const recorded = simulateCourseTwinReplayShot(chip, green, { cup });
+    expect(recorded.finalPosition.x).toBe(16);
+    expect(recorded.cupEntryTimeS).toBeUndefined();
+  });
+
+  it("preserves the forward first hop of a recorded wedge that finishes behind its pitch mark", () => {
+    const sim = simulateCourseTwinReplayShot(
+      {
+        ...replayShot,
+        clubType: "PW",
+        carryEnd: [100, 0, 0],
+        totalEnd: [98, 0, 0],
+        metrics: {
+          ...replayShot.metrics,
+          carryYd: { value: 109.36, provenance: "measured" },
+          totalYd: { value: 107.17, provenance: "measured" },
+          ballSpeedMph: { value: 90, provenance: "measured" },
+          launchAngleDeg: { value: 31, provenance: "measured" },
+          spinRate: { value: 9600, provenance: "measured" },
+          spinAxis: { value: 0, provenance: "measured" },
+        },
+      },
+      environment(() => "green"),
+    );
+    const landing = sim.frames.filter((f) => f.phase !== "flight");
+    expect(landing[0].velocity.x).toBeGreaterThan(0);
+    expect(Math.max(...landing.map((f) => f.position.x))).toBeGreaterThan(100.5);
+    expect(landing.some((f) => f.phase === "roll" && f.velocity.x < 0)).toBe(true);
+    expect(sim.finalPosition.x).toBe(98);
+    expect(landing.at(-1)!.velocity.x).toBe(0);
+  });
+
+  it("keeps a recorded putt on the ground, with no flight or hop", () => {
+    const putt = simulateCourseTwinReplayShot(
+      { ...replayShot, clubType: "Putter", carryEnd: [3, 0, 0], totalEnd: [3, 0, 0] },
+      environment(() => "green"),
+    );
+    expect(putt.flightTimeS).toBe(0);
+    expect(putt.bounceCount).toBe(0);
+    expect(putt.frames.every((f) => f.phase === "roll" || f.phase === "stopped")).toBe(true);
+    expect(putt.finalPosition.x).toBe(3);
+    expect(sampleCourseTwinSimulation(putt, 0.5)!.position.x).toBeGreaterThan(1.5);
+  });
+
   it("keeps a strongly shaped tracer smooth and progressing toward carry", () => {
     const shaped = simulateCourseTwinReplayShot(
       {

@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./today-club-trends.module.css";
 import { sessionChartScale } from "./session-chart-scale";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -222,35 +223,60 @@ export function TodayClubTrends({
           return series ? [series] : [];
         })
       : physicalClubs;
+  const noClubs = physicalClubs.length === 0;
+  const explicitSelection = ["cpClub", "cpSeries", "cpSession"].some((key) => query.has(key));
   const answer =
-    !comparison || selection.unavailable
-      ? "The requested club, context or session is unavailable in this scope."
-      : mode === "dashboard"
-        ? `${club!.label} ${metric.label.toLowerCase()}: ${describeSessionTrend(points, metricKey, evidence).split(" · ")[0]}.`
-        : `${club!.label}: ${comparison.text.toLowerCase()}.`;
+    noClubs && !explicitSelection
+      ? "No eligible full shots for a saved club in this practice selection."
+      : !comparison || selection.unavailable
+        ? "The requested club, context or session is unavailable in this scope."
+        : mode === "dashboard"
+          ? `${club!.label} ${metric.label.toLowerCase()}: ${describeSessionTrend(points, metricKey, evidence).split(" · ")[0]}.`
+          : `${club!.label}: ${comparison.text.toLowerCase()}.`;
   return (
     <section
       id="club-progress"
       data-club-progress
       data-progress-mode={mode}
-      className="grid w-full scroll-mt-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6"
+      data-empty={noClubs || undefined}
+      className={`${styles.trends} grid w-full scroll-mt-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6`}
       aria-label="Shared club progress"
     >
       <div className="grid min-w-0 items-center gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
-        <div aria-live="polite" data-progress-answer>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {mode === "today" ? "Selected practice upload" : "Recent practice sessions"}
+        <div aria-live="polite" data-progress-answer className={styles.answer}>
+          <p className={`${styles.scope} font-semibold uppercase tracking-wider`}>
+            {mode === "today"
+              ? noClubs
+                ? "Practice"
+                : "Selected practice upload"
+              : "Recent practice sessions"}
           </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight">Club trends</h2>
-          <p className="mt-2 text-sm font-medium">{answer}</p>
+          <h2 className={`${styles.question} mt-1 text-xl font-semibold`}>Club trends</h2>
+          {club && comparison && !selection.unavailable && comparison.a.value !== null && (
+            <div className={styles.headline}>
+              <span>
+                {club.label} · {metric.label}
+              </span>
+              <strong>{formatTrendValue(comparison.a.value, metricKey)}</strong>
+              {comparison.delta !== null && (
+                <span className={styles.difference}>
+                  {comparison.delta > 0 ? "+" : comparison.delta < 0 ? "−" : ""}
+                  {formatTrendValue(Math.abs(comparison.delta), metricKey)} vs previous
+                </span>
+              )}
+            </div>
+          )}
+          <p className={`${styles.conclusion} mt-2 text-sm font-medium`}>{answer}</p>
           {club && sessionId && !selection.unavailable && (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className={`${styles.tradeoffs} mt-1 text-sm`}>
               {sessionTradeoffs(club, sessionId)}
             </p>
           )}
-          <p className="mt-1 text-xs text-muted-foreground">
-            Compare the same club across sessions. Read small samples alongside the shot counts.
-          </p>
+          {!noClubs && (
+            <p className={`${styles.context} mt-1`}>
+              Compare the same club across sessions. Read small samples alongside the shot counts.
+            </p>
+          )}
         </div>
         {physicalClubs.length > 0 && (
           <div className="grid min-w-0 gap-1.5 sm:max-w-lg">
@@ -318,6 +344,7 @@ export function TodayClubTrends({
         <div
           role="region"
           aria-label="Progress metric choices"
+          data-progress-rail
           tabIndex={0}
           className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
         >

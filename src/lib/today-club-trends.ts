@@ -1,4 +1,5 @@
 import { clubSortValue, formatClubIdentityLabel, isTrackedClubType } from "@/lib/club-format";
+import { normalizeClubType } from "@/lib/club-type";
 import { classifyStockShotRole } from "@/lib/stock-yardage";
 import { isCleanPracticeShot } from "@/lib/today-practice-evidence";
 import { isRoundSessionType } from "@/lib/round-sessions";
@@ -23,15 +24,14 @@ type Metrics = TrendPoint["values"];
 type Counts = TrendPoint["counts"];
 
 export function clubFamily(type: string): ClubFamily {
-  return type === "driver"
-    ? "Driver"
-    : type.endsWith("w") && !["pw", "gw", "aw", "sw", "lw"].includes(type)
-      ? "Woods"
-      : type.endsWith("h")
-        ? "Hybrids"
-        : type.endsWith("i")
-          ? "Irons"
-          : "Wedges";
+  // Imported sessions can contain display names as well as the saved club codes.
+  // Classify both without rewriting the user's club identity or the shot itself.
+  const code = normalizeClubType(type);
+  if (code === "driver") return "Driver";
+  if (code === "wood" || code === "fairwaywood" || /^[1-9]w$/.test(code)) return "Woods";
+  if (code === "hybrid" || /^[1-9]h$/.test(code)) return "Hybrids";
+  if (code === "iron" || /^[1-9]i$/.test(code)) return "Irons";
+  return "Wedges";
 }
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 export function eligibleClubProgressShot(shot: TodayPracticeShot) {
@@ -39,7 +39,7 @@ export function eligibleClubProgressShot(shot: TodayPracticeShot) {
   if (
     !shot.clubId ||
     shot.clubActive === false ||
-    !isTrackedClubType(shot.clubType) ||
+    !isTrackedClubType(normalizeClubType(shot.clubType)) ||
     isRoundSessionType(shot.sessionType)
   )
     return false;

@@ -55,6 +55,8 @@ export type CourseTwinShotEventPayload = {
     finalSurface: string;
     penalty: "water" | "out_of_bounds" | null;
     bounceCount: number;
+    /** Present only for a simulated approach captured by the cup. */
+    holed?: true;
   };
 };
 
@@ -264,7 +266,9 @@ export function reduceCourseTwinRoundEvents({
 export function buildCourseTwinAutomaticGreenCompletion({
   summary,
   hole,
+  manualPutting = false,
 }: {
+  manualPutting?: boolean;
   summary: CourseTwinGreenCompletionSummary;
   hole: {
     holeNumber: number;
@@ -285,7 +289,10 @@ export function buildCourseTwinAutomaticGreenCompletion({
   if (!lastShot || lastShot.result.penalty || lastShot.result.finalSurface !== "green") return null;
 
   const remainingYd = courseTwinDistanceToPinYd(lastShot.totalEnd, hole.green);
-  const putts = courseTwinAutomaticPuttCount(remainingYd);
+  // A measured finish at the pin alone does not establish a hole-out.
+  const captured = lastShot.source === "modelled" && lastShot.result.holed && remainingYd < 0.001;
+  if (manualPutting && !captured) return null;
+  const putts = captured ? 0 : courseTwinAutomaticPuttCount(remainingYd);
   const penalties = holeShots.filter((shot) => Boolean(shot.result.penalty)).length;
 
   return {
@@ -448,6 +455,11 @@ function parseShotPayload(value: Record<string, unknown>): CourseTwinShotEventPa
     (value.result.penalty !== null &&
       value.result.penalty !== "water" &&
       value.result.penalty !== "out_of_bounds") ||
+    (value.result.holed !== undefined &&
+      (value.result.holed !== true ||
+        value.source !== "modelled" ||
+        value.result.finalSurface !== "green" ||
+        value.result.penalty !== null)) ||
     !integerInRange(value.result.bounceCount, 0, 100)
   ) {
     return null;
@@ -475,6 +487,7 @@ function parseShotPayload(value: Record<string, unknown>): CourseTwinShotEventPa
       finalSurface: value.result.finalSurface.trim(),
       penalty: value.result.penalty,
       bounceCount: value.result.bounceCount,
+      ...(value.result.holed === true ? { holed: true as const } : {}),
     },
   };
 }

@@ -1,9 +1,19 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CameraHelper, DirectionalLight, Object3D, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
-import { fitCourseShadow } from "@/lib/course-twin-shadow-fit";
+import {
+  fitCourseShadow,
+  COURSE_SUN_DIRECTION,
+  LATE_SUN_DIRECTION,
+} from "@/lib/course-twin-shadow-fit";
+
+// A separate value for each canvas. Never change a module-scope light while a second view renders.
+export const CourseLight = createContext(true);
+export function useCourseSun() {
+  return useContext(CourseLight) ? LATE_SUN_DIRECTION : COURSE_SUN_DIRECTION;
+}
 
 export function CourseTwinSunlight({ high, golden }: { high: boolean; golden: boolean }) {
   const light = useRef<DirectionalLight>(null);
@@ -30,7 +40,10 @@ export function CourseTwinSunlight({ high, golden }: { high: boolean; golden: bo
   useFrame(({ camera, controls }) => {
     const sun = light.current;
     if (!sun) return;
-    const focus = (controls as OrbitControls | null)?.target ?? new Vector3();
+    // During a shot the tracking camera takes over from OrbitControls.
+    const focus =
+      (controls as OrbitControls | null)?.target ??
+      camera.getWorldDirection(new Vector3()).multiplyScalar(10).add(camera.position);
     const distance = camera.position.distanceTo(focus);
     const wanted = Math.min(240, Math.max(80, Math.ceil((distance * 0.7) / 40) * 40));
     // Nested fixed sizes and a generous exit band avoid zoom-boundary oscillation.
@@ -60,12 +73,12 @@ export function CourseTwinSunlight({ high, golden }: { high: boolean; golden: bo
         name="Course daylight sun"
         target={target}
         castShadow
-        color={golden ? "#ffcc8a" : "#fff5df"}
-        intensity={golden ? 3.05 : 2.1}
+        color={golden ? "#ffe1b0" : "#fff7e9"}
+        intensity={golden ? 5.55 : 2.36}
         shadow-mapSize-width={high ? 2048 : 1024}
         shadow-mapSize-height={high ? 2048 : 1024}
         shadow-bias={-0.00008}
-        shadow-normalBias={0.12}
+        shadow-normalBias={0.054}
         shadow-radius={2}
       />
     </>

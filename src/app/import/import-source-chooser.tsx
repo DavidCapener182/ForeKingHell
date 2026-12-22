@@ -41,26 +41,26 @@ export function ImportSourceChooser({
             badge: connected ? "Connected" : "Connect",
             description: connected
               ? "Check R-Cloud for measured sessions to import."
-              : "Connect R-Cloud and choose a measured session.",
+              : "Connect and choose a measured session.",
             icon: <Cloud size={18} />,
           },
           {
             value: "csv",
             title: "Upload CSV",
             badge: "Measured data",
-            description: "Choose files, confirm units and review shots before saving.",
+            description: "Check your files, units and measured shots.",
             icon: <FileUp size={18} />,
           },
           {
             value: "sample",
             title: "Try sample data",
             badge: "Preview only",
-            description: "Explore five clearly labelled demo shots. Nothing is saved.",
+            description: "Preview five demo shots without saving.",
             icon: <FlaskConical size={18} />,
           },
         ]}
       />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-1 sm:flex sm:flex-wrap sm:gap-3">
         <Button asChild={!uploadBlocked} disabled={uploadBlocked} className="min-h-11">
           {uploadBlocked ? (
             <span>Choose CSV files</span>

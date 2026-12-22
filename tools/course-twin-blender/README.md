@@ -15,13 +15,17 @@ Generated scenes and source downloads are ignored under scenes/ and .cache/. Bro
 
 ## Course-specific context
 
-All 40 active local course packages have separate context entries in src/generated/course-twins/context-assets.json. The context-v1 database totals 14,661,805 bytes across all courses: 5,579 surface outlines, 6,566 buildings, 4,553 road/path ways, 140 parking areas and 1,837 inferred parked cars. Only the selected course downloads. Counts include nearby mapped features and can overlap between neighbouring course extracts.
+All 40 active local course packages have separate context entries in src/generated/course-twins/context-assets.json. The context-v1 database totals 15,526,311 bytes across all courses. This includes 5,962 surface outlines, 6,566 buildings, 4,553 road/path ways, 140 parking areas and 1,837 inferred parked cars. Only the selected course downloads. Counts include nearby mapped features and can overlap between neighbouring course extracts.
 
 The downloader uses bounded course turf/hole extents, a 16 MB response limit and 160 MB aggregate cache budget. No third-party map calls occur in the browser. Source query URLs, retrieval dates, checksums and OSM way IDs remain in each package. Runtime origin and heightfield checksum checks prevent loading scenery on the wrong course. Incomplete ways, multipolygon relations, geometries outside the terrain extent and elevated/tunnel roads are omitted; building count is capped at 2,000 per course. Coverage is not a complete survey.
 
 Fresh mapped outlines take display precedence over overlapping legacy estimates. Greens, tees, bunkers, roads and parking are draped against the actual rendered terrain triangles; authoritative physics retains its original sampler. Roads have restrained edging, paths have a separate material, and cars appear only inside mapped parking footprints with clearance from mapped access lanes. Untagged road widths, parking occupancy/bay layout, building heights and small-building roof shapes are inferred. This is simplified scenery, not a surveyed architectural reconstruction. OSM attribution is visible and the derived database is distributed under ODbL 1.0.
 
-## Verification
+## Mobile scenery and ball motion
+
+See the [mobile rendering and simulation notes](RENDERING-OVERHAUL.md#mobile-scenery-and-shot-replays) for the additional panorama and canopy textures, catalogue stills, water relations and contact model. Run `python3 -B -m unittest discover -s tools/course-twin-blender` to check water ring assembly offline.
+
+## Earlier verification
 
 41 targeted tests pass, including all 40 course packages, anchoring/asset integrity, parking containment and terrain-triangle draping. TypeScript and the production build pass. Aintree and Bootle roads/car parks were inspected close up in Chrome; earlier checks covered Arscott, Arrowe Park and tropical Teeth of the Dog. This is not individual visual approval of all 40 courses.
 

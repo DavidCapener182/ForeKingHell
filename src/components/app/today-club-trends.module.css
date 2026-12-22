@@ -1,0 +1,246 @@
+.headline {
+  display: none;
+}
+.scope,
+.context {
+  font-size: 0.75rem;
+}
+.scope,
+.context,
+.tradeoffs {
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 1023px) {
+  .trends {
+    --panel-inset: 0.875rem;
+    --panel-radius: 1.375rem;
+    padding: var(--panel-inset);
+    border: 0;
+    gap: 0.875rem;
+    border-radius: var(--panel-radius);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 68%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .answer {
+    margin: calc(-1 * var(--panel-inset)) calc(-1 * var(--panel-inset)) 0;
+    padding: 1.25rem 1.125rem 1.125rem;
+    border-radius: var(--panel-radius);
+    background:
+      linear-gradient(0deg, #062f27 0%, rgba(2, 32, 24, 0.78) 20%, transparent 65%),
+      linear-gradient(95deg, #062f27 3%, rgba(5, 44, 32, 0.91) 29%, rgba(6, 30, 23, 0.09) 93%),
+      var(--mobile-art-focus, none) 72% 52% / cover,
+      #123d2c;
+    color: #fff;
+    isolation: isolate;
+    overflow-wrap: anywhere;
+  }
+
+  .trends .scope {
+    color: #dfefce;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    font-size: 0.75rem;
+    font-weight: 550;
+  }
+  .question {
+    font-size: 1.4375rem;
+    line-height: 1.15;
+    font-weight: 680;
+    letter-spacing: -0.032em;
+    text-wrap: balance;
+  }
+  .headline {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 1rem;
+    gap: 0.25rem;
+    max-width: 68%;
+    font-weight: 550;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .headline strong {
+    color: #efffd7;
+    font-size: 2.25rem;
+    line-height: 1.1;
+    font-weight: 680;
+    letter-spacing: -0.045em;
+  }
+  .headline .difference {
+    color: #e5ffa6;
+    font-size: 0.8125rem;
+  }
+  .trends .answer > p:not(.scope) {
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .answer > p.conclusion {
+    margin-top: 0.75rem;
+    font-weight: 600;
+  }
+  .trends .answer > p.context {
+    color: #d2e0dc;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .trends[data-empty] {
+    gap: 0.625rem;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+  .trends[data-empty] .answer {
+    margin: 0;
+    padding: 1rem 1.125rem;
+  }
+  .trends[data-empty] .conclusion {
+    max-width: 76%;
+    font-weight: 450;
+  }
+  .trends[data-empty] .scope {
+    display: none;
+  }
+  .trends [data-progress-rail] {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    margin-inline: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    scroll-padding: 0.125rem;
+    scroll-snap-type: x proximity;
+    border-radius: 0.875rem;
+    padding: 0.125rem;
+  }
+  .trends [data-progress-rail] > [role="tablist"] {
+    width: max-content;
+    flex: 0 0 auto;
+    min-width: 100%;
+    height: auto;
+    background: var(--ios-secondary-surface, var(--muted));
+    padding: 0.1875rem;
+    border-radius: 0.8rem;
+    border: 0;
+  }
+  .trends [data-progress-rail] button {
+    scroll-snap-align: start;
+    flex-shrink: 0;
+    flex-basis: auto;
+    font-size: 0.875rem;
+    min-height: 2.75rem;
+    white-space: nowrap;
+  }
+  .trends [data-progress-rail] [role="tab"] {
+    min-width: max-content;
+    padding-inline: 0.75rem;
+  }
+  .trends [data-progress-rail] [aria-label="Progress metric"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+    width: 100%;
+  }
+  .trends [aria-label="Progress metric"] button[role="tab"] {
+    font-size: 0.8125rem;
+    min-width: 0;
+    line-height: 1.16;
+    text-wrap: balance;
+    white-space: normal;
+    padding: 0.25rem 0.0625rem;
+    overflow-wrap: anywhere;
+    border-radius: 0.6875rem;
+  }
+  .trends [data-progress-rail] [role="tab"][aria-selected="true"] {
+    color: var(--ios-link, var(--primary));
+    background: var(--card);
+    box-shadow: 0 1px 3px #0215081c;
+  }
+  @media (max-width: 396px) {
+    .trends [data-progress-rail] [aria-label="Progress metric"] {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .trends [aria-label="Progress metric"] button[role="tab"] {
+      grid-column: span 2;
+    }
+    .trends [aria-label="Progress metric"] button[role="tab"]:nth-last-child(-n + 2) {
+      grid-column: span 3;
+    }
+  }
+  .trends [data-progress-cards] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+  .trends [data-progress-cards] > div {
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 0;
+    overflow-wrap: anywhere;
+  }
+  .trends [data-progress-cards] > div:nth-child(2) {
+    border-left: 1px solid var(--border);
+  }
+  .trends [data-progress-cards] > div:last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.125rem 0.75rem;
+    background: color-mix(in srgb, var(--primary) 5%, var(--card));
+  }
+  .trends [data-progress-cards] > div:last-child dd:last-child {
+    grid-column: 1 / -1;
+  }
+  .trends [data-progress-cards] dd:first-of-type {
+    font-size: 1.125rem;
+    line-height: 1.25;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+  }
+  .trends [data-progress-rail] button:focus-visible {
+    outline-offset: -3px;
+  }
+  @media (max-width: 365px) {
+    .trends {
+      --panel-inset: 0.625rem;
+    }
+    .headline strong {
+      font-size: 1.875rem;
+    }
+    .trends [data-progress-cards] > div {
+      padding: 0.625rem;
+    }
+    .trends [data-progress-cards] dd:first-of-type {
+      font-size: 1rem;
+    }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .trends .answer {
+      padding-block: 0.875rem;
+      background-position:
+        center,
+        center,
+        70% 42%;
+    }
+    .headline {
+      margin-block: 0.5rem;
+      flex-direction: row;
+      gap: 0.35rem 0.75rem;
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+    .headline strong {
+      font-size: 1.625rem;
+    }
+  }
+}

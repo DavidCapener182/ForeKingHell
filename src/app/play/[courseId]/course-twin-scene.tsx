@@ -1,36 +1,68 @@
 "use client";
 import { useProgressiveCourseImagery } from "./course-twin-progressive-texture";
-import { CourseTwinWind, courseWindShader } from "./course-twin-wind";
+import { drawCentrelineCut, drawWoodlandShade } from "./course-twin-ground-detail";
+import Link from "next/link";
+import { BranchLeaves, FoliageLayer } from "./course-twin-canopy";
+import { CourseTwinWater } from "./course-twin-water";
+import { CourseTwinWind } from "./course-twin-wind";
 import {
   parsePlanTees,
   planTeeStorageKey,
   planHoleFromTee,
   type PlanTees,
 } from "@/lib/course-twin-plan-tees";
-import { nudgeCourseTwinAim, previewCourseTwinAim } from "@/lib/course-twin-strategy";
+import {
+  defaultCourseTwinAim,
+  nudgeCourseTwinAim,
+  previewCourseTwinAim,
+} from "@/lib/course-twin-strategy";
 import { HoleFlag } from "./course-twin-flag";
-import { CourseTwinSunlight } from "./course-twin-sunlight";
-import { CourseSky } from "./course-twin-sky";
-import { FlightCamera, FlightControls, CourseViewTools, FlightClock } from "./course-twin-tour";
+import { FlightCamera, FlightClock, FlightControls, CourseViewTools } from "./course-twin-tour";
+import { surroundingCanopy } from "@/lib/course-twin-surroundings";
+import { fairwayMeadow, meadowClearance, clearsTeeView } from "@/lib/course-twin-meadow";
+import { visualContour } from "@/lib/course-twin-contours";
+import { CourseLight, CourseTwinSunlight } from "./course-twin-sunlight";
+import { BallFlightCamera, CourseTwinBall, FlightRibbon } from "./course-twin-ball";
+import { BALL_RADIUS_M } from "@/lib/course-twin-contact";
+import {
+  courseTwinPlaybackMs,
+  drapeCourseTwinSimulation,
+  landingReplayStart,
+} from "@/lib/course-twin-playback";
+import { CourseTwinTee } from "./course-twin-tee";
+import { CourseMarker, HoleNumberMarker } from "./course-twin-markers";
+import { buildCourseSurface } from "./course-twin-surface-mesh";
+import { courseTwinCutMaterial } from "./course-twin-cut-detail";
+import {
+  aerialDetailShader,
+  balancedCourseColour,
+  courseTurfCut,
+  courseAerial,
+} from "./course-twin-turf";
+import { courseGrassLighting } from "./course-twin-atmosphere";
+import { CourseAtmosphere, CourseTwinSky, CourseHorizon } from "./course-twin-sky";
 import { CourseTwinDaylight } from "./course-twin-daylight";
 import { courseTwinVisualFeatures } from "@/lib/course-twin-visual-features";
-import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
-import { createCourseTwinRenderSampler } from "@/lib/course-twin-render-sampler";
+import { courseTwinGreenContours } from "@/lib/course-twin-green-contours";
+import type { CourseTwinTerrainAsset } from "@/lib/course-twin-contract";
+import { CUT_CLEARANCE_M, createCourseTwinRenderSampler } from "@/lib/course-twin-render-sampler";
 import { CourseTwinRoads } from "./course-twin-roads";
-import { fairwayMeadow, meadowClearance, clearsTeeView } from "@/lib/course-twin-meadow";
-import {
-  CourseTwinBuildings,
-  useCourseTwinContext,
-  type CourseContext,
-} from "./course-twin-buildings";
+import { CourseTwinBuildings, useCourseTwinContext } from "./course-twin-buildings";
 import { BlenderVegetation } from "./course-twin-blender-vegetation";
-import { visualContour } from "@/lib/course-twin-contours";
-import { surroundingCanopy } from "@/lib/course-twin-surroundings";
-import { buildTreeInstances, buildBushInstances } from "@/lib/course-twin-vegetation-placement";
-import { sceneryClearOfPlay } from "@/lib/course-twin-scenery";
+import {
+  courseTwinHoleVegetation,
+  visibleCourseTwinTrees,
+} from "@/lib/course-twin-vegetation-placement";
 import { CourseTwinVisualProbe } from "./course-twin-visual-probe";
 import { CourseTwinViewOptions } from "./course-twin-view-options";
 import { formatClubType } from "@/lib/club-format";
+import {
+  frameCourseTwinGolfer,
+  frameCourseTwinPutt,
+  frameCourseTwinHole,
+  type CourseTwinFrame,
+  type CourseTwinCameraView as CameraView,
+} from "@/lib/course-twin-camera";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls, PerformanceMonitor, useTexture } from "@react-three/drei";
@@ -44,9 +76,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import * as THREE from "three";
+import type { LineSegments2 } from "three-stdlib";
 import {
   ChevronLeft,
   ChevronRight,
@@ -54,7 +88,19 @@ import {
   CarFront,
   CirclePause,
   CirclePlay,
-  BarChart3,
+  Flag,
+  Expand,
+  Shrink,
+  Focus,
+  Map as MapIcon,
+  Mountain,
+  Video,
+  Crosshair,
+  Route,
+  SkipBack,
+  SkipForward,
+  Play as PlayIcon,
+  Pause,
   LocateFixed,
   Footprints,
   Copy,
@@ -139,6 +185,7 @@ import {
 import {
   buildCourseTwinPuttEventPayload,
   buildCourseTwinPuttReplay,
+  readCourseTwinGreen,
   simulateCourseTwinPutt,
   type CourseTwinPuttResult,
 } from "@/lib/course-twin-putting";
@@ -171,18 +218,26 @@ import { cn } from "@/lib/utils";
 import { courseTwin2dUrl, type CourseTwinRenderQuality } from "@/lib/course-twin-performance";
 import { bindMobileCourseTwinLifecycle } from "@/lib/mobile-course-twin-lifecycle";
 import { mobilePlanHasMappedSurfaces } from "@/lib/course-twin-mobile-plan";
+import { courseTwinDisplayBounds, courseTwinPhotoTransform } from "@/lib/course-twin-coverage";
 import { courseTwinTerrainRenderGrid } from "@/lib/course-twin-terrain-lod";
 
 type RuntimeMode = "flyover" | "replay" | "strategy" | "play" | "live" | "explore";
 type ExploreTransport = "walk" | "cart";
-type CameraView = "golfer" | "aerial";
 type HudPanel = "course" | "analysis" | null;
 type CameraControlAction = "orbit-left" | "orbit-right" | "zoom-in" | "zoom-out" | "reset";
 type CameraCommand = { id: number; action: CameraControlAction } | null;
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeToMotion(onChange: () => void) {
+  const motion = window.matchMedia(reducedMotionQuery);
+  motion.addEventListener("change", onChange);
+  return () => motion.removeEventListener("change", onChange);
+}
+
 type PlaybackRef = { current: number };
 type PlaybackProgressContextValue = {
   playbackRef: PlaybackRef;
-  elementsRef: { current: Set<HTMLDivElement> };
+  elementsRef: { current: Set<HTMLDivElement | HTMLInputElement> };
+  listeners: { current: Set<(position: number) => void> };
 };
 const PlaybackProgressContext = createContext<PlaybackProgressContextValue | null>(null);
 const GOLFER_SHOT_CAMERA = {
@@ -192,14 +247,15 @@ const GOLFER_SHOT_CAMERA = {
   eyeHeight: 1.72,
 } as const;
 const GOLFER_TEE_CAMERA = {
-  fov: 56,
-  behindDistance: 14,
+  fov: 51,
+  behindDistance: 6.8,
   lateralDistance: 0,
   eyeHeight: 1.72,
 } as const;
 type StrategyLoadState = {
   holeNumber: number | null;
   status: "idle" | "loading" | "ready" | "error";
+  issue?: "bag" | "plan";
   document: CourseTwinStrategyDocument | null;
   error: string | null;
 };
@@ -254,6 +310,13 @@ type RoomLoadState = {
 type RoundSyncState = {
   status: "idle" | "saving" | "ready" | "error";
   error: string | null;
+};
+
+type PendingHoleSave = {
+  roundId: string;
+  holeEventId: string;
+  roundEventId: string;
+  payload: CourseTwinHoleCompletedPayload;
 };
 
 const defaultRoundRules: CourseTwinRoundRules = {
@@ -341,7 +404,7 @@ function roundShotPayloadToReplayShot(
     },
     placementProvenance: "derived",
     trajectoryProvenance: "reconstructed",
-    rollProvenance: shot.metrics.totalYd > shot.metrics.carryYd ? "reconstructed" : "unavailable",
+    rollProvenance: shot.metrics.totalYd !== shot.metrics.carryYd ? "reconstructed" : "unavailable",
   };
 }
 
@@ -431,23 +494,32 @@ export function CourseTwinScene({
       : (manifest.holes[0]?.holeNumber ?? 1),
   );
   const [mode, setMode] = useState<RuntimeMode>(
-    initialMode ??
-      (initialCompactViewport ? "strategy" : replay?.shots.length ? "replay" : "strategy"),
+    readOnly
+      ? replay?.shots.length
+        ? "replay"
+        : "flyover"
+      : (initialMode ??
+          (initialCompactViewport ? "strategy" : replay?.shots.length ? "replay" : "strategy")),
   );
-  const [golden, setGolden] = useState(false);
+  const [scenery, setPresentation] = useState(false);
   const [tour, setTour] = useState<FlightClock | null>(null);
+  const [golden, setGolden] = useState(true);
   const flyButton = useRef<HTMLButtonElement>(null);
   const endFlight = useCallback(() => {
     setTour(null);
     requestAnimationFrame(() => flyButton.current?.focus({ preventScroll: true }));
   }, []);
-  const [presentation, setPresentation] = useState(false);
+  const presentation = scenery || tour !== null;
+  useEffect(() => {
+    if (!scenery || tour) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setPresentation(false);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [scenery, tour]);
   const [cameraView, setCameraView] = useState<CameraView>(
-    initialCompactViewport && (!initialMode || initialMode === "strategy")
-      ? "golfer"
-      : initialMode === "strategy" || replay?.shots.length
-        ? "aerial"
-        : "golfer",
+    mode === "replay" ? "aerial" : mode === "play" ? "golfer" : "broadcast",
   );
   const [shotIndex, setShotIndex] = useState(() => {
     const requested =
@@ -460,13 +532,30 @@ export function CourseTwinScene({
     );
   });
   const [playing, setPlaying] = useState(false);
+  const reducedMotion = useSyncExternalStore(
+    subscribeToMotion,
+    () => window.matchMedia(reducedMotionQuery).matches,
+    () => true,
+  );
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const [slowLanding, setSlowLanding] = useState(false);
   const [playback, setPlayback] = useState(0);
   const [cameraCommand, setCameraCommand] = useState<CameraCommand>(null);
-  const [hudPanel, setHudPanel] = useState<HudPanel>(null);
-  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const [hudPanel, setHudPanel] = useState<HudPanel>(
+    !initialCompactViewport && mode === "play" ? "analysis" : null,
+  );
+  const [isCompactViewport, setIsCompactViewport] = useState(initialCompactViewport);
+  const [frame, setFrame] = useState<CourseTwinFrame | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [terrainAttempt, setTerrainAttempt] = useState(0);
+  const [worldReady, setWorldReady] = useState(false);
   const [mobileContextLost, setMobileContextLost] = useState(false);
   const [mobileRenderingSuspended, setMobileRenderingSuspended] = useState(false);
-  const [terrainSamples, setTerrainSamples] = useState<Float32Array | null>(null);
+  const [sourceHeights, setTerrainSamples] = useState<Float32Array | null>(null);
+  const terrainSamples = useMemo(
+    () => (sourceHeights ? courseTwinGreenContours(manifest, sourceHeights) : null),
+    [sourceHeights, manifest],
+  );
   const [terrainError, setTerrainError] = useState<string | null>(null);
   const [strategyState, setStrategyState] = useState<StrategyLoadState>({
     holeNumber: null,
@@ -535,7 +624,9 @@ export function CourseTwinScene({
   const [liveHanded, setLiveHanded] = useState<"RH" | "LH">("RH");
   const [liveRoundEventId, setLiveRoundEventId] = useState<string | null>(null);
   const [roundRules, setRoundRules] = useState<CourseTwinRoundRules>(defaultRoundRules);
-  const [roundHoleCount, setRoundHoleCount] = useState<9 | 18>(18);
+  const [roundHoleCount, setRoundHoleCount] = useState<9 | 18>(
+    manifest.holes.length === 9 ? 9 : 18,
+  );
   const [roundStartingHole, setRoundStartingHole] = useState<1 | 10>(1);
   const [activeRound, setActiveRound] = useState<CourseTwinRoundClientDocument | null>(null);
   const [roundSync, setRoundSync] = useState<RoundSyncState>({
@@ -560,12 +651,17 @@ export function CourseTwinScene({
   const [publicRoomsLoading, setPublicRoomsLoading] = useState(false);
   const [roomCodeCopied, setRoomCodeCopied] = useState(false);
   const playbackRef = useRef(0);
-  const playbackProgressElementsRef = useRef(new Set<HTMLDivElement>());
+  const roundPlaybackRef = useRef(0);
+  const playbackListeners = useRef(new Set<(position: number) => void>());
+  const playbackProgressElementsRef = useRef(new Set<HTMLDivElement | HTMLInputElement>());
   const syncPlaybackProgress = useCallback((nextPlayback: number) => {
     const normalizedPlayback = Math.min(1, Math.max(0, nextPlayback));
     playbackRef.current = normalizedPlayback;
+    for (const update of playbackListeners.current) update(normalizedPlayback);
     for (const element of playbackProgressElementsRef.current) {
-      element.style.transform = `scaleX(${normalizedPlayback})`;
+      if (element instanceof HTMLInputElement)
+        element.value = String(Math.round(normalizedPlayback * 100));
+      else element.style.transform = `scaleX(${normalizedPlayback})`;
     }
   }, []);
   const setPlaybackPosition = useCallback(
@@ -585,11 +681,14 @@ export function CourseTwinScene({
       setPlaying(false);
       return;
     }
-    if (playbackRef.current >= 1) setPlaybackPosition(0);
+    if (playbackRef.current >= 1) {
+      setSlowLanding(false);
+      setPlaybackPosition(0);
+    }
     setPlaying(true);
   }, [playing, setPlaybackPosition]);
   const playbackProgressContext = useMemo(
-    () => ({ playbackRef, elementsRef: playbackProgressElementsRef }),
+    () => ({ playbackRef, elementsRef: playbackProgressElementsRef, listeners: playbackListeners }),
     [],
   );
   const modeRef = useRef(mode);
@@ -605,8 +704,8 @@ export function CourseTwinScene({
   const activeRoundRef = useRef<CourseTwinRoundClientDocument | null>(null);
   const roomStateRef = useRef(roomState);
   const submittedRoundEventsRef = useRef(new Set<string>());
-  const automaticGreenCompletionsRef = useRef(new Set<string>());
-  const manualGreenCompletionsRef = useRef(new Set<string>());
+  const greenCompletionsRef = useRef(new Set<string>());
+  const failedFinishRef = useRef<PendingHoleSave | null>(null);
   const liveContextRef = useRef({
     hole: manifest.holes[0],
     start: manifest.holes[0]?.tee ?? ([0, 0, 0] as CourseTwinPoint),
@@ -615,6 +714,10 @@ export function CourseTwinScene({
     canAccept: false,
   });
   const terrainAsset = manifest.terrain.heightmap;
+  const terrainBounds = useMemo(
+    () => courseTwinDisplayBounds(terrainAsset?.localBounds ?? manifest.bounds, manifest.holes),
+    [terrainAsset, manifest.bounds, manifest.holes],
+  );
 
   const closeHudPanel = useCallback(() => {
     setHudPanel(null);
@@ -636,16 +739,6 @@ export function CourseTwinScene({
     },
     [closeHudPanel, hudPanel, isCompactViewport],
   );
-
-  const selectMode = (nextMode: RuntimeMode) => {
-    modeRef.current = nextMode;
-    setMode(nextMode);
-    const usesDesktopPanels =
-      typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-    setHudPanel(
-      usesDesktopPanels && (nextMode === "play" || nextMode === "live") ? "analysis" : null,
-    );
-  };
 
   useEffect(() => {
     modeRef.current = mode;
@@ -802,23 +895,6 @@ export function CourseTwinScene({
           : null;
 
   useEffect(() => {
-    if (!playing || !animatedShot) return;
-    let frame = 0;
-    const startedAt = performance.now() - playbackRef.current * 3200;
-    const tick = (now: number) => {
-      const next = Math.min(1, (now - startedAt) / 3200);
-      syncPlaybackProgress(next);
-      if (next < 1) frame = requestAnimationFrame(tick);
-      else {
-        setPlaybackPosition(1);
-        setPlaying(false);
-      }
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [animatedShot, playing, setPlaybackPosition, syncPlaybackProgress]);
-
-  useEffect(() => {
     if (!terrainAsset) return;
     const controller = new AbortController();
     void fetch(terrainAsset.url, { signal: controller.signal })
@@ -835,7 +911,7 @@ export function CourseTwinScene({
         setTerrainError(error instanceof Error ? error.message : "Terrain package failed to load.");
       });
     return () => controller.abort();
-  }, [terrainAsset]);
+  }, [terrainAsset, terrainAttempt]);
 
   const sampleTerrain = useMemo(
     () =>
@@ -864,27 +940,32 @@ export function CourseTwinScene({
     () => courseTwinWindVector(activeRound?.rulesJson ?? roundRules),
     [activeRound?.rulesJson, roundRules],
   );
-  const selectedSimulation = useMemo(
-    () =>
-      sampleTerrain && selectedShot
-        ? simulateCourseTwinReplayShot(selectedShot, {
-            groundHeight: sampleTerrain,
-            surfaceAt: classifySurface,
-          })
-        : null,
-    [classifySurface, sampleTerrain, selectedShot],
-  );
+  const replaySimulation = useMemo(() => {
+    if (!sampleTerrain) return null;
+    // Keep previous shots across scrubs within this hole, then let the
+    // whole cache go when the terrain or hole changes.
+    const cache = new WeakMap<CourseTwinReplayShot, CourseTwinReplaySimulation>();
+    return (shot: CourseTwinReplayShot) => {
+      const existing = cache.get(shot);
+      if (existing) return existing;
+      const result = simulateCourseTwinReplayShot(shot, {
+        groundHeight: sampleTerrain,
+        surfaceAt: classifySurface,
+      });
+      cache.set(shot, result);
+      return result;
+    };
+  }, [classifySurface, sampleTerrain]);
+  const selectedSimulation =
+    selectedShot && replaySimulation && mode === "replay" ? replaySimulation(selectedShot) : null;
   const replayCompletedTracers = useMemo(() => {
-    if (!sampleTerrain || mode !== "replay") return [];
+    if (!replaySimulation || mode !== "replay") return [];
     return holeShots.slice(0, shotIndex).map((shot, index) => ({
       id: shot.id,
       shotNumber: shot.holeShotNumber ?? index + 1,
-      simulation: simulateCourseTwinReplayShot(shot, {
-        groundHeight: sampleTerrain,
-        surfaceAt: classifySurface,
-      }),
+      simulation: replaySimulation(shot),
     }));
-  }, [classifySurface, holeShots, mode, sampleTerrain, shotIndex]);
+  }, [holeShots, mode, replaySimulation, shotIndex]);
   const virtualSimulation = useMemo(
     () =>
       sampleTerrain && virtualShot
@@ -894,10 +975,17 @@ export function CourseTwinScene({
               groundHeight: sampleTerrain,
               surfaceAt: classifySurface,
             },
-            { windMps: configuredWind },
+            {
+              windMps: configuredWind,
+              simulateRunout: true,
+              cup:
+                classifySurface(selectedHole.green[0], selectedHole.green[2]) === "green"
+                  ? { x: selectedHole.green[0], z: selectedHole.green[2] }
+                  : undefined,
+            },
           )
         : null,
-    [classifySurface, configuredWind, sampleTerrain, virtualShot],
+    [classifySurface, configuredWind, sampleTerrain, selectedHole.green, virtualShot],
   );
   const liveSimulation = useMemo(
     () =>
@@ -908,11 +996,65 @@ export function CourseTwinScene({
               groundHeight: sampleTerrain,
               surfaceAt: classifySurface,
             },
-            { windMps: configuredWind },
+            {
+              windMps: configuredWind,
+              simulateRunout: liveShot.metrics.totalYd.provenance !== "measured",
+            },
           )
         : null,
     [classifySurface, configuredWind, liveShot, sampleTerrain],
   );
+  const activeSimulation =
+    mode === "replay"
+      ? selectedSimulation
+      : mode === "play"
+        ? (virtualPuttReplay?.simulation ?? virtualSimulation)
+        : mode === "live"
+          ? liveSimulation
+          : null;
+  const followBall = Boolean(
+    activeSimulation && (following ?? (!reducedMotion && (playing || playback > 0))),
+  );
+  const playbackDuration =
+    courseTwinPlaybackMs(activeSimulation?.totalTimeS ?? 0) / (slowLanding ? 0.55 : 1);
+  const watchLanding = () => {
+    if (!activeSimulation || (mode !== "replay" && roundSync.status === "saving")) return;
+    setHudPanel(null);
+    setSlowLanding(true);
+    setFollowing(!reducedMotion);
+    setPlaybackPosition(landingReplayStart(activeSimulation));
+    setPlaying(true);
+  };
+  const finishPlayback = () => {
+    setPlaying(false);
+    setPlaybackPosition(1);
+  };
+  useEffect(() => {
+    if (!playing || !activeSimulation || !worldReady) return;
+    let frame = 0,
+      previous = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.max(0, now - previous);
+      previous = now;
+      const next = Math.min(1, playbackRef.current + delta / playbackDuration);
+      syncPlaybackProgress(next);
+      if (next < 1) frame = requestAnimationFrame(tick);
+      else {
+        setPlaybackPosition(1);
+        setPlaying(false);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [
+    activeSimulation,
+    playing,
+    playbackDuration,
+    setPlaybackPosition,
+    syncPlaybackProgress,
+    worldReady,
+  ]);
+
   const chosenPlanTee =
     loadedTeeKey === teeStorageKey ? planTees[selectedHole.holeNumber] : undefined;
   const planHole = useMemo(
@@ -968,6 +1110,14 @@ export function CourseTwinScene({
     [strategyState.document, strategyClubId, mode, planRankedClubs],
   );
   const planAimPoint = planAim?.hole === selectedHole.holeNumber ? planAim.point : null;
+  const planAimAngle = useMemo(() => {
+    if (!baseStrategyClub || !planAimPoint) return 0;
+    const reference = defaultCourseTwinAim(planHole, baseStrategyClub);
+    const bearing = (point: CourseTwinPoint) =>
+      Math.atan2(point[2] - planHole.tee[2], point[0] - planHole.tee[0]);
+    const delta = bearing(planAimPoint) - bearing(reference);
+    return Math.round((Math.atan2(Math.sin(delta), Math.cos(delta)) * 1800) / Math.PI) / 10;
+  }, [planHole, planAimPoint, baseStrategyClub]);
   const strategyClub = useMemo(
     () =>
       mode === "strategy"
@@ -985,15 +1135,11 @@ export function CourseTwinScene({
       strategyState.document?.holeNumber,
     ],
   );
-  // Reset only on mobile Plan entry / hole changes, allowing subsequent manual orbiting.
-  useEffect(() => {
-    if (!isCompactViewport || mode !== "strategy") return;
-    const frame = requestAnimationFrame(() => {
-      setCameraView("golfer");
-      setCameraCommand(null);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [isCompactViewport, mode, selectedHole.holeNumber]);
+  // Keep the chosen aerial or tee perspective as the golfer moves between holes.
+  const hasMappedSurfaces = useMemo(
+    () => mobilePlanHasMappedSurfaces(manifest, selectedHole.holeNumber),
+    [manifest, selectedHole.holeNumber],
+  );
   const virtualRemainingYd =
     Math.hypot(selectedHole.green[0] - virtualStart[0], selectedHole.green[2] - virtualStart[2]) /
     0.9144;
@@ -1024,12 +1170,15 @@ export function CourseTwinScene({
     selectedHole.green,
     virtualAimDirectionDeg,
   );
-  const virtualAimGuideDistanceM = THREE.MathUtils.clamp(virtualRemainingYd * 0.9144, 24, 165);
-  const virtualAimTarget: CourseTwinPoint = [
-    virtualStart[0] + virtualAimDirection.x * virtualAimGuideDistanceM,
-    0,
-    virtualStart[2] + virtualAimDirection.z * virtualAimGuideDistanceM,
-  ];
+  const virtualAimGuideDistanceM = THREE.MathUtils.clamp(virtualRemainingYd * 0.9144, 0.6, 165);
+  const virtualAimTarget = useMemo<CourseTwinPoint>(
+    () => [
+      virtualStart[0] + virtualAimDirection.x * virtualAimGuideDistanceM,
+      0,
+      virtualStart[2] + virtualAimDirection.z * virtualAimGuideDistanceM,
+    ],
+    [virtualStart, virtualAimDirection.x, virtualAimDirection.z, virtualAimGuideDistanceM],
+  );
   const activeHoleShots =
     activeRound?.summary.acceptedShots
       .filter((shot) => shot.holeNumber === activeRoundLedgerHoleNumber)
@@ -1095,10 +1244,56 @@ export function CourseTwinScene({
     !latestActiveShot.result.penalty &&
     (manualPuttingActive || Boolean(virtualPuttResult));
   const virtualPuttStart = latestActivePutt?.end ?? latestActiveShot?.totalEnd ?? null;
+  const puttingFrom =
+    mode === "play" && manualPuttingVisible && !virtualShot && !virtualPuttReplay
+      ? virtualPuttStart
+      : null;
+  const liningUp = mode === "play" && !virtualShot && !virtualPuttReplay;
+  const address = liningUp ? (puttingFrom ?? virtualStart) : null;
+  const puttAimPoint = useMemo<CourseTwinPoint | null>(() => {
+    if (!puttingFrom) return null;
+    const pin = selectedHole.green;
+    const length = Math.hypot(pin[0] - puttingFrom[0], pin[2] - puttingFrom[2]);
+    const dir = courseTwinAimDirection(puttingFrom, pin, virtualPuttAimDeg);
+    return [puttingFrom[0] + length * dir.x, 0, puttingFrom[2] + length * dir.z];
+  }, [puttingFrom, selectedHole.green, virtualPuttAimDeg]);
+  const aimAtPoint = (point: CourseTwinPoint) => {
+    if (puttingFrom) {
+      const offset = courseTwinAimDirectionDegToPoint(
+        puttingFrom,
+        selectedHole.green,
+        point,
+        "chip",
+      );
+      setVirtualPuttAimDeg(THREE.MathUtils.clamp(Math.round(offset * 2) / 2, -15, 15));
+    } else {
+      setVirtualAimDirectionDeg(
+        courseTwinAimDirectionDegToPoint(virtualStart, selectedHole.green, point, virtualShotKind),
+      );
+    }
+  };
+  const greenRead = useMemo(() => {
+    if (!puttingFrom || !sampleTerrain) return null;
+    const { riseCm, breakDirection } = readCourseTwinGreen(
+      puttingFrom,
+      selectedHole.green,
+      sampleTerrain,
+    );
+    const rise =
+      Math.abs(riseCm) < 1 ? "Level" : Math.abs(riseCm) + " cm " + (riseCm > 0 ? "up" : "down");
+    const slope =
+      breakDirection === "straight"
+        ? "Little break"
+        : breakDirection === "mixed"
+          ? "Changes slope"
+          : "Breaks " + breakDirection;
+    return rise + " · " + slope;
+  }, [puttingFrom, selectedHole.green, sampleTerrain]);
   const automaticGreenCompletion = useMemo(
     () =>
-      activeRound && activeRound.rulesJson.greenRule !== "manual_putts"
+      activeRound
         ? buildCourseTwinAutomaticGreenCompletion({
+            manualPutting: activeRound.rulesJson.greenRule === "manual_putts",
             summary: activeRound.summary,
             hole: { ...selectedHole, holeNumber: activeRound.currentHole },
           })
@@ -1215,7 +1410,6 @@ export function CourseTwinScene({
       !virtualRoundEventId ||
       !virtualShot ||
       !virtualSimulation ||
-      !strategyClub ||
       submittedRoundEventsRef.current.has(virtualRoundEventId)
     ) {
       return;
@@ -1227,7 +1421,7 @@ export function CourseTwinScene({
       payload: buildRoundShotPayload({
         shot: virtualShot.shot,
         simulation: virtualSimulation,
-        clubId: strategyClub.clubId,
+        clubId: virtualShot.clubId,
         source: "modelled",
         ledgerHoleNumber: activeRound.currentHole,
       }),
@@ -1237,7 +1431,6 @@ export function CourseTwinScene({
     activeRound?.mode,
     appendRoundEvent,
     roundRetryToken,
-    strategyClub,
     virtualRoundEventId,
     virtualShot,
     virtualSimulation,
@@ -1355,8 +1548,8 @@ export function CourseTwinScene({
     };
     gameWindow.render_game_to_text = () => {
       const currentPlayback = playbackRef.current;
-      const currentPlaybackFrame = selectedSimulation
-        ? sampleCourseTwinSimulation(selectedSimulation, currentPlayback)
+      const currentPlaybackFrame = activeSimulation
+        ? sampleCourseTwinSimulation(activeSimulation, currentPlayback)
         : null;
       return JSON.stringify({
         coordinateSystem: "local metres: +x east, +y up, +z south",
@@ -1492,6 +1685,15 @@ export function CourseTwinScene({
                 sampledShot: virtualShot?.sampled ?? null,
                 physics: virtualSimulation
                   ? {
+                      playback: currentPlayback,
+                      phase: currentPlaybackFrame?.phase,
+                      position: currentPlaybackFrame?.position,
+                      velocity: currentPlaybackFrame?.velocity,
+                      carryPosition: virtualSimulation.carryPosition,
+                      landingSurface: virtualSimulation.landingSurface,
+                      flightTimeS: virtualSimulation.flightTimeS,
+                      totalTimeS: virtualSimulation.totalTimeS,
+                      bounceCount: virtualSimulation.bounceCount,
                       finalPosition: virtualSimulation.finalPosition,
                       finalSurface: virtualSimulation.finalSurface,
                       penalty: virtualSimulation.penalty,
@@ -1560,7 +1762,10 @@ export function CourseTwinScene({
     };
     gameWindow.advanceTime = (milliseconds) => {
       setPlaying(false);
-      const nextPlayback = Math.min(1, playbackRef.current + Math.max(0, milliseconds) / 3200);
+      const nextPlayback = Math.min(
+        1,
+        playbackRef.current + Math.max(0, milliseconds) / playbackDuration,
+      );
       setPlaybackPosition(nextPlayback);
       window.dispatchEvent(
         new CustomEvent("course-twin-advance-time", {
@@ -1574,6 +1779,8 @@ export function CourseTwinScene({
     };
   }, [
     activeRound,
+    activeSimulation,
+    playbackDuration,
     activeRoundLedgerHoleNumber,
     automaticGreenCompletion,
     cameraCommand,
@@ -1675,6 +1882,9 @@ export function CourseTwinScene({
           error: null,
         }));
         setMode("live");
+        setHudPanel(null);
+        setFollowing(null);
+        setSlowLanding(false);
         setCameraView("golfer");
         setPlaybackPosition(0);
         setPlaying(true);
@@ -1779,8 +1989,29 @@ export function CourseTwinScene({
         { cache: "no-store", signal: controller.signal },
       )
         .then(async (response) => {
-          const body = (await response.json()) as CourseTwinStrategyDocument | { error?: unknown };
-          if (!response.ok || !("modelVersion" in body)) {
+          const body = (await response.json()) as
+            CourseTwinStrategyDocument | { error?: unknown; code?: unknown };
+          const gated = response.status === 403 && "code" in body && body.code === "PLAN_REQUIRED";
+          if (gated || response.status === 422) {
+            if (!controller.signal.aborted)
+              setStrategyState({
+                holeNumber: nextHoleNumber,
+                status: "error",
+                document: null,
+                issue: gated ? "plan" : "bag",
+                error: gated
+                  ? "Pro unlocks planning beyond hole 1."
+                  : "Add five trusted full swings with carry and side readings for one club.",
+              });
+            return null;
+          }
+          if (
+            !response.ok ||
+            !("modelVersion" in body) ||
+            body.modelVersion !== "dispersion-monte-carlo-v1" ||
+            body.holeNumber !== nextHoleNumber ||
+            !Array.isArray(body.clubs)
+          ) {
             throw new Error(
               "error" in body && typeof body.error === "string"
                 ? body.error
@@ -1790,7 +2021,7 @@ export function CourseTwinScene({
           return body;
         })
         .then((document) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || !document) return;
           setStrategyState({
             holeNumber: nextHoleNumber,
             status: "ready",
@@ -1813,18 +2044,39 @@ export function CourseTwinScene({
   );
 
   useEffect(() => {
-    if (mode !== "strategy" || strategyState.status !== "idle") return;
+    if (readOnly || (mode !== "strategy" && mode !== "play") || strategyState.status !== "idle")
+      return;
     const timer = window.setTimeout(() => loadStrategy(selectedHole.holeNumber), 0);
     return () => window.clearTimeout(timer);
-  }, [loadStrategy, mode, selectedHole.holeNumber, strategyState.status]);
+  }, [loadStrategy, mode, readOnly, selectedHole.holeNumber, strategyState.status]);
 
   const startTour = () => {
     setCameraCommand(null);
     setTour(new FlightClock(!window.matchMedia("(prefers-reduced-motion: reduce)").matches));
   };
   const activateRuntimeMode = (nextMode: RuntimeMode) => {
-    selectMode(nextMode);
     if (nextMode === "flyover") startTour();
+    else setTour(null);
+    if (mode !== nextMode) {
+      // Resume the active round at its own timestamp after inspecting a saved replay.
+      if (mode === "play" || mode === "live") {
+        roundPlaybackRef.current = playbackRef.current;
+      }
+      const isRoundMode = nextMode === "play" || nextMode === "live";
+      setPlaybackPosition(
+        isRoundMode && activeRound?.mode === nextMode ? roundPlaybackRef.current : 0,
+      );
+    } else {
+      setPlaybackPosition(playbackRef.current);
+    }
+    modeRef.current = nextMode;
+    setMode(nextMode);
+    setFollowing(null);
+    setSlowLanding(false);
+    setPresentation(false);
+    setHudPanel(
+      !isCompactViewport && (nextMode === "play" || nextMode === "live") ? "analysis" : null,
+    );
     setPlacingPlanTee(false);
     setPlaying(false);
     setCameraCommand(null);
@@ -1835,9 +2087,9 @@ export function CourseTwinScene({
     }
 
     setCameraView(
-      nextMode === "strategy" && isCompactViewport
-        ? "golfer"
-        : nextMode === "strategy" || nextMode === "replay" || nextMode === "flyover"
+      nextMode === "strategy" || nextMode === "flyover"
+        ? "broadcast"
+        : nextMode === "replay"
           ? "aerial"
           : "golfer",
     );
@@ -1855,7 +2107,21 @@ export function CourseTwinScene({
     }
   };
 
+  const selectReplayShot = (index: number) => {
+    setFollowing(null);
+    setSlowLanding(false);
+    if (!holeShots[index]) return;
+    setShotIndex(index);
+    setPlaybackPosition(0);
+    setPlaying(false);
+    setCameraCommand(null);
+  };
+
   const selectHole = (nextHoleNumber: number) => {
+    setTour(null);
+    roundPlaybackRef.current = 0;
+    setFollowing(null);
+    setSlowLanding(false);
     setPlacingPlanTee(false);
     setHoleNumber(nextHoleNumber);
     setShotIndex(0);
@@ -1887,7 +2153,9 @@ export function CourseTwinScene({
       setLiveRoundEventId(null);
       setExplorePosition(nextHole.tee);
     }
-    if (mode === "strategy") loadStrategy(nextHoleNumber);
+    setPlanAim(null);
+    setPlacingPlanTee(false);
+    if (mode === "strategy" && !readOnly) loadStrategy(nextHoleNumber);
     if (mode === "play") loadStrategy(nextHoleNumber);
     if (mode === "live") loadStrategy(nextHoleNumber);
   };
@@ -1902,6 +2170,9 @@ export function CourseTwinScene({
       return false;
     }
 
+    roundPlaybackRef.current = 0;
+    setFollowing(null);
+    setSlowLanding(false);
     setHoleNumber(restored.physicalHoleNumber);
     setShotIndex(0);
     setPlaybackPosition(0);
@@ -1957,7 +2228,10 @@ export function CourseTwinScene({
         setRoundRules(round.rulesJson);
         setRoundHoleCount(round.holeCount === 9 ? 9 : 18);
         setRoundStartingHole(round.startingHole === 10 ? 10 : 1);
-        if (!initialMode && !initialHoleNumber && modeRef.current === modeAtLoad) {
+        if (
+          modeRef.current === round.mode ||
+          (!initialMode && !initialHoleNumber && modeRef.current === modeAtLoad)
+        ) {
           modeRef.current = round.mode;
           setMode(round.mode);
           restorePersistedRoundHole(round);
@@ -2036,6 +2310,8 @@ export function CourseTwinScene({
       activeRoundRef.current = round;
       setActiveRound(round);
       submittedRoundEventsRef.current.clear();
+      failedFinishRef.current = null;
+      if (isCompactViewport) setHudPanel(null);
       setRoundSync({ status: "ready", error: null });
       setMode(roundMode);
       selectHole(startingHole);
@@ -2047,33 +2323,45 @@ export function CourseTwinScene({
     }
   };
 
-  const finishPersistedHole = async ({
-    roundMode,
-    completion,
-  }: {
-    roundMode: "play" | "live";
-    completion: { payload: CourseTwinHoleCompletedPayload };
-  }) => {
+  const finishPersistedHole = async (pending: PendingHoleSave) => {
     const current = activeRoundRef.current;
-    if (!current || current.mode !== roundMode || roundSync.status === "saving") return false;
+    if (
+      !current ||
+      current.id !== pending.roundId ||
+      current.status !== "in_progress" ||
+      roundSync.status === "saving"
+    )
+      return;
+    // When a response is lost, reuse the original IDs. A retry of the
+    // final round event must not submit the hole (or the shot) again.
+    const savedHole = current.summary.scorecard.some(
+      (h) => h.holeNumber === pending.payload.holeNumber,
+    );
+    if (!savedHole && current.currentHole !== pending.payload.holeNumber) return;
     try {
-      const afterHole = await appendRoundEvent({
-        type: "hole.completed",
-        clientEventId: crypto.randomUUID(),
-        payload: completion.payload,
-      });
+      const afterHole = savedHole
+        ? current
+        : await appendRoundEvent({
+            type: "hole.completed",
+            clientEventId: pending.holeEventId,
+            payload: pending.payload,
+          });
+      if (!afterHole.summary.scorecard.some((h) => h.holeNumber === pending.payload.holeNumber)) {
+        restorePersistedRoundHole(afterHole);
+        return;
+      }
       const roundFinished = afterHole.summary.scorecard.length === afterHole.holeCount;
       if (roundFinished) {
         const completed = await appendRoundEvent({
           type: "round.completed",
-          clientEventId: crypto.randomUUID(),
+          clientEventId: pending.roundEventId,
           payload: {},
         });
-        if (roundMode === "play") {
-          setVirtualStrokes(completion.payload.strokes);
+        if (current.mode === "play") {
+          setVirtualStrokes(pending.payload.strokes);
           setVirtualComplete(true);
         } else {
-          setLiveStrokes(completion.payload.strokes);
+          setLiveStrokes(pending.payload.strokes);
           setLiveComplete(true);
         }
         activeRoundRef.current = completed;
@@ -2082,68 +2370,81 @@ export function CourseTwinScene({
         selectHole(afterHole.currentHole);
       }
       setPlaying(false);
-      return true;
+      failedFinishRef.current = null;
     } catch {
       // appendRoundEvent owns the golfer-facing error state.
-      return false;
+      failedFinishRef.current = pending;
     }
   };
 
+  const retryRoundSave = () => {
+    if (roundSync.status !== "error") return;
+    const pending = failedFinishRef.current;
+    if (pending && pending.roundId === activeRoundRef.current?.id) {
+      void finishPersistedHole(pending);
+    } else {
+      // Failed shot and putt requests release their own submission guards.
+      setRoundRetryToken((value) => value + 1);
+    }
+    if (isCompactViewport) setHudPanel(null);
+  };
+
   useEffect(() => {
-    const completion = automaticGreenCompletion;
+    const completion = automaticGreenCompletion ?? manualGreenCompletion;
     const round = activeRoundRef.current;
-    if (!completion || !round || roundSync.status === "saving") return;
-    if (automaticGreenCompletionsRef.current.has(completion.triggerShotClientEventId)) return;
+    if (
+      !completion ||
+      !round ||
+      mode !== round.mode ||
+      roundSync.status !== "ready" ||
+      activeRoundPhysicalHoleNumber !== selectedHole.holeNumber
+    )
+      return;
+    const isPutt = "triggerPuttClientEventId" in completion;
+    const eventId = isPutt
+      ? completion.triggerPuttClientEventId
+      : completion.triggerShotClientEventId;
+    const watchingFinish = isPutt
+      ? virtualPuttEventId === eventId && Boolean(virtualPuttResult)
+      : round.mode === "play"
+        ? virtualRoundEventId === eventId && Boolean(virtualShot)
+        : liveRoundEventId === eventId && Boolean(liveShot);
 
-    const transientShotIsVisible =
-      round.mode === "play"
-        ? virtualRoundEventId === completion.triggerShotClientEventId && Boolean(virtualShot)
-        : liveRoundEventId === completion.triggerShotClientEventId && Boolean(liveShot);
-    if (transientShotIsVisible && playback < 1) return;
+    if (greenCompletionsRef.current.has(eventId) || (watchingFinish && (playing || playback < 1)))
+      return;
 
-    automaticGreenCompletionsRef.current.add(completion.triggerShotClientEventId);
-    void finishPersistedHole({ roundMode: round.mode, completion }).then((saved) => {
-      if (!saved) {
-        automaticGreenCompletionsRef.current.delete(completion.triggerShotClientEventId);
-      }
-    });
-    // finishPersistedHole intentionally reads the latest active-round ref and ledger sync state.
+    // Keep the last lie visible. Replaying the landing or switching view cancels
+    // this pending advance, without adding a shot or changing the score.
+    const timer = window.setTimeout(
+      () => {
+        if (activeRoundRef.current !== round || greenCompletionsRef.current.has(eventId)) return;
+        greenCompletionsRef.current.add(eventId);
+        void finishPersistedHole({
+          roundId: round.id,
+          holeEventId: crypto.randomUUID(),
+          roundEventId: crypto.randomUUID(),
+          payload: completion.payload,
+        });
+      },
+      watchingFinish ? (isPutt ? 950 : 2400) : 0,
+    );
+    return () => window.clearTimeout(timer);
+    // finishPersistedHole reads the latest round ref and the sync state checked above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    activeRoundPhysicalHoleNumber,
+    selectedHole.holeNumber,
+    mode,
     automaticGreenCompletion,
+    manualGreenCompletion,
     liveRoundEventId,
     liveShot,
+    playing,
     playback,
     roundRetryToken,
     roundSync.status,
     virtualRoundEventId,
     virtualShot,
-  ]);
-
-  useEffect(() => {
-    const completion = manualGreenCompletion;
-    const round = activeRoundRef.current;
-    if (!completion || !round || round.mode !== "play" || roundSync.status === "saving") return;
-    if (manualGreenCompletionsRef.current.has(completion.triggerPuttClientEventId)) return;
-    const transientPuttIsVisible =
-      virtualPuttEventId === completion.triggerPuttClientEventId && Boolean(virtualPuttResult);
-    if (transientPuttIsVisible && playback < 1) return;
-
-    manualGreenCompletionsRef.current.add(completion.triggerPuttClientEventId);
-    queueMicrotask(() => {
-      void finishPersistedHole({ roundMode: "play", completion }).then((saved) => {
-        if (!saved) {
-          manualGreenCompletionsRef.current.delete(completion.triggerPuttClientEventId);
-        }
-      });
-    });
-    // finishPersistedHole intentionally reads the latest active-round ref and ledger sync state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    manualGreenCompletion,
-    playback,
-    roundRetryToken,
-    roundSync.status,
     virtualPuttEventId,
     virtualPuttResult,
   ]);
@@ -2175,6 +2476,7 @@ export function CourseTwinScene({
   };
 
   const issueCameraCommand = (action: CameraControlAction) => {
+    setFollowing(false);
     cameraCommandIdRef.current += 1;
     setCameraCommand({ id: cameraCommandIdRef.current, action });
   };
@@ -2303,7 +2605,10 @@ export function CourseTwinScene({
       restorePersistedRoundHole(activeRound);
       return;
     }
+    setHudPanel(null);
     setVirtualRoundEventId(crypto.randomUUID());
+    setFollowing(null);
+    setSlowLanding(false);
     setVirtualShot(
       buildCourseTwinVirtualShot({
         courseId: manifest.course.id,
@@ -2328,6 +2633,8 @@ export function CourseTwinScene({
     if (!virtualSimulation || roundSync.status !== "ready") return;
     const next = virtualDropPoint(virtualSimulation);
     setVirtualStart([next.x, 0, next.z]);
+    setVirtualAimDirectionDeg(0);
+    setCameraView("golfer");
     setVirtualShotNumber((current) => current + 1);
     setVirtualShotKindChoice(null);
     if (virtualSimulation.penalty) {
@@ -2361,7 +2668,10 @@ export function CourseTwinScene({
       },
       { groundHeight: sampleTerrain, surfaceAt: classifySurface },
     );
+    setHudPanel(null);
     setVirtualPuttEventId(eventId);
+    setFollowing(null);
+    setSlowLanding(false);
     setVirtualPuttResult(result);
     setVirtualStrokes((current) => current + 1);
     setPlaybackPosition(0);
@@ -2373,6 +2683,8 @@ export function CourseTwinScene({
   const continueVirtualPutt = () => {
     if (!virtualPuttResult || roundSync.status !== "ready") return;
     setVirtualPuttNumber((current) => current + 1);
+    setVirtualPuttAimDeg(0);
+    setVirtualPuttPacePercent(100);
     setVirtualPuttResult(null);
     setVirtualPuttEventId(null);
     setPlaybackPosition(0);
@@ -2396,29 +2708,102 @@ export function CourseTwinScene({
     setCameraCommand(null);
   };
 
+  // Fit the camera to the space between real controls, including safe-area padding.
+  // A tray resize (for example when the bag arrives) only changes the projection once.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const canvas = stage?.querySelector<HTMLElement>("[data-course-twin-canvas]");
+    if (!stage || !canvas) return;
+    const tray = stage.querySelector<HTMLElement>("[data-course-twin-action-tray]");
+    const heading = stage.querySelector<HTMLElement>(
+      followBall ? "[data-course-twin-top-bar]" : "[data-course-twin-hole-bar]",
+    );
+    const measure = () => {
+      const bounds = canvas.getBoundingClientRect();
+      const { width, height } = bounds;
+      if (!width || !height) return;
+      const landscape = isCompactViewport && width > height && height <= 500;
+      const trayHeight = tray ? bounds.bottom - tray.getBoundingClientRect().top : 0;
+      const headerHeight = heading ? heading.getBoundingClientRect().bottom - bounds.top : 0;
+      const skyline = cameraView === "broadcast" ? Math.min(90, height * 0.1) : 0;
+      const next = {
+        width,
+        height,
+        top: presentation
+          ? 44 + skyline
+          : isCompactViewport
+            ? followBall
+              ? headerHeight + 12
+              : Math.min(
+                  height * 0.34,
+                  landscape ? 70 + skyline * 0.45 : headerHeight + 42 + skyline,
+                )
+            : 116 + skyline,
+        bottom: presentation
+          ? 28
+          : isCompactViewport
+            ? Math.min(height * 0.5, trayHeight + (followBall ? 13 : 26))
+            : 112,
+        left:
+          !presentation && !isCompactViewport && (mode === "strategy" || mode === "replay")
+            ? Math.min(337, width * 0.33)
+            : 26,
+        right: presentation || (followBall && isCompactViewport) ? 26 : 68,
+      };
+      setFrame((previous) =>
+        previous &&
+        (Object.keys(next) as (keyof CourseTwinFrame)[]).every((key) => previous[key] === next[key])
+          ? previous
+          : next,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    for (const element of [canvas, tray, heading]) if (element) observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, [isCompactViewport, mode, presentation, cameraView, followBall]);
+
+  // Scorecard tees and the playable tee can be different. Show the live
+  // distance while addressing a shot and retain the card in hole selection.
+  const addressedDistance =
+    roundLocksHole && liningUp
+      ? puttingFrom
+        ? (
+            Math.hypot(
+              selectedHole.green[0] - puttingFrom[0],
+              selectedHole.green[2] - puttingFrom[2],
+            ) / 0.3048
+          ).toFixed(1) + " ft"
+        : virtualRemainingYd.toFixed(virtualRemainingYd < 10 ? 1 : 0) + " yd"
+      : null;
   const mobileHoleStatus = (() => {
     if (mode === "play") {
       if (activeRound?.mode !== "play" || activeRound.status !== "in_progress") {
         return "Modelled My Bag round";
       }
       if (manualPuttingVisible && !virtualShot && virtualPuttStart) {
+        const start = virtualPuttReplay?.shot.start ?? virtualPuttStart;
         const puttDistanceFt =
-          Math.hypot(
-            selectedHole.green[0] - virtualPuttStart[0],
-            selectedHole.green[2] - virtualPuttStart[2],
-          ) * 3.280_84;
+          Math.hypot(selectedHole.green[0] - start[0], selectedHole.green[2] - start[2]) * 3.280_84;
+        if (addressedDistance) return `Putt ${virtualPuttNumber} · Green · Modelled`;
         return `Putt ${virtualPuttNumber} · ${puttDistanceFt < 10 ? puttDistanceFt.toFixed(1) : puttDistanceFt.toFixed(0)} ft · Modelled`;
       }
       if (virtualShot) {
         return `${virtualShot.shot.clubType} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · Modelled`;
       }
-      return `Shot ${virtualShotNumber} · ${virtualRemainingYd.toFixed(0)} yd · ${formatMobileAim(virtualAimDirectionDeg)} · Modelled`;
+      return `Shot ${virtualShotNumber} · ${virtualShotNumber === 1 ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · Modelled`;
     }
-    if (mode === "replay") return "Measured launch · reconstructed flight";
+    if (mode === "replay")
+      return selectedShot ? "Measured launch · reconstructed flight" : "Round replay";
     if (mode === "strategy")
-      return isCompactViewport && !mobilePlanHasMappedSurfaces(manifest, selectedHole.holeNumber)
-        ? "Estimated outline · distance preview"
-        : "Modelled plan from measured shots";
+      return placingPlanTee
+        ? "Tap the ground to set your tee"
+        : [
+            hasMappedSurfaces ? "Mapped surfaces" : "Estimated outline",
+            planAimPoint && strategyClub
+              ? `Aim ${formatMobileAim(planAimAngle)}`
+              : "Tap course to aim",
+          ].join(" · ");
     if (mode === "live") return "Measured launch · reconstructed placement";
     if (mode === "explore") return "Mapped terrain · touch controls";
     return "Mapped course view";
@@ -2433,29 +2818,16 @@ export function CourseTwinScene({
   };
 
   const planAimControls = (
-    <div className="mt-2 flex gap-2" data-plan-aim-controls>
-      <button
-        type="button"
-        aria-label="Aim two degrees left"
-        className="min-h-11 flex-1 rounded-lg border border-white/20 px-2 text-xs"
-        onClick={() => nudgePlanAim(-2)}
-      >
-        ← Aim left
+    <div className={mobileStyles.planAim} data-plan-aim-controls>
+      <button type="button" aria-label="Aim two degrees left" onClick={() => nudgePlanAim(-2)}>
+        <ChevronLeft aria-hidden /> 2°
       </button>
-      <button
-        type="button"
-        className="min-h-11 rounded-lg border border-white/20 px-2 text-xs"
-        onClick={() => setPlanAim(null)}
-      >
-        Reset aim
+      <button type="button" aria-label="Reset aim" onClick={() => setPlanAim(null)}>
+        <Crosshair aria-hidden />{" "}
+        {planAimPoint ? "Reset aim" : formatStrategyTarget(baseStrategyClub?.aimOffsetYd ?? 0)}
       </button>
-      <button
-        type="button"
-        aria-label="Aim two degrees right"
-        className="min-h-11 flex-1 rounded-lg border border-white/20 px-2 text-xs"
-        onClick={() => nudgePlanAim(2)}
-      >
-        Aim right →
+      <button type="button" aria-label="Aim two degrees right" onClick={() => nudgePlanAim(2)}>
+        2° <ChevronRight aria-hidden />
       </button>
     </div>
   );
@@ -2465,7 +2837,7 @@ export function CourseTwinScene({
         Starting tee
         <select
           aria-label="Starting tee"
-          className="mt-1 w-full rounded-lg bg-[#203c2e] p-2 text-sm"
+          className="mt-1 min-h-11 w-full rounded-lg bg-[#203c2e] p-2 text-sm"
           value={chosenPlanTee?.id ?? "reference"}
           onChange={(event) => {
             const option = planTeeOptions.find((t) => t.id === event.target.value);
@@ -2487,8 +2859,11 @@ export function CourseTwinScene({
       <button
         type="button"
         aria-pressed={placingPlanTee}
-        className="mt-1 text-xs underline"
-        onClick={() => setPlacingPlanTee((value) => !value)}
+        className="mt-1 min-h-11 text-sm font-semibold underline"
+        onClick={() => {
+          setPlacingPlanTee((value) => !value);
+          closeHudPanel();
+        }}
       >
         {placingPlanTee ? "Cancel tee placement" : "Set tee on course"}
       </button>
@@ -2499,30 +2874,54 @@ export function CourseTwinScene({
       </p>
     </div>
   );
+  const roundPlayback =
+    activeSimulation &&
+    (mode === "play" || mode === "live") &&
+    activeRound?.status === "in_progress" &&
+    activeRound.mode === mode ? (
+      <RoundPlaybackControls
+        simulation={activeSimulation}
+        hole={selectedHole}
+        playing={playing}
+        slow={slowLanding}
+        finished={playback >= 1}
+        sync={roundSync.status}
+        autoPutts={automaticGreenCompletion?.payload.putts ?? null}
+        puttHoled={mode === "play" && Boolean(virtualPuttResult?.holed)}
+        live={mode === "live"}
+        onToggle={togglePlayback}
+        onSkip={finishPlayback}
+        onReview={watchLanding}
+        onNext={() => {
+          if (mode === "live") continueLiveShot();
+          else if (virtualPuttResult) continueVirtualPutt();
+          else continueVirtualShot();
+          if (!isCompactViewport) setHudPanel("analysis");
+        }}
+        onRetry={retryRoundSave}
+      />
+    ) : null;
   const mobileActionContent: ReactNode =
-    mode === "play" ? (
+    roundPlayback ??
+    (mode === "play" ? (
       activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
         manualPuttingVisible && !virtualShot && virtualPuttStart ? (
           <MobilePuttingControls
+            greenRead={greenRead}
             hole={selectedHole}
             start={virtualPuttStart}
             puttNumber={virtualPuttNumber}
-            strokes={virtualStrokes}
             aimOffsetDeg={virtualPuttAimDeg}
             pacePercent={virtualPuttPacePercent}
-            result={virtualPuttResult}
-            playback={playback}
             sync={roundSync.status}
             verified={manifest.quality.grade === "A" && manifest.quality.verified}
             onAimChange={setVirtualPuttAimDeg}
             onPaceChange={setVirtualPuttPacePercent}
             onPlay={playVirtualPutt}
-            onContinue={continueVirtualPutt}
           />
         ) : (
           <MobileVirtualRoundControls
             state={strategyState}
-            hole={selectedHole}
             selectedClub={virtualStrategyClub}
             availableClubs={virtualClubOptions}
             shotKind={virtualShotKind}
@@ -2537,27 +2936,39 @@ export function CourseTwinScene({
             shotNumber={virtualShotNumber}
             strokes={virtualStrokes}
             remainingYd={virtualRemainingYd}
-            shot={virtualShot}
-            simulation={virtualSimulation}
-            playback={playback}
             sync={roundSync.status}
             onPlay={playVirtualShot}
-            onContinue={continueVirtualShot}
             onOpenDetails={() => toggleHudPanel("analysis")}
           />
         )
       ) : (
         <MobileSummaryTray
           title={activeRound?.status === "complete" ? "Round complete" : "My Bag round"}
-          detail="Choose the round rules, then play every shot over the mapped course."
-          evidence="Shots are modelled from measured bag evidence, not guaranteed outcomes."
+          detail="Play with your measured clubs."
+          evidence="Your shots are simulated."
           actionLabel="Set up round"
           onAction={() => toggleHudPanel("analysis")}
         />
       )
     ) : mode === "replay" ? (
       <MobileReplayControls
+        simulation={activeSimulation}
         shot={selectedShot}
+        shots={holeShots}
+        onWatchLanding={
+          activeSimulation &&
+          activeSimulation.flightTimeS > 0 &&
+          activeSimulation.totalTimeS > activeSimulation.flightTimeS
+            ? watchLanding
+            : null
+        }
+        slowLanding={slowLanding}
+        shotIndex={shotIndex}
+        onSelectShot={selectReplayShot}
+        onSeek={(fraction) => {
+          setPlaying(false);
+          setPlaybackPosition(fraction);
+        }}
         playing={playing}
         playback={playback}
         onToggle={togglePlayback}
@@ -2566,7 +2977,9 @@ export function CourseTwinScene({
     ) : mode === "strategy" ? (
       <MobileStrategyControls
         aimControls={planAimControls}
-        teeControls={planTeeControls}
+        mapped={hasMappedSurfaces}
+        placingTee={placingPlanTee}
+        onCancelTee={() => setPlacingPlanTee(false)}
         state={strategyState}
         selectedClub={strategyClub}
         onSelectClub={setStrategyClubId}
@@ -2578,16 +2991,11 @@ export function CourseTwinScene({
         pairingCode={pairingCode}
         strategy={strategyState}
         selectedClub={strategyClub}
-        shot={liveShot}
-        simulation={liveSimulation}
-        playback={playback}
-        sync={roundSync.status}
         roundActive={activeRound?.mode === "live" && activeRound.status === "in_progress"}
         onPairingCodeChange={setPairingCode}
         onDetect={detectBridge}
         onPair={pairBridge}
         onSelectClub={setStrategyClubId}
-        onContinue={continueLiveShot}
         onOpenDetails={() => toggleHudPanel("analysis")}
       />
     ) : mode === "explore" ? (
@@ -2595,12 +3003,13 @@ export function CourseTwinScene({
     ) : (
       <MobileSummaryTray
         title="Course flyover"
-        detail="Choose Flyover for a guided view from tee to green."
-        evidence="Terrain and hole geometry are mapped; screening foliage completes course context."
+        detail="Drag to orbit. Pinch to zoom."
+        evidence="Scenery is approximate."
       />
-    );
+    ));
 
   const canFly = Boolean(
+    worldReady &&
     terrainSamples &&
     sampleTerrain &&
     !mobileContextLost &&
@@ -2608,46 +3017,77 @@ export function CourseTwinScene({
     !hudPanel &&
     (mode === "strategy" || mode === "replay" || mode === "flyover"),
   );
-  const flight = canFly ? tour : null;
-  const sceneryOnly =
-    presentation && (mode === "strategy" || mode === "replay" || mode === "flyover");
-  const toggleLight = () => setGolden((v) => !v);
-  const hudStrategyClub = mode === "play" ? virtualStrategyClub : strategyClub;
-  const hudClub =
-    mode === "replay" ? (selectedShot?.clubType ?? "—") : (hudStrategyClub?.clubType ?? "—");
-  const hudCarryYd =
-    mode === "replay"
-      ? (selectedShot?.metrics.carryYd.value ?? null)
-      : mode === "play" && virtualShot
-        ? virtualShot.sampled.carryYd
-        : (hudStrategyClub?.carryMedianYd ?? null);
-  const hudTarget =
+  const toggleLight = () => setGolden((value) => !value);
+  const hudStrategyClub =
     mode === "play"
-      ? formatMobileAim(virtualAimDirectionDeg)
-      : mode === "strategy" && strategyClub
-        ? formatStrategyTarget(strategyClub.aimOffsetYd)
-        : "Mapped target";
-  const hudMissPattern = formatStrategyMissPattern(hudStrategyClub);
+      ? virtualStrategyClub
+      : mode === "strategy" || mode === "live"
+        ? strategyClub
+        : null;
+  const hudClub =
+    puttingFrom || virtualPuttReplay
+      ? "Putter"
+      : mode === "replay"
+        ? (selectedShot?.clubType ?? "—")
+        : (hudStrategyClub?.clubType ?? "—");
+  const hudCarryYd =
+    puttingFrom || virtualPuttReplay
+      ? null
+      : mode === "replay"
+        ? (selectedShot?.metrics.carryYd.value ?? null)
+        : mode === "play" && virtualShot
+          ? virtualShot.sampled.carryYd
+          : (hudStrategyClub?.carryMedianYd ?? null);
+  const canSwitchView = mode !== "explore";
+  const cameraOptions = [
+    { view: "broadcast", label: "Broadcast", icon: Video },
+    { view: "aerial", label: "Aerial", icon: MapIcon },
+    { view: "golfer", label: "Golfer", icon: Mountain },
+  ] as const;
+  const canOpenMap =
+    roundSync.status !== "saving" && !virtualShot && !liveShot && !virtualPuttResult;
+  const openMap = () => {
+    if (canOpenMap)
+      window.location.assign(
+        courseTwin2dUrl(window.location.href, selectedHole.holeNumber, mode, selectedShot?.id),
+      );
+  };
+  const rendererError =
+    terrainError ||
+    (!terrainAsset || !manifest.terrain.imagery ? "No 3D terrain for this course." : null);
   const hudCurrent =
     mode === "replay"
       ? selectedShot
         ? `Shot ${selectedShot.holeShotNumber ?? shotIndex + 1} · measured replay`
         : "No measured replay on this hole"
       : mode === "play"
-        ? virtualShot
-          ? `${formatVirtualShotKind(virtualShot.sampled.shotKind)} · modelled result`
-          : `Shot ${virtualShotNumber} · ${formatMobileAim(virtualAimDirectionDeg)}`
-        : strategyClub
-          ? `${formatProbability(strategyClub.probabilities.fairway)} fairway · ${formatProbability(strategyClub.probabilities.green)} green · ${strategyClub.averageRemainingYd.toFixed(0)} yd leave`
-          : strategyState.status === "loading"
-            ? "Building your personal strategy…"
-            : "Personal strategy unavailable";
+        ? puttingFrom || virtualPuttReplay
+          ? mobileHoleStatus
+          : virtualShot
+            ? `${formatVirtualShotKind(virtualShot.sampled.shotKind)} · modelled result`
+            : `Shot ${virtualShotNumber} · ${formatMobileAim(virtualAimDirectionDeg)}`
+        : mode !== "strategy"
+          ? mobileHoleStatus
+          : strategyClub
+            ? hasMappedSurfaces
+              ? `${formatProbability(strategyClub.probabilities.fairway)} fairway · ${formatProbability(strategyClub.probabilities.green)} green · ${strategyClub.averageRemainingYd.toFixed(0)} yd leave`
+              : `Estimated outline · ${strategyClub.averageRemainingYd.toFixed(0)} yd modelled leave`
+            : strategyState.status === "loading"
+              ? "Building your personal strategy…"
+              : "Personal strategy unavailable";
 
   return (
     <PlaybackProgressContext.Provider value={playbackProgressContext}>
       <div
         data-mobile-preserve-dark
+        ref={stageRef}
         data-course-twin-stage
+        data-scenery={presentation || undefined}
+        data-flyover={tour ? true : undefined}
+        data-light={golden ? "golden" : "daylight"}
+        data-panel-open={hudPanel || undefined}
+        data-camera={cameraView}
+        data-following-ball={followBall || undefined}
         data-course-twin-render-quality={renderQuality}
         className={cn(
           mobileStyles.stage,
@@ -2695,30 +3135,12 @@ export function CourseTwinScene({
                   </p>
                 </div>
                 <div className={mobileStyles.displayChoice}>
-                  <p>Display</p>
                   <span>{renderQuality === "high" ? "Detailed 3D" : "Balanced 3D"}</span>
-                  <button
-                    type="button"
-                    disabled={
-                      roundSync.status === "saving" || Boolean(virtualShot) || Boolean(liveShot)
-                    }
-                    onClick={() =>
-                      window.location.assign(
-                        courseTwin2dUrl(
-                          window.location.href,
-                          selectedHole.holeNumber,
-                          mode,
-                          selectedShot?.id,
-                        ),
-                      )
-                    }
-                  >
+                  <button type="button" disabled={!canOpenMap} onClick={openMap}>
                     Use 2D · save power
                   </button>
-                  {roundSync.status === "saving" || virtualShot || liveShot ? (
-                    <p className={mobileStyles.provenance}>
-                      Finish and save the current shot before changing display.
-                    </p>
+                  {!canOpenMap ? (
+                    <p>Finish and save the current shot before changing display.</p>
                   ) : null}
                 </div>
 
@@ -2730,21 +3152,14 @@ export function CourseTwinScene({
                 >
                   <ModeButton
                     active={mode === "flyover"}
-                    onClick={() => {
-                      closeHudPanel();
-                      activateRuntimeMode("flyover");
-                    }}
+                    onClick={() => activateRuntimeMode("flyover")}
                   >
                     Flyover
                   </ModeButton>
                   <ModeButton
                     active={mode === "replay"}
                     disabled={!replay?.shots.length}
-                    onClick={() => {
-                      selectMode("replay");
-                      setCameraView("aerial");
-                      setCameraCommand(null);
-                    }}
+                    onClick={() => activateRuntimeMode("replay")}
                   >
                     Replay
                   </ModeButton>
@@ -2752,66 +3167,25 @@ export function CourseTwinScene({
                     <>
                       <ModeButton
                         active={mode === "strategy"}
-                        onClick={() => {
-                          selectMode("strategy");
-                          setCameraView("aerial");
-                          setCameraCommand(null);
-                          if (
-                            strategyState.holeNumber !== selectedHole.holeNumber ||
-                            strategyState.status === "idle" ||
-                            strategyState.status === "error"
-                          ) {
-                            loadStrategy(selectedHole.holeNumber);
-                          }
-                        }}
+                        onClick={() => activateRuntimeMode("strategy")}
                       >
                         Strategy
                       </ModeButton>
                       <ModeButton
                         active={mode === "play"}
-                        onClick={() => {
-                          selectMode("play");
-                          setCameraView("golfer");
-                          setCameraCommand(null);
-                          if (
-                            strategyState.holeNumber !== selectedHole.holeNumber ||
-                            strategyState.status === "idle" ||
-                            strategyState.status === "error"
-                          ) {
-                            loadStrategy(selectedHole.holeNumber);
-                          }
-                        }}
+                        onClick={() => activateRuntimeMode("play")}
                       >
                         Play
                       </ModeButton>
                       <ModeButton
                         active={mode === "live"}
-                        onClick={() => {
-                          selectMode("live");
-                          setCameraView("golfer");
-                          setCameraCommand(null);
-                          if (
-                            strategyState.holeNumber !== selectedHole.holeNumber ||
-                            strategyState.status === "idle" ||
-                            strategyState.status === "error"
-                          ) {
-                            loadStrategy(selectedHole.holeNumber);
-                          }
-                          if (bridgeState.status === "idle" || bridgeState.status === "error") {
-                            detectBridge();
-                          }
-                        }}
+                        onClick={() => activateRuntimeMode("live")}
                       >
                         Live
                       </ModeButton>
                       <ModeButton
                         active={mode === "explore"}
-                        onClick={() => {
-                          selectMode("explore");
-                          setPlaying(false);
-                          setCameraCommand(null);
-                          setExplorePosition(selectedHole.tee);
-                        }}
+                        onClick={() => activateRuntimeMode("explore")}
                       >
                         Explore
                       </ModeButton>
@@ -2847,8 +3221,10 @@ export function CourseTwinScene({
                     locked={roundLocksHole}
                     onApply={(hole, camera) => {
                       if (!roundLocksHole && hole !== selectedHole.holeNumber) selectHole(hole);
+                      setFollowing(false);
                       setCameraView(camera);
                       setCameraCommand(null);
+                      closeHudPanel();
                     }}
                     onResetCamera={() => issueCameraCommand("reset")}
                   />
@@ -3220,13 +3596,7 @@ export function CourseTwinScene({
                     shotIndex={shotIndex}
                     playing={playing}
                     simulation={selectedSimulation}
-                    onSelectShot={(index) => {
-                      setShotIndex(index);
-                      setPlaybackPosition(0);
-                      setPlaying(false);
-                      setCameraView("aerial");
-                      setCameraCommand(null);
-                    }}
+                    onSelectShot={selectReplayShot}
                     onToggle={togglePlayback}
                     onReset={() => {
                       setPlaying(false);
@@ -3234,12 +3604,21 @@ export function CourseTwinScene({
                     }}
                   />
                 ) : mode === "strategy" ? (
-                  <StrategyControls
-                    state={strategyState}
-                    selectedClub={strategyClub}
-                    onSelectClub={setStrategyClubId}
-                    onRetry={() => loadStrategy(selectedHole.holeNumber)}
-                  />
+                  <>
+                    {!readOnly ? planTeeControls : null}
+                    <StrategyControls
+                      mapped={hasMappedSurfaces}
+                      aim={
+                        planAimPoint
+                          ? formatMobileAim(planAimAngle)
+                          : formatStrategyTarget(baseStrategyClub?.aimOffsetYd ?? 0)
+                      }
+                      state={strategyState}
+                      selectedClub={strategyClub}
+                      onSelectClub={setStrategyClubId}
+                      onRetry={() => loadStrategy(selectedHole.holeNumber)}
+                    />
+                  </>
                 ) : mode === "play" ? (
                   <>
                     <RoundSetupControls
@@ -3256,11 +3635,12 @@ export function CourseTwinScene({
                       onHoleCountChange={setRoundHoleCount}
                       onStartingHoleChange={setRoundStartingHole}
                       onStart={() => void startPersistedRound("play")}
-                      onRetry={() => setRoundRetryToken((value) => value + 1)}
+                      onRetry={retryRoundSave}
                     />
                     {activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
                       manualPuttingVisible && !virtualShot && virtualPuttStart ? (
                         <ManualPuttingControls
+                          greenRead={greenRead}
                           hole={selectedHole}
                           start={virtualPuttStart}
                           puttNumber={virtualPuttNumber}
@@ -3275,12 +3655,7 @@ export function CourseTwinScene({
                           onPaceChange={setVirtualPuttPacePercent}
                           onPlay={playVirtualPutt}
                           onContinue={continueVirtualPutt}
-                          onRetry={() => {
-                            if (virtualPuttEventId) {
-                              submittedRoundEventsRef.current.delete(virtualPuttEventId);
-                            }
-                            setRoundRetryToken((value) => value + 1);
-                          }}
+                          onRetry={retryRoundSave}
                         />
                       ) : (
                         <VirtualRoundControls
@@ -3314,12 +3689,7 @@ export function CourseTwinScene({
                               void takePersistedMulligan("play", virtualRoundEventId);
                             }
                           }}
-                          onRetry={() => {
-                            if (virtualRoundEventId) {
-                              submittedRoundEventsRef.current.delete(virtualRoundEventId);
-                            }
-                            setRoundRetryToken((value) => value + 1);
-                          }}
+                          onRetry={retryRoundSave}
                           onStrategyRetry={() => loadStrategy(selectedHole.holeNumber)}
                         />
                       )
@@ -3341,7 +3711,7 @@ export function CourseTwinScene({
                       onHoleCountChange={setRoundHoleCount}
                       onStartingHoleChange={setRoundStartingHole}
                       onStart={() => void startPersistedRound("live")}
-                      onRetry={() => setRoundRetryToken((value) => value + 1)}
+                      onRetry={retryRoundSave}
                     />
                     {activeRound?.mode === "live" && activeRound.status === "in_progress" ? (
                       <LiveRoundControls
@@ -3370,12 +3740,7 @@ export function CourseTwinScene({
                           if (liveRoundEventId)
                             void takePersistedMulligan("live", liveRoundEventId);
                         }}
-                        onRetry={() => {
-                          if (liveRoundEventId) {
-                            submittedRoundEventsRef.current.delete(liveRoundEventId);
-                          }
-                          setRoundRetryToken((value) => value + 1);
-                        }}
+                        onRetry={retryRoundSave}
                       />
                     ) : null}
                   </>
@@ -3438,11 +3803,26 @@ export function CourseTwinScene({
                 : "Advanced controls";
           const panelDescription =
             hudPanel === "course"
-              ? "Course, camera and secondary viewing controls."
-              : "Choose a replay or adjust the current shot workflow.";
+              ? "Choose a hole, camera or playing mode."
+              : mode === "strategy"
+                ? "Set a tee and compare your clubs."
+                : mode === "play"
+                  ? "Set up a round or adjust your next shot."
+                  : mode === "live"
+                    ? "Connect a launch monitor and manage your round."
+                    : mode === "replay"
+                      ? "Choose a shot and review its flight."
+                      : "Adjust your view of the course.";
           return isCompactViewport ? (
             <Drawer open={Boolean(hudPanel)} onOpenChange={(open) => !open && closeHudPanel()}>
               <DrawerContent
+                onCloseAutoFocus={(event) => {
+                  // The originating HUD button lives outside the drawer. Wait
+                  // for the modal focus trap to release the stage first.
+                  event.preventDefault();
+                  const control = hudReturnFocusRef.current;
+                  if (control?.isConnected) control.focus({ preventScroll: true });
+                }}
                 onOpenAutoFocus={(event) => {
                   event.preventDefault();
                   const panel =
@@ -3454,7 +3834,10 @@ export function CourseTwinScene({
                     ?.focus();
                 }}
                 data-mobile-preserve-dark
-                className="max-h-[86dvh] overflow-y-auto border-white/12 bg-[#07150e] pb-[calc(1rem+env(safe-area-inset-bottom))] text-white"
+                className={cn(
+                  mobileStyles.controlsPanel,
+                  "max-h-[86dvh] overflow-y-auto border-white/12 bg-[#07150e] pb-[calc(1rem+env(safe-area-inset-bottom))] text-white",
+                )}
                 style={{ colorScheme: "dark" }}
               >
                 <DrawerHeader className="text-left">
@@ -3470,7 +3853,10 @@ export function CourseTwinScene({
                 data-mobile-preserve-dark
                 side="right"
                 showCloseButton={false}
-                className="w-[390px] overflow-y-auto border-white/12 bg-[#07150e] p-0 text-white sm:max-w-[390px]"
+                className={cn(
+                  mobileStyles.controlsPanel,
+                  "w-[390px] overflow-y-auto border-white/12 bg-[#07150e] p-0 text-white sm:max-w-[390px]",
+                )}
                 style={{ colorScheme: "dark" }}
               >
                 <SheetHeader className="p-4 text-left">
@@ -3495,29 +3881,119 @@ export function CourseTwinScene({
             "order-1 relative min-h-[62dvh] overflow-hidden xl:absolute xl:inset-0 xl:order-none xl:h-auto xl:min-h-0",
           )}
         >
-          {flight ? (
+          {tour ? (
             <FlightControls
               hole={selectedHole}
-              clock={flight}
+              clock={tour}
               exit={endFlight}
               golden={golden}
               onLight={toggleLight}
             />
           ) : (
-            <CourseViewTools
-              canFly={canFly}
-              scenery={sceneryOnly}
-              showScenery={mode === "strategy" || mode === "replay" || mode === "flyover"}
-              trigger={flyButton}
-              onScenery={() => setPresentation((value) => !value)}
-              golden={golden}
-              onLight={toggleLight}
-              launch={startTour}
-            />
+            <>
+              {!hudPanel &&
+                !playing &&
+                !presentation &&
+                !followBall &&
+                worldReady &&
+                !mobileContextLost && (
+                  <CourseViewTools
+                    canFly={canFly}
+                    trigger={flyButton}
+                    golden={golden}
+                    onLight={toggleLight}
+                    launch={startTour}
+                  />
+                )}
+              <div className={mobileStyles.cameraTools} role="group" aria-label="Course camera">
+                <button
+                  type="button"
+                  aria-pressed={presentation}
+                  aria-label={presentation ? "Show analysis" : "Scenery view"}
+                  title={presentation ? "Show analysis" : "Scenery view"}
+                  onClick={() => setPresentation((value) => !value)}
+                >
+                  {presentation ? <Shrink aria-hidden /> : <Expand aria-hidden />}
+                </button>
+                {canSwitchView && !presentation ? (
+                  <>
+                    {activeSimulation && (
+                      <button
+                        type="button"
+                        title="Follow ball"
+                        aria-label="Follow ball"
+                        aria-pressed={followBall}
+                        onClick={() => setFollowing(!followBall)}
+                      >
+                        <Focus aria-hidden />
+                      </button>
+                    )}
+                    {cameraOptions
+                      .filter((option) => option.view !== cameraView)
+                      .map(({ view, label, icon: Icon }) => (
+                        <button
+                          type="button"
+                          key={view}
+                          title={label + " view"}
+                          aria-label={"Switch to " + label.toLowerCase() + " view"}
+                          onClick={() => {
+                            setFollowing(false);
+                            setCameraView(view);
+                            setCameraCommand(null);
+                          }}
+                        >
+                          <Icon aria-hidden />
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      title="Recenter camera"
+                      aria-label="Recenter camera"
+                      onClick={() => issueCameraCommand("reset")}
+                    >
+                      <LocateFixed aria-hidden />
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </>
           )}
+          {!worldReady || rendererError ? (
+            <div role="status" className={mobileStyles.preparing} data-course-twin-preparing>
+              <Flag aria-hidden />
+              <strong>
+                {rendererError ? "3D terrain unavailable" : "Loading " + manifest.course.name}
+              </strong>
+              {rendererError ? (
+                <>
+                  <p>{rendererError}</p>
+                  <div>
+                    {terrainError && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTerrainError(null);
+                          setTerrainAttempt((value) => value + 1);
+                        }}
+                      >
+                        Try again
+                      </button>
+                    )}
+                    <button type="button" disabled={!canOpenMap} onClick={openMap}>
+                      Open 2D course view
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <span>
+                  Hole {selectedHole.holeNumber} · Par {selectedHole.par} · {selectedHole.yards} yd
+                </span>
+              )}
+            </div>
+          ) : null}
           <Canvas
             frameloop={isCompactViewport && mobileRenderingSuspended ? "never" : "always"}
-            shadows={renderQuality === "high" ? "percentage" : "basic"}
+            shadows="percentage"
             dpr={renderQuality === "high" ? [1, 2] : [1, 1.65]}
             style={{
               cursor:
@@ -3528,7 +4004,7 @@ export function CourseTwinScene({
               antialias: true,
               powerPreference: renderQuality === "high" ? "high-performance" : "low-power",
               toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.02,
+              toneMappingExposure: 1.14,
             }}
             fallback={
               <div className="grid h-full min-h-0 place-items-center p-8 text-center lg:min-h-[560px]">
@@ -3564,132 +4040,105 @@ export function CourseTwinScene({
             <CourseTwinDaylight enabled={renderQuality === "high"} />
             <CourseTwinAdaptiveQuality renderQuality={renderQuality} />
             <color attach="background" args={["#b6ced0"]} />
-            <fog
-              attach="fog"
-              args={[golden ? "#f3cc9e" : "#cedfe4", golden ? 80 : 140, golden ? 820 : 1060]}
-            />
-            <CourseSky golden={golden} />
-            <hemisphereLight
-              args={[golden ? "#ffe8d7" : "#deeeff", "#aeac80", golden ? 0.83 : 0.95]}
-            />
-            <ambientLight color="#d9f0df" intensity={0.06} />
-            <CourseTwinSunlight golden={golden} high={renderQuality === "high"} />
-            <directionalLight color="#9fd5ff" position={[340, 170, -280]} intensity={0.12} />
-            {terrainAsset && terrainSamples && sampleTerrain ? (
-              <>
-                {mode === "explore" ? (
-                  <RoamController
-                    key={`${selectedHole.holeNumber}-${exploreTransport}`}
-                    hole={selectedHole}
-                    transport={exploreTransport}
-                    bounds={manifest.terrain.heightmap?.localBounds ?? manifest.bounds}
-                    sampleTerrain={sampleTerrain}
-                    onPosition={setExplorePosition}
-                  />
-                ) : null}
-                <Suspense fallback={null}>
-                  <CourseWorld
-                    planHole={mode === "strategy" ? planHole : selectedHole}
-                    sceneryData={sceneryData}
-                    presentation={sceneryOnly || !!flight}
-                    flight={flight}
-                    manifest={manifest}
-                    terrainSamples={terrainSamples}
-                    sampleTerrain={sampleTerrain}
-                    selectedHole={selectedHole}
-                    selectedShot={
-                      mode === "replay"
-                        ? selectedShot
-                        : mode === "play"
-                          ? (virtualPuttReplay?.shot ?? virtualShot?.shot ?? null)
-                          : mode === "live"
-                            ? liveShot
-                            : null
-                    }
-                    selectedSimulation={
-                      mode === "replay"
-                        ? selectedSimulation
-                        : mode === "play"
-                          ? (virtualPuttReplay?.simulation ?? virtualSimulation)
-                          : mode === "live"
-                            ? liveSimulation
-                            : null
-                    }
-                    completedTracers={
-                      mode === "replay"
-                        ? replayCompletedTracers
-                        : mode === "play"
-                          ? virtualCompletedTracers
-                          : []
-                    }
-                    nextShotStart={
-                      mode === "play" && !virtualShot && !virtualPuttReplay ? virtualStart : null
-                    }
-                    aimStart={
-                      mode === "play" && !virtualShot && !virtualPuttReplay ? virtualStart : null
-                    }
-                    aimEnd={
-                      mode === "play" && !virtualShot && !virtualPuttReplay
-                        ? virtualAimTarget
-                        : null
-                    }
-                    onAimPoint={
-                      flight || sceneryOnly
-                        ? null
-                        : mode === "strategy"
-                          ? (point) =>
-                              placingPlanTee
-                                ? selectPlanTee("custom", point)
-                                : setPlanAim({ hole: selectedHole.holeNumber, point })
-                          : mode === "play" && !virtualShot && !virtualPuttReplay
+
+            <CourseLight.Provider value={golden}>
+              <hemisphereLight
+                args={golden ? ["#cce1ff", "#918567", 0.97] : ["#d2e6ff", "#90a078", 1.04]}
+              />
+              <ambientLight color="#d9f0df" intensity={0.06} />
+              <CourseTwinSunlight golden={golden} high={renderQuality === "high"} />
+              <directionalLight color="#9fd5ff" position={[340, 170, -280]} intensity={0.12} />
+              {terrainAsset && terrainSamples && sampleTerrain ? (
+                <>
+                  {mode === "explore" ? (
+                    <RoamController
+                      key={selectedHole.holeNumber}
+                      hole={selectedHole}
+                      transport={exploreTransport}
+                      bounds={terrainBounds}
+                      sampleTerrain={sampleTerrain}
+                      onPosition={setExplorePosition}
+                    />
+                  ) : null}
+                  <Suspense fallback={null}>
+                    <CourseWorld
+                      tour={tour}
+                      golden={golden}
+                      terrainBounds={terrainBounds}
+                      frame={frame}
+                      onReady={setWorldReady}
+                      planHole={planHole}
+                      sceneryData={sceneryData}
+                      presentation={presentation}
+                      manifest={manifest}
+                      terrainSamples={terrainSamples}
+                      sampleTerrain={sampleTerrain}
+                      selectedHole={selectedHole}
+                      selectedShot={tour ? null : animatedShot}
+                      selectedSimulation={activeSimulation}
+                      followBall={!tour && followBall}
+                      completedTracers={
+                        mode === "replay"
+                          ? replayCompletedTracers
+                          : mode === "play" && cameraView !== "golfer"
+                            ? virtualCompletedTracers
+                            : []
+                      }
+                      putting={Boolean(puttingFrom)}
+                      nextShotStart={address}
+                      aimStart={address}
+                      aimEnd={address ? (puttAimPoint ?? virtualAimTarget) : null}
+                      onAimPoint={
+                        presentation || readOnly
+                          ? null
+                          : mode === "strategy"
                             ? (point) =>
-                                setVirtualAimDirectionDeg(
-                                  courseTwinAimDirectionDegToPoint(
-                                    virtualStart,
-                                    selectedHole.green,
-                                    point,
-                                    virtualShotKind,
-                                  ),
-                                )
-                            : null
-                    }
-                    cameraStart={
-                      mode === "strategy"
-                        ? planHole.tee
-                        : cameraView === "aerial" && mode === "replay"
-                          ? selectedHole.tee
-                          : (animatedShot?.start ??
-                            (mode === "play"
-                              ? virtualStart
-                              : mode === "live"
-                                ? liveStart
-                                : selectedHole.tee))
-                    }
-                    cameraEnd={
-                      mode === "strategy" && cameraView === "golfer"
-                        ? (planHole.centerline[1] ?? planHole.green)
-                        : cameraView === "aerial" && (mode === "replay" || mode === "strategy")
-                          ? selectedHole.green
-                          : (animatedShot?.totalEnd ??
-                            (mode === "play" && !virtualShot && !virtualPuttReplay
+                                placingPlanTee
+                                  ? selectPlanTee("custom", point)
+                                  : setPlanAim({ hole: selectedHole.holeNumber, point })
+                            : liningUp
+                              ? aimAtPoint
+                              : null
+                      }
+                      cameraStart={
+                        mode === "strategy"
+                          ? planHole.tee
+                          : cameraView !== "golfer" && mode === "replay"
+                            ? selectedHole.tee
+                            : (animatedShot?.start ??
+                              (mode === "play"
+                                ? (puttingFrom ?? virtualStart)
+                                : mode === "live"
+                                  ? liveStart
+                                  : selectedHole.tee))
+                      }
+                      cameraEnd={
+                        mode === "strategy" && cameraView === "golfer"
+                          ? (planHole.centerline[1] ?? planHole.green)
+                          : cameraView !== "golfer" && (mode === "replay" || mode === "strategy")
+                            ? selectedHole.green
+                            : mode === "play" && cameraView === "golfer" && virtualShot
                               ? virtualAimTarget
-                              : selectedHole.green))
-                    }
-                    cameraUsesShotFraming={
-                      mode !== "strategy" &&
-                      Boolean(animatedShot) &&
-                      !(cameraView === "aerial" && mode === "replay")
-                    }
-                    strategyClub={mode === "strategy" ? strategyClub : null}
-                    playbackRef={playbackRef}
-                    cameraView={cameraView}
-                    cameraCommand={cameraCommand}
-                    exploreTransport={mode === "explore" ? exploreTransport : null}
-                    renderQuality={renderQuality}
-                  />
-                </Suspense>
-              </>
-            ) : null}
+                              : (animatedShot?.totalEnd ??
+                                (liningUp && !puttingFrom ? virtualAimTarget : selectedHole.green))
+                      }
+                      cameraUsesShotFraming={
+                        mode !== "strategy" &&
+                        Boolean(animatedShot) &&
+                        !(cameraView === "golfer" && mode === "play" && virtualShot) &&
+                        !(cameraView !== "golfer" && mode === "replay")
+                      }
+                      strategyClub={mode === "strategy" ? strategyClub : null}
+                      playbackRef={playbackRef}
+                      cameraView={cameraView}
+                      cameraCommand={cameraCommand}
+                      exploreTransport={mode === "explore" ? exploreTransport : null}
+                      renderQuality={renderQuality}
+                    />
+                  </Suspense>
+                </>
+              ) : null}
+            </CourseLight.Provider>
           </Canvas>
           {isCompactViewport && mobileContextLost ? (
             <aside className={mobileStyles.contextRecovery} role="status">
@@ -3718,7 +4167,7 @@ export function CourseTwinScene({
               ) : null}
             </aside>
           ) : null}
-          {!flight && (
+          {isCompactViewport && !presentation ? (
             <MobileCourseTwinChrome
               courseName={manifest.course.name}
               mode={mode}
@@ -3726,12 +4175,10 @@ export function CourseTwinScene({
               replayAvailable={Boolean(replay?.shots.length)}
               selectedHole={selectedHole}
               selectedHoleIndex={selectedHoleIndex}
-              holeCount={manifest.holes.length}
+              holes={manifest.holes}
+              onSelectHole={selectHole}
               statusText={mobileHoleStatus}
-              clubLabel={hudClub}
-              carryLabel={hudCarryYd === null ? "—" : `${Math.round(hudCarryYd)} yd`}
-              targetLabel={hudTarget}
-              missLabel={hudMissPattern}
+              addressedDistance={addressedDistance}
               roundLocksHole={roundLocksHole}
               coursePanelOpen={hudPanel === "course"}
               analysisPanelOpen={hudPanel === "analysis"}
@@ -3743,79 +4190,29 @@ export function CourseTwinScene({
             >
               {mobileActionContent}
             </MobileCourseTwinChrome>
+          ) : null}
+          {!presentation && !isCompactViewport && !hudPanel && roundPlayback && (
+            <div className={mobileStyles.desktopReplay}>{roundPlayback}</div>
           )}
-          {!flight &&
-          !presentation &&
-          !isCompactViewport &&
-          mode === "strategy" &&
-          strategyClub &&
-          strategyState.document ? (
+          {!presentation && !isCompactViewport && (mode === "strategy" || mode === "replay") ? (
             <div
-              className="absolute left-4 top-20 z-20 w-64 rounded-2xl border border-white/15 bg-[#10251c]/95 p-3 text-white shadow-xl"
-              data-plan-controls
+              className={mode === "strategy" ? mobileStyles.planPanel : mobileStyles.desktopReplay}
+              data-plan-controls={mode === "strategy" || undefined}
             >
-              {planTeeControls}
-              <label className="block text-xs font-semibold">
-                Plan club
-                <select
-                  aria-label="Plan club"
-                  className="mt-1 block w-full rounded-lg bg-[#203c2e] p-2 text-sm"
-                  value={strategyClub.clubId}
-                  onChange={(event) => setStrategyClubId(event.target.value)}
-                >
-                  {strategyState.document.clubs.map((club) => (
-                    <option key={club.clubId} value={club.clubId}>
-                      {formatClubType(club.clubType)} · {Math.round(club.carryMedianYd)} yd
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="mt-2 text-xs text-white/75">
-                Click the course to aim. Drag to move the camera. Club carry determines the landing
-                distance.
+              <h1 className="px-2 pt-1 text-base font-semibold leading-tight">
+                {manifest.course.name}
+              </h1>
+              <p className="mb-2 mt-1 border-b border-white/15 px-2 pb-3 text-xs leading-5 text-emerald-100/85">
+                {mode === "strategy"
+                  ? placingPlanTee
+                    ? "Click the course to place your tee."
+                    : "Click the course to aim. Drag to orbit."
+                  : "Measured launch · reconstructed flight"}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm" aria-live="polite">
-                <span>
-                  Fairway <strong>{formatProbability(strategyClub.probabilities.fairway)}</strong>
-                </span>
-                <span>
-                  Green <strong>{formatProbability(strategyClub.probabilities.green)}</strong>
-                </span>
-                <span>
-                  Rough <strong>{formatProbability(strategyClub.probabilities.rough)}</strong>
-                </span>
-                <span>
-                  Bunker <strong>{formatProbability(strategyClub.probabilities.bunker)}</strong>
-                </span>
-                <span>
-                  Water <strong>{formatProbability(strategyClub.probabilities.water)}</strong>
-                </span>
-                <span>
-                  Trees <strong>{formatProbability(strategyClub.probabilities.trees)}</strong>
-                </span>
-                <span>
-                  Out of bounds{" "}
-                  <strong>{formatProbability(strategyClub.probabilities.out_of_bounds)}</strong>
-                </span>
-                <span>
-                  Leave <strong>{Math.round(strategyClub.averageRemainingYd)} yd</strong>
-                </span>
-              </div>
-              <p className="mt-2 text-[10px]">
-                <span className="text-[#dfff65]">Lime: fairway</span> ·{" "}
-                <span className="text-[#65e6ff]">Blue: green</span> ·{" "}
-                <span className="text-[#ffbf72]">Amber: rough/sand</span> ·{" "}
-                <span className="text-[#ff7181]">Pink: hazards</span>
-              </p>
-              {planAimControls}
-              <p className="mt-2 text-[10px] text-white/60">
-                {strategyClub.landingCloud.length} simulated landings from {strategyClub.sampleSize}{" "}
-                measured shots. Percentages use the displayed surface boundaries; estimates, not
-                guarantees.
-              </p>
+              {mobileActionContent}
             </div>
           ) : null}
-          {!flight && !isCompactViewport ? (
+          {!isCompactViewport && !presentation ? (
             <CourseTwinMinimalHud
               mode={mode}
               readOnly={readOnly}
@@ -3826,7 +4223,22 @@ export function CourseTwinScene({
               roundLocksHole={roundLocksHole}
               clubLabel={hudClub}
               carryLabel={hudCarryYd === null ? "—" : `${Math.round(hudCarryYd)} yd`}
-              currentLabel={hudCurrent}
+              currentLabel={
+                mode === "strategy" && strategyClub
+                  ? [
+                      hasMappedSurfaces ? "Mapped surfaces" : "Estimated outline",
+                      "Modelled from " + strategyClub.sampleSize + " shots",
+                    ].join(" · ")
+                  : hudCurrent
+              }
+              aim={
+                planAimPoint
+                  ? formatMobileAim(planAimAngle)
+                  : formatStrategyTarget(baseStrategyClub?.aimOffsetYd ?? 0)
+              }
+              miss={formatStrategyMissPattern(strategyClub)}
+              holes={manifest.holes}
+              onSelectHole={selectHole}
               onSelectMode={activateRuntimeMode}
               onOpenSettings={() => toggleHudPanel("course")}
               onOpenAdvanced={() => toggleHudPanel("analysis")}
@@ -3834,359 +4246,19 @@ export function CourseTwinScene({
               onNextHole={() => selectHole(manifest.holes[selectedHoleIndex + 1].holeNumber)}
             />
           ) : null}
-          <div className="hidden" aria-hidden="true" style={{ display: "none" }}>
-            <div className="hidden lg:contents">
-              <CinematicPerformanceHud
-                mode={mode}
-                replay={replay}
-                selectedHole={selectedHole}
-                shots={holeShots}
-                selectedShot={selectedShot}
-                shotIndex={shotIndex}
-                playing={playing}
-                simulation={
-                  mode === "replay"
-                    ? selectedSimulation
-                    : mode === "play"
-                      ? (virtualPuttReplay?.simulation ?? virtualSimulation)
-                      : mode === "live"
-                        ? liveSimulation
-                        : null
-                }
-                strategy={strategyClub}
-                strategyStatus={strategyState.status}
-                remainingYd={
-                  mode === "play"
-                    ? virtualRemainingYd
-                    : mode === "live"
-                      ? liveSimulation
-                        ? courseTwinDistanceToPinYd(
-                            simulationDropPoint(liveSimulation),
-                            selectedHole.green,
-                          )
-                        : courseTwinDistanceToPinYd(liveStart, selectedHole.green)
-                      : null
-                }
-                strokes={mode === "play" ? virtualStrokes : mode === "live" ? liveStrokes : null}
-                onSelectShot={(index) => {
-                  setShotIndex(index);
-                  setPlaybackPosition(0);
-                  setPlaying(false);
-                  setCameraView("aerial");
-                  setCameraCommand(null);
-                }}
-                onToggleReplay={togglePlayback}
-              />
-            </div>
-            <div
-              data-course-twin-tablet-controls
-              className="pointer-events-none absolute inset-x-3 top-3 z-10 hidden items-center justify-between gap-2 lg:flex xl:hidden"
-            >
-              <button
-                type="button"
-                className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-[#07150e]/80 px-2.5 py-2 text-left text-white shadow-xl backdrop-blur-2xl"
-                aria-label="Open course controls"
-                aria-expanded={hudPanel === "course"}
-                onClick={() => setHudPanel((current) => (current === "course" ? null : "course"))}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#e7ff6a] text-xs font-black text-[#102217]">
-                  CT
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/45">
-                    Course Twin
-                  </span>
-                  <span className="block max-w-[150px] truncate text-xs font-semibold">
-                    {manifest.course.name}
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "pointer-events-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-xl backdrop-blur-2xl",
-                  hudPanel === "analysis"
-                    ? "border-[#e7ff6a] bg-[#e7ff6a] text-[#102217]"
-                    : "border-white/15 bg-[#07150e]/80 text-white",
-                )}
-                aria-label="Open analysis controls"
-                aria-expanded={hudPanel === "analysis"}
-                onClick={() =>
-                  setHudPanel((current) => (current === "analysis" ? null : "analysis"))
-                }
-              >
-                <BarChart3 className="size-4" /> Details
-              </button>
-            </div>
-
-            <div
-              data-course-twin-tablet-controls
-              className="pointer-events-none absolute inset-x-3 bottom-20 z-10 hidden lg:block xl:hidden"
-            >
-              <div className="mb-2 flex items-end justify-between">
-                <div className="rounded-2xl border border-white/15 bg-[#07150e]/80 px-3 py-2 text-white shadow-xl backdrop-blur-2xl">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#e7ff6a]/70">
-                    Hole {selectedHole.holeNumber}
-                  </p>
-                  <p className="text-sm font-bold">
-                    {selectedHole.yards} yd · Par {selectedHole.par}
-                  </p>
-                </div>
-                <div className="pointer-events-auto flex gap-1 rounded-full border border-white/15 bg-[#07150e]/80 p-1 shadow-xl backdrop-blur-2xl">
-                  <button
-                    type="button"
-                    className="grid size-8 place-items-center rounded-full text-white disabled:opacity-30"
-                    disabled={roundLocksHole || selectedHoleIndex <= 0}
-                    onClick={() => selectHole(manifest.holes[selectedHoleIndex - 1].holeNumber)}
-                    aria-label="Previous hole"
-                  >
-                    <ChevronLeft className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="grid size-8 place-items-center rounded-full text-white disabled:opacity-30"
-                    disabled={roundLocksHole || selectedHoleIndex >= manifest.holes.length - 1}
-                    onClick={() => selectHole(manifest.holes[selectedHoleIndex + 1].holeNumber)}
-                    aria-label="Next hole"
-                  >
-                    <ChevronRight className="size-4" />
-                  </button>
-                </div>
-              </div>
-              <div
-                data-course-twin-runtime-mode-dock
-                className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/15 bg-[#07150e]/84 p-1.5 shadow-2xl backdrop-blur-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                <RuntimeDockButton
-                  active={mode === "flyover"}
-                  label="Flyover"
-                  onClick={() => activateRuntimeMode("flyover")}
-                />
-                <RuntimeDockButton
-                  active={mode === "replay"}
-                  label="Replay"
-                  disabled={!replay?.shots.length}
-                  onClick={() => activateRuntimeMode("replay")}
-                />
-                {!readOnly ? (
-                  <>
-                    <RuntimeDockButton
-                      active={mode === "strategy"}
-                      label="Strategy"
-                      onClick={() => activateRuntimeMode("strategy")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "play"}
-                      label="Play"
-                      onClick={() => activateRuntimeMode("play")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "live"}
-                      label="Live"
-                      onClick={() => activateRuntimeMode("live")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "explore"}
-                      label="Explore"
-                      onClick={() => activateRuntimeMode("explore")}
-                    />
-                  </>
-                ) : null}
-              </div>
-            </div>
-            <div className="pointer-events-none absolute inset-0 z-10 hidden xl:block">
-              <button
-                type="button"
-                className="pointer-events-auto absolute left-4 top-4 flex max-w-[280px] items-center gap-3 rounded-2xl border border-white/15 bg-[#07150e]/76 px-3.5 py-2.5 text-left text-white shadow-xl shadow-black/20 backdrop-blur-2xl transition hover:border-white/25 hover:bg-[#07150e]/88"
-                aria-label="Open course controls"
-                aria-expanded={hudPanel === "course"}
-                onClick={() => setHudPanel((current) => (current === "course" ? null : "course"))}
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e7ff6a] text-sm font-black text-[#102217]">
-                  CT
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/50">
-                    Course Twin · Grade {manifest.quality.grade}
-                  </span>
-                  <span className="mt-0.5 block truncate text-sm font-semibold">
-                    {manifest.course.name}
-                  </span>
-                </span>
-                <SlidersHorizontal className="ml-1 size-4 shrink-0 text-emerald-100/55" />
-              </button>
-
-              <div className="pointer-events-auto absolute right-4 top-4 flex items-center gap-2">
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold shadow-xl shadow-black/20 backdrop-blur-2xl transition",
-                    hudPanel === "analysis"
-                      ? "border-[#e7ff6a]/50 bg-[#e7ff6a] text-[#102217]"
-                      : "border-white/15 bg-[#07150e]/76 text-white hover:border-white/25 hover:bg-[#07150e]/88",
-                  )}
-                  aria-label="Open analysis controls"
-                  aria-expanded={hudPanel === "analysis"}
-                  onClick={() =>
-                    setHudPanel((current) => (current === "analysis" ? null : "analysis"))
-                  }
-                >
-                  <BarChart3 className="size-4" />
-                  Details
-                </button>
-                <div className="flex items-center rounded-full border border-white/15 bg-[#07150e]/76 p-1 shadow-xl shadow-black/20 backdrop-blur-2xl">
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-xs font-semibold transition",
-                      cameraView === "golfer" ? "bg-white/15 text-white" : "text-white/55",
-                    )}
-                    onClick={() => {
-                      setCameraView("golfer");
-                      setCameraCommand(null);
-                    }}
-                  >
-                    Shot
-                  </button>
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-xs font-semibold transition",
-                      cameraView === "aerial" ? "bg-white/15 text-white" : "text-white/55",
-                    )}
-                    onClick={() => {
-                      setCameraView("aerial");
-                      setCameraCommand(null);
-                    }}
-                  >
-                    Aerial
-                  </button>
-                </div>
-              </div>
-
-              <div
-                data-course-twin-hole-hud
-                className="pointer-events-auto absolute bottom-4 left-4 w-[180px] rounded-[1.35rem] border border-white/15 bg-[#07150e]/78 p-4 text-white shadow-2xl shadow-black/30 backdrop-blur-2xl 2xl:w-[190px]"
-              >
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e7ff6a]/75">
-                  Now viewing
-                </p>
-                <div className="mt-1 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-4xl font-black tracking-[-0.06em]">
-                      {selectedHole.holeNumber}
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold text-white/85">
-                      {selectedHole.yards} yd · Par {selectedHole.par}
-                    </p>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      className="grid size-8 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/10 disabled:opacity-30"
-                      disabled={roundLocksHole || selectedHoleIndex <= 0}
-                      onClick={() => selectHole(manifest.holes[selectedHoleIndex - 1].holeNumber)}
-                      aria-label="Previous hole"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      className="grid size-8 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/10 disabled:opacity-30"
-                      disabled={roundLocksHole || selectedHoleIndex >= manifest.holes.length - 1}
-                      onClick={() => selectHole(manifest.holes[selectedHoleIndex + 1].holeNumber)}
-                      aria-label="Next hole"
-                    >
-                      <ChevronRight className="size-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-3 h-px bg-gradient-to-r from-[#e7ff6a]/70 to-transparent" />
-              </div>
-
-              <div
-                data-course-twin-runtime-mode-dock
-                className="pointer-events-auto absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/15 bg-[#07150e]/82 p-1.5 shadow-2xl shadow-black/30 backdrop-blur-2xl"
-              >
-                <RuntimeDockButton
-                  active={mode === "flyover"}
-                  label="Flyover"
-                  onClick={() => activateRuntimeMode("flyover")}
-                />
-                <RuntimeDockButton
-                  active={mode === "replay"}
-                  label="Replay"
-                  disabled={!replay?.shots.length}
-                  onClick={() => activateRuntimeMode("replay")}
-                />
-                {!readOnly ? (
-                  <>
-                    <RuntimeDockButton
-                      active={mode === "strategy"}
-                      label="Strategy"
-                      onClick={() => activateRuntimeMode("strategy")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "play"}
-                      label="Play"
-                      onClick={() => activateRuntimeMode("play")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "live"}
-                      label="Live"
-                      onClick={() => activateRuntimeMode("live")}
-                    />
-                    <RuntimeDockButton
-                      active={mode === "explore"}
-                      label="Explore"
-                      onClick={() => activateRuntimeMode("explore")}
-                    />
-                  </>
-                ) : null}
-              </div>
-
-              <div
-                data-course-twin-camera-controls
-                className="pointer-events-auto absolute bottom-4 right-4 flex items-center gap-1 rounded-full border border-white/15 bg-[#07150e]/76 p-1 shadow-xl shadow-black/20 backdrop-blur-2xl"
-              >
-                <CameraControlButton
-                  label="Orbit camera left"
-                  onClick={() => issueCameraCommand("orbit-left")}
-                >
-                  <ChevronLeft className="size-4" />
-                </CameraControlButton>
-                <CameraControlButton
-                  label="Reset camera"
-                  onClick={() => issueCameraCommand("reset")}
-                >
-                  <LocateFixed className="size-4" />
-                </CameraControlButton>
-                <CameraControlButton
-                  label="Orbit camera right"
-                  onClick={() => issueCameraCommand("orbit-right")}
-                >
-                  <ChevronRight className="size-4" />
-                </CameraControlButton>
-              </div>
-            </div>
-          </div>
-          {!isCompactViewport ? (
+          {!isCompactViewport || presentation ? (
             <a
               href="https://www.openstreetmap.org/copyright"
               target="_blank"
               rel="noreferrer"
-              className="absolute bottom-20 right-3 z-10 rounded bg-black/40 px-2 py-1 text-[10px] text-white/80 hover:text-white"
+              className={cn(
+                "absolute right-[var(--safe-right)] z-10 flex min-h-11 items-end text-[10px] text-white hover:underline",
+                presentation ? "bottom-[var(--safe-bottom)]" : "bottom-20",
+              )}
             >
-              © OpenStreetMap contributors
+              <span className="rounded bg-black/55 px-2 py-1">© OpenStreetMap contributors</span>
             </a>
           ) : null}
-          <div data-course-twin-tablet-controls className="hidden">
-            {terrainError
-              ? `Terrain unavailable · ${terrainError}`
-              : sampleTerrain
-                ? `LiDAR Course Twin · ${manifest.terrain.resolutionM?.toFixed(1)} m runtime mesh`
-                : "Loading verified LiDAR terrain…"}
-          </div>
         </section>
 
         <table className="sr-only">
@@ -4241,6 +4313,10 @@ function PlaybackProgress({ className }: { className: string }) {
 }
 
 function CourseTwinMinimalHud({
+  aim,
+  miss,
+  holes,
+  onSelectHole,
   mode,
   readOnly,
   replayAvailable,
@@ -4267,14 +4343,18 @@ function CourseTwinMinimalHud({
   clubLabel: string;
   carryLabel: string;
   currentLabel: string;
+  aim: string;
+  miss: string;
+  holes: CourseTwinHole[];
+  onSelectHole: (number: number) => void;
   onSelectMode: (mode: RuntimeMode) => void;
   onOpenSettings: () => void;
   onOpenAdvanced: () => void;
   onPreviousHole: () => void;
   onNextHole: () => void;
 }) {
-  const primaryMode = mode === "strategy" || mode === "replay" || mode === "play" ? mode : "";
-  const modes: Array<"strategy" | "replay" | "play"> = ["strategy", "replay", "play"];
+  const modes: RuntimeMode[] = readOnly ? ["flyover", "replay"] : ["strategy", "replay", "play"];
+  const primaryMode = modes.includes(mode) ? mode : "";
 
   return (
     <div
@@ -4289,7 +4369,7 @@ function CourseTwinMinimalHud({
         >
           <HudFact label="Hole" value={String(selectedHole.holeNumber)} />
           <HudFact label="Par" value={String(selectedHole.par)} />
-          <HudFact label="Distance" value={`${selectedHole.yards} yd`} />
+          <HudFact label="Scorecard" value={`${selectedHole.yards} yd`} />
         </div>
 
         <ToggleGroup
@@ -4340,32 +4420,39 @@ function CourseTwinMinimalHud({
         </div>
       </div>
 
-      {mode !== "flyover" && mode !== "explore" && (
-        <div
-          data-course-twin-current-plan
-          className="pointer-events-auto absolute bottom-4 left-1/2 flex w-[min(720px,calc(100%-31rem))] min-w-[470px] -translate-x-1/2 items-center justify-between gap-5 rounded-full border border-white/14 bg-[#07150e]/68 px-4 py-2.5 text-white shadow-lg shadow-black/15 backdrop-blur-xl"
-        >
-          <div className="flex min-w-0 items-center gap-5">
-            <HudFact label="Club" value={clubLabel} compact />
-            <HudFact label="Expected carry" value={carryLabel} compact />
-            <div className="min-w-0 border-l border-white/12 pl-5">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">
-                {mode === "strategy" ? "Current strategy" : "Current shot"}
-              </p>
-              <p className="mt-0.5 truncate text-xs font-semibold text-white/88">{currentLabel}</p>
-            </div>
+      <div
+        data-course-twin-current-plan
+        className="pointer-events-auto absolute bottom-4 flex items-center justify-center gap-5 rounded-2xl border border-white/15 bg-[#0a251d]/95 px-4 py-2.5 text-white shadow-lg"
+      >
+        <div className="flex min-w-0 items-center gap-5">
+          {mode === "strategy" ? (
+            <>
+              <HudFact label="Aim" value={aim} compact />
+              <HudFact label="Typical miss" value={miss} compact />
+            </>
+          ) : mode === "replay" || mode === "live" || mode === "play" ? (
+            <>
+              <HudFact label="Club" value={clubLabel} compact />
+              <HudFact label="Expected carry" value={carryLabel} compact />
+            </>
+          ) : null}
+          <div className="min-w-0 border-l border-white/12 pl-5">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/38">
+              {mode === "strategy" ? "Shot model" : runtimeModeLabel(mode)}
+            </p>
+            <p className="mt-0.5 truncate text-xs font-semibold text-white/88">{currentLabel}</p>
           </div>
+        </div>
+        {mode === "strategy" && (
           <div
-            className="hidden shrink-0 items-center gap-3 text-[9px] font-medium text-white/46 2xl:flex"
+            className="hidden shrink-0 items-center gap-3 text-xs text-white/80 2xl:flex"
             aria-label="Visible course layers"
           >
             <VisualKey colour="#e7ff6a" label="Dispersion" />
-            <VisualKey colour="#ffffff" label="Target" />
-            <VisualKey colour="#66d9ff" label="Carry" />
-            <VisualKey colour="#ffaf70" label="Hazards" />
+            <VisualKey colour="#ffffff" label="Hole line" />
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div
         data-course-twin-hole-nav
@@ -4380,9 +4467,23 @@ function CourseTwinMinimalHud({
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/48">
+        <label className="relative flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-white/90 focus-within:ring-2">
           Hole {selectedHole.holeNumber} / {holeCount}
-        </span>
+          {!roundLocksHole && <ChevronDown aria-hidden className="size-4" />}
+          <select
+            aria-label="Jump to hole"
+            value={selectedHole.holeNumber}
+            disabled={roundLocksHole}
+            onChange={(event) => onSelectHole(Number(event.target.value))}
+            className="absolute inset-0 h-full w-full opacity-0"
+          >
+            {holes.map((hole) => (
+              <option key={hole.holeNumber} value={hole.holeNumber}>
+                Hole {hole.holeNumber} · Par {hole.par} · {hole.yards} yd
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/9 px-3 text-xs font-semibold text-white transition hover:bg-white/14 disabled:opacity-30"
@@ -4429,12 +4530,9 @@ function MobileCourseTwinChrome({
   replayAvailable,
   selectedHole,
   selectedHoleIndex,
-  holeCount,
+  holes,
   statusText,
-  clubLabel,
-  carryLabel,
-  targetLabel,
-  missLabel,
+  addressedDistance,
   roundLocksHole,
   coursePanelOpen,
   analysisPanelOpen,
@@ -4442,6 +4540,7 @@ function MobileCourseTwinChrome({
   onOpenDetails,
   onPreviousHole,
   onNextHole,
+  onSelectHole,
   onSelectMode,
   children,
 }: {
@@ -4451,12 +4550,9 @@ function MobileCourseTwinChrome({
   replayAvailable: boolean;
   selectedHole: CourseTwinHole;
   selectedHoleIndex: number;
-  holeCount: number;
+  holes: CourseTwinHole[];
   statusText: string;
-  clubLabel: string;
-  carryLabel: string;
-  targetLabel: string;
-  missLabel: string;
+  addressedDistance: string | null;
   roundLocksHole: boolean;
   coursePanelOpen: boolean;
   analysisPanelOpen: boolean;
@@ -4464,11 +4560,11 @@ function MobileCourseTwinChrome({
   onOpenDetails: () => void;
   onPreviousHole: () => void;
   onNextHole: () => void;
+  onSelectHole: (hole: number) => void;
   onSelectMode: (mode: RuntimeMode) => void;
   children: ReactNode;
 }) {
-  const modes: RuntimeMode[] = ["strategy", "replay", "play"];
-
+  const modes: RuntimeMode[] = readOnly ? ["flyover", "replay"] : ["strategy", "replay", "play"];
   return (
     <div
       data-course-twin-mobile-chrome
@@ -4477,7 +4573,7 @@ function MobileCourseTwinChrome({
       aria-hidden={coursePanelOpen || analysisPanelOpen ? true : undefined}
       inert={coursePanelOpen || analysisPanelOpen ? true : undefined}
     >
-      <div className={mobileStyles.topBar}>
+      <div className={mobileStyles.topBar} data-course-twin-top-bar>
         <button
           type="button"
           className={mobileStyles.courseButton}
@@ -4485,13 +4581,13 @@ function MobileCourseTwinChrome({
           aria-expanded={coursePanelOpen}
           onClick={onOpenCourse}
         >
-          <span className={mobileStyles.courseMark} aria-hidden="true">
-            CT
+          <Flag aria-hidden />
+          <span className={mobileStyles.courseName}>{courseName}</span>
+          <span className={mobileStyles.trackingTitle}>
+            H{selectedHole.holeNumber} ·{" "}
+            {mode === "play" ? "My Bag" : mode === "live" ? "Live" : "Replay"}
           </span>
-          <span className={mobileStyles.courseCopy}>
-            <span className={mobileStyles.courseEyebrow}>Course Twin</span>
-            <span className={mobileStyles.courseName}>{courseName}</span>
-          </span>
+          <ChevronDown aria-hidden />
         </button>
         <button
           type="button"
@@ -4500,115 +4596,91 @@ function MobileCourseTwinChrome({
           aria-expanded={analysisPanelOpen}
           onClick={onOpenDetails}
         >
-          <BarChart3 className="size-4" aria-hidden="true" />
+          <SlidersHorizontal aria-hidden />
         </button>
       </div>
 
+      <nav className={mobileStyles.holeBar} data-course-twin-hole-bar aria-label="Hole navigation">
+        <button
+          type="button"
+          className={mobileStyles.holeButton}
+          disabled={roundLocksHole || selectedHoleIndex <= 0}
+          onClick={onPreviousHole}
+          aria-label="Previous hole"
+        >
+          <ChevronLeft aria-hidden />
+        </button>
+        <label className={mobileStyles.holeCopy}>
+          <span className={mobileStyles.holeNumber}>
+            {String(selectedHole.holeNumber).padStart(2, "0")}
+          </span>
+          <span>
+            <span className={mobileStyles.holeTitle}>
+              Par {selectedHole.par} · {addressedDistance ? "To pin" : "Card"}
+            </span>
+            <strong>{addressedDistance ?? `${selectedHole.yards} yd`}</strong>
+          </span>
+          {!roundLocksHole && <ChevronDown aria-hidden />}
+          <select
+            aria-label="Jump to hole"
+            value={selectedHole.holeNumber}
+            disabled={roundLocksHole}
+            onChange={(event) => onSelectHole(Number(event.target.value))}
+          >
+            {holes.map((hole) => (
+              <option key={hole.holeNumber} value={hole.holeNumber}>
+                Hole {hole.holeNumber} · Par {hole.par} · {hole.yards} yd
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={mobileStyles.holeButton}
+          disabled={roundLocksHole || selectedHoleIndex >= holes.length - 1}
+          onClick={onNextHole}
+          aria-label="Next hole"
+        >
+          <ChevronRight aria-hidden />
+        </button>
+      </nav>
+
       <div data-course-twin-action-tray className={mobileStyles.actionTray}>
-        <div className={mobileStyles.holeBar}>
-          <button
-            type="button"
-            className={mobileStyles.holeButton}
-            disabled={roundLocksHole || selectedHoleIndex <= 0}
-            onClick={onPreviousHole}
-            aria-label="Previous hole"
-          >
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </button>
-          <div className={mobileStyles.holeCopy}>
-            <p className={mobileStyles.holeTitle}>
-              Hole {selectedHole.holeNumber} · {selectedHole.yards} yd · Par {selectedHole.par}
-            </p>
-            <p className={mobileStyles.holeMeta}>
-              {statusText.includes("Modelled") ? (
-                <span data-course-twin-modelled-label>{statusText}</span>
-              ) : (
-                statusText
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            className={mobileStyles.holeButton}
-            disabled={roundLocksHole || selectedHoleIndex >= holeCount - 1}
-            onClick={onNextHole}
-            aria-label="Next hole"
-          >
-            <ChevronRight className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-        {mode !== "strategy" && mode !== "flyover" && mode !== "explore" ? (
-          <div
-            className={mobileStyles.mobileActionSummary}
-            data-replay={mode === "replay" ? "true" : undefined}
-            aria-label={mode === "replay" ? "Current replay shot" : "Current shot plan"}
-          >
-            <button type="button" className={mobileStyles.actionFact} onClick={onOpenDetails}>
-              <span>Club</span>
-              <strong>{formatClubType(clubLabel)}</strong>
-            </button>
-            <div className={mobileStyles.actionFact}>
-              <span>Carry</span>
-              <strong>{carryLabel}</strong>
-            </div>
-            {mode !== "replay" ? (
-              <>
-                <button type="button" className={mobileStyles.actionFact} onClick={onOpenDetails}>
-                  <span>Target</span>
-                  <strong>{targetLabel}</strong>
-                </button>
-                <button type="button" className={mobileStyles.actionFact} onClick={onOpenDetails}>
-                  <span>Shape / miss</span>
-                  <strong>{missLabel}</strong>
-                </button>
-              </>
-            ) : null}
-            <button
-              type="button"
-              className={cn(mobileStyles.actionFact, mobileStyles.nextHoleAction)}
-              disabled={roundLocksHole || selectedHoleIndex >= holeCount - 1}
-              onClick={onNextHole}
-            >
-              <span>Next</span>
-              <strong>
-                Hole{" "}
-                {selectedHoleIndex >= holeCount - 1
-                  ? selectedHole.holeNumber
-                  : selectedHole.holeNumber + 1}
-              </strong>
-            </button>
-          </div>
-        ) : null}
+        <p className={mobileStyles.holeMeta} aria-live="polite">
+          <span data-course-twin-modelled-label={statusText.includes("Modelled") || undefined}>
+            {statusText}
+          </span>
+        </p>
         {children}
       </div>
 
       <ToggleGroup
         data-course-twin-mode-dock
+        data-read-only={readOnly || undefined}
         className={mobileStyles.modeDock}
         type="single"
-        value={mode === "strategy" || mode === "replay" || mode === "play" ? mode : ""}
+        value={modes.includes(mode) ? mode : ""}
         onValueChange={(value) => value && onSelectMode(value as RuntimeMode)}
         spacing={0.5}
         aria-label="Course Twin mode"
       >
-        {modes.map((item) => {
-          const unavailable =
-            (item === "replay" && !replayAvailable) ||
-            (readOnly && item !== "strategy" && item !== "replay");
-          return (
-            <ToggleGroupItem
-              key={item}
-              value={item}
-              className={cn(
-                mobileStyles.modeButton,
-                mode === item && mobileStyles.modeButtonActive,
-              )}
-              disabled={unavailable}
-            >
-              {item === "strategy" ? "Plan" : runtimeModeLabel(item)}
-            </ToggleGroupItem>
-          );
-        })}
+        {modes.map((item) => (
+          <ToggleGroupItem
+            key={item}
+            value={item}
+            className={cn(mobileStyles.modeButton, mode === item && mobileStyles.modeButtonActive)}
+            disabled={item === "replay" && !replayAvailable}
+          >
+            {item === "replay" ? (
+              <CirclePlay aria-hidden />
+            ) : item === "play" ? (
+              <Flag aria-hidden />
+            ) : (
+              <Route aria-hidden />
+            )}
+            {item === "strategy" ? "Plan" : runtimeModeLabel(item)}
+          </ToggleGroupItem>
+        ))}
       </ToggleGroup>
     </div>
   );
@@ -4620,7 +4692,9 @@ function MobileSummaryTray({
   evidence,
   actionLabel,
   onAction,
+  href,
 }: {
+  href?: string;
   title: string;
   detail: string;
   evidence: string;
@@ -4632,9 +4706,13 @@ function MobileSummaryTray({
       <div className="min-w-0">
         <p className={mobileStyles.summaryPrimary}>{title}</p>
         <p className={mobileStyles.summarySecondary}>{detail}</p>
-        <p className={mobileStyles.summaryEvidence}>{evidence}</p>
+        {evidence && <p className={mobileStyles.summaryEvidence}>{evidence}</p>}
       </div>
-      {actionLabel && onAction ? (
+      {actionLabel && href ? (
+        <Link className={mobileStyles.secondaryAction} href={href} prefetch={false}>
+          {actionLabel}
+        </Link>
+      ) : actionLabel && onAction ? (
         <button type="button" className={mobileStyles.secondaryAction} onClick={onAction}>
           {actionLabel}
         </button>
@@ -4643,73 +4721,344 @@ function MobileSummaryTray({
   );
 }
 
-function MobileReplayControls({
-  shot,
+function ReplayTransport({
+  shotIndex,
+  count,
   playing,
   playback,
+  onSelectShot,
+  onSeek,
   onToggle,
-  onOpenDetails,
 }: {
-  shot: CourseTwinReplayShot | null;
+  shotIndex: number;
+  count: number;
   playing: boolean;
   playback: number;
+  onSelectShot: (index: number) => void;
+  onSeek: (fraction: number) => void;
   onToggle: () => void;
-  onOpenDetails: () => void;
 }) {
-  if (!shot) {
-    return (
-      <MobileSummaryTray
-        title="No replay on this hole"
-        detail="Choose another hole or inspect the session details."
-        evidence="Replay is only shown when measured launch evidence is available."
-        actionLabel="Details"
-        onAction={onOpenDetails}
-      />
-    );
-  }
-
+  const context = useContext(PlaybackProgressContext);
+  const scrubber = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const input = scrubber.current;
+    if (!input || !context) return;
+    input.value = String(Math.round(context.playbackRef.current * 100));
+    context.elementsRef.current.add(input);
+    return () => {
+      context.elementsRef.current.delete(input);
+    };
+  }, [context]);
   return (
-    <div className={mobileStyles.playTray}>
-      <div className={mobileStyles.playMeta}>
-        <p className={mobileStyles.playMetaPrimary}>
-          {shot.clubType} · {formatYards(shot.metrics.carryYd.value)} carry
-        </p>
-        <p className={mobileStyles.playMetaSecondary}>Measured launch</p>
-      </div>
+    <div className={mobileStyles.transport} role="group" aria-label="Shot playback">
+      <button
+        type="button"
+        disabled={!shotIndex}
+        aria-label="Previous shot"
+        onClick={() => onSelectShot(shotIndex - 1)}
+      >
+        <SkipBack aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={mobileStyles.replayButton}
+        onClick={onToggle}
+        aria-label={playing ? "Pause replay" : playback >= 1 ? "Replay shot" : "Play replay"}
+      >
+        {playing ? <Pause aria-hidden /> : <PlayIcon aria-hidden />}
+      </button>
+      <input
+        ref={scrubber}
+        type="range"
+        aria-label="Shot replay position"
+        min="0"
+        max="100"
+        step="1"
+        defaultValue={Math.round(playback * 100)}
+        onChange={(event) => onSeek(Number(event.target.value) / 100)}
+      />
+      <button
+        type="button"
+        disabled={shotIndex >= count - 1}
+        aria-label="Next shot"
+        onClick={() => onSelectShot(shotIndex + 1)}
+      >
+        <SkipForward aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Keep the flight label in sync with the scrubber without reconciling the
+ * scene on every animation frame. Expose the result only once the ball stops. */
+function ShotPhase({
+  simulation,
+  slow,
+}: {
+  simulation: CourseTwinReplaySimulation;
+  slow: boolean;
+}) {
+  const context = useContext(PlaybackProgressContext);
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!context || !element) return;
+    const update = (progress: number) => {
+      const frame = sampleCourseTwinSimulation(simulation, progress);
+      if (!frame) return;
+      const phase =
+        frame.phase === "flight"
+          ? "In flight"
+          : frame.phase === "stopped"
+            ? formatSurface(simulation.finalSurface)
+            : frame.phase === "bounce"
+              ? "Bounce"
+              : simulation.provenance === "putting-contour-model"
+                ? "Putting"
+                : frame.velocity.x * (simulation.carryPosition.x - simulation.input.position.x) +
+                      frame.velocity.z *
+                        (simulation.carryPosition.z - simulation.input.position.z) <
+                    0
+                  ? "Rolling back"
+                  : "Rolling";
+      const label = slow ? phase + " · 0.55×" : phase;
+      if (element.textContent !== label) element.textContent = label;
+    };
+    update(context.playbackRef.current);
+    context.listeners.current.add(update);
+    return () => {
+      context.listeners.current.delete(update);
+    };
+  }, [context, simulation, slow]);
+  return <span ref={ref} data-course-twin-shot-phase />;
+}
+
+function RoundPlaybackControls({
+  simulation,
+  hole,
+  playing,
+  slow,
+  finished,
+  sync,
+  autoPutts,
+  puttHoled,
+  live,
+  onToggle,
+  onSkip,
+  onReview,
+  onNext,
+  onRetry,
+}: {
+  simulation: CourseTwinReplaySimulation;
+  hole: CourseTwinHole;
+  playing: boolean;
+  slow: boolean;
+  finished: boolean;
+  sync: RoundSyncState["status"];
+  autoPutts: number | null;
+  puttHoled: boolean;
+  live: boolean;
+  onToggle: () => void;
+  onSkip: () => void;
+  onReview: () => void;
+  onNext: () => void;
+  onRetry: () => void;
+}) {
+  const putt = simulation.provenance === "putting-contour-model";
+  const onGreen = simulation.finalSurface === "green" && !simulation.penalty;
+  const remainingM = Math.hypot(
+    hole.green[0] - simulation.finalPosition.x,
+    hole.green[2] - simulation.finalPosition.z,
+  );
+  const distance = onGreen
+    ? (remainingM / 0.3048).toFixed(1) + " ft"
+    : (remainingM / 0.9144).toFixed(1) + " yd";
+  const label =
+    autoPutts === 0
+      ? "Holed out"
+      : puttHoled
+        ? "Modelled putt holed"
+        : formatSurface(simulation.finalSurface) + " · " + distance + " left";
+  return (
+    <div className={mobileStyles.compactResultTray}>
       <div className={mobileStyles.progressTrack} aria-hidden="true">
         <PlaybackProgress className={mobileStyles.progressFill} />
       </div>
-      <button type="button" className={mobileStyles.primaryAction} onClick={onToggle}>
-        {playing ? "Pause replay" : playback >= 1 ? "Replay shot" : "Play replay"}
-      </button>
-      <p className={mobileStyles.provenance}>
-        Measured launch · derived placement · reconstructed flight and roll
+      {!finished ? (
+        <>
+          <button type="button" className={mobileStyles.landingAction} onClick={onToggle}>
+            {playing ? <CirclePause aria-hidden /> : <CirclePlay aria-hidden />}
+            {playing ? "Pause" : "Resume"}
+            <ShotPhase simulation={simulation} slow={slow} />
+          </button>
+          <button type="button" className={mobileStyles.resultNext} onClick={onSkip}>
+            <SkipForward aria-hidden /> Skip to finish
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className={mobileStyles.landingAction} onClick={onReview}>
+            <RotateCcw aria-hidden />
+            {putt ? "Replay putt" : "Watch landing"}
+            <span>{label}</span>
+          </button>
+          {sync === "error" ? (
+            <button type="button" className={mobileStyles.resultNext} onClick={onRetry}>
+              Retry save
+            </button>
+          ) : autoPutts !== null || puttHoled ? (
+            <span className={mobileStyles.autoScore} role="status">
+              {puttHoled || autoPutts === 0
+                ? "Hole complete"
+                : autoPutts + (autoPutts === 1 ? " auto putt" : " auto putts")}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={mobileStyles.resultNext}
+              disabled={sync !== "ready"}
+              onClick={onNext}
+            >
+              {sync === "saving"
+                ? "Saving…"
+                : simulation.penalty
+                  ? "Take penalty drop"
+                  : putt && onGreen
+                    ? "Read next putt"
+                    : onGreen
+                      ? "Line up putt"
+                      : live
+                        ? "Ready for next shot"
+                        : "Play next shot"}
+            </button>
+          )}
+        </>
+      )}
+      <p className="sr-only">
+        {live
+          ? "Measured launch · reconstructed flight and mapped placement"
+          : putt
+            ? "Modelled break. The outcome is not measured."
+            : "Modelled from recent measured shots."}
       </p>
     </div>
   );
 }
 
+function MobileReplayControls({
+  simulation,
+  shot,
+  shots,
+  onWatchLanding,
+  slowLanding,
+  onOpenDetails,
+  ...transport
+}: {
+  shot: CourseTwinReplayShot | null;
+  simulation: CourseTwinReplaySimulation | null;
+  shots: CourseTwinReplayShot[];
+  onWatchLanding: (() => void) | null;
+  slowLanding: boolean;
+  onOpenDetails: () => void;
+} & Omit<Parameters<typeof ReplayTransport>[0], "count">) {
+  if (!shot) {
+    return (
+      <MobileSummaryTray
+        title="No replay on this hole"
+        detail="Choose a hole with recorded shots."
+        evidence=""
+        actionLabel="Details"
+        onAction={onOpenDetails}
+      />
+    );
+  }
+  return (
+    <div className={mobileStyles.replayTray}>
+      <button
+        type="button"
+        onClick={onOpenDetails}
+        className={mobileStyles.shotFacts}
+        aria-label="View shot details"
+      >
+        <span>
+          Shot {transport.shotIndex + 1} of {shots.length}
+          <strong>{formatClubType(shot.clubType)}</strong>
+        </span>
+        <span>
+          Carry<strong>{formatYards(shot.metrics.carryYd.value)}</strong>
+        </span>
+        <span>
+          Total<strong>{formatYards(shot.metrics.totalYd.value)}</strong>
+        </span>
+      </button>
+      <ReplayTransport {...transport} count={shots.length} />
+      {onWatchLanding && (
+        <button type="button" onClick={onWatchLanding} className={mobileStyles.landingAction}>
+          <RotateCcw aria-hidden />
+          Watch landing{" "}
+          {transport.playing && simulation ? (
+            <ShotPhase simulation={simulation} slow={slowLanding} />
+          ) : (
+            <span>Slow motion</span>
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function shortClubName(type: string) {
+  return formatClubType(type).replace(
+    /^(Pitching|Sand|Gap|Lob|Approach) Wedge$/i,
+    (name) => name[0].toUpperCase() + "W",
+  );
+}
+
 function MobileStrategyControls({
   aimControls,
-  teeControls,
   state,
   selectedClub,
   onSelectClub,
   onOpenDetails,
+  mapped,
+  placingTee,
+  onCancelTee,
 }: {
   aimControls: ReactNode;
-  teeControls: ReactNode;
   state: StrategyLoadState;
   selectedClub: CourseTwinStrategyClub | null;
   onSelectClub: (clubId: string) => void;
   onOpenDetails: () => void;
+  mapped: boolean;
+  placingTee: boolean;
+  onCancelTee: () => void;
 }) {
+  if (placingTee)
+    return (
+      <button type="button" className={mobileStyles.secondaryAction} onClick={onCancelTee}>
+        Cancel tee placement
+      </button>
+    );
+  if (state.issue || (state.status === "ready" && !selectedClub)) {
+    const isPro = state.issue === "plan";
+    return (
+      <MobileSummaryTray
+        title={isPro ? "Round plan · Pro" : "Build your bag"}
+        detail={
+          isPro ? "Hole 1 is free to plan." : "Add five full swings with carry and side data."
+        }
+        evidence=""
+        actionLabel={isPro ? "View Pro" : "Quick Bag"}
+        href={isPro ? "/billing?required=pro&feature=course_twin_round_plan" : "/quick-bag"}
+      />
+    );
+  }
   if (state.status !== "ready" || !state.document || !selectedClub) {
     return (
       <MobileSummaryTray
-        title={state.status === "error" ? "Strategy unavailable" : "Building strategy"}
-        detail={state.error ?? "Reading measured bag distributions for this hole."}
-        evidence="Recommendations are modelled estimates, not measured outcomes."
+        title={state.status === "error" ? "Strategy unavailable" : "Finding your club"}
+        detail={state.error ?? "Checking your measured carry distances."}
+        evidence=""
         actionLabel="Details"
         onAction={onOpenDetails}
       />
@@ -4718,15 +5067,14 @@ function MobileStrategyControls({
 
   return (
     <div className={mobileStyles.strategyTray}>
-      <details className={mobileStyles.strategyEvidence}>
-        <summary>Starting tee · change position</summary>
-        {teeControls}
-      </details>
-      <div className={mobileStyles.strategyDecision}>
-        <label className={mobileStyles.field}>
-          <span className={mobileStyles.fieldLabel}>Plan club</span>
+      <div className={mobileStyles.strategyDecision} aria-live="polite">
+        <label className={mobileStyles.clubPicker}>
+          <span>
+            Plan club <ChevronDown aria-hidden />
+          </span>
+          <strong>{shortClubName(selectedClub.clubType)}</strong>
           <select
-            className={mobileStyles.select}
+            aria-label="Plan club"
             value={selectedClub.clubId}
             onChange={(event) => onSelectClub(event.target.value)}
           >
@@ -4737,49 +5085,35 @@ function MobileStrategyControls({
             ))}
           </select>
         </label>
-        <p className={mobileStyles.strategyCarry}>
-          <strong>{selectedClub.carryMedianYd.toFixed(0)}</strong>
-          <span>yd carry</span>
-        </p>
+        <span>
+          Carry
+          <strong>
+            {Math.round(selectedClub.carryMedianYd)} <small>yd</small>
+          </strong>
+        </span>
+        <span>
+          Est. leave
+          <strong>
+            {Math.round(selectedClub.averageRemainingYd)} <small>yd</small>
+          </strong>
+        </span>
       </div>
-      <p className={mobileStyles.strategyTarget} aria-live="polite">
-        Fairway {formatProbability(selectedClub.probabilities.fairway)} · Green{" "}
-        {formatProbability(selectedClub.probabilities.green)} · Rough{" "}
-        {formatProbability(selectedClub.probabilities.rough)}
-      </p>
-      <p className={mobileStyles.provenance}>Tap the course to aim · drag to look around</p>
       {aimControls}
-      {selectedClub.evidenceWindow ? (
-        <details className={mobileStyles.strategyEvidence}>
-          <summary>{selectedClub.sampleSize} trusted shots · same carry as Bag</summary>
-          <p>
-            {selectedClub.evidenceWindow.lateralSampleSize} measured side readings · latest reliable
-            full swings
-          </p>
-          {selectedClub.evidenceWindow.latestShotAt ? (
-            <p>
-              Latest trusted shot ·{" "}
-              {new Date(selectedClub.evidenceWindow.latestShotAt).toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </p>
-          ) : null}
-          <p>{state.document.disclosure}</p>
-        </details>
-      ) : (
-        <p className={mobileStyles.provenance}>
-          Modelled from measured shots · landing probabilities are not guarantees
-        </p>
-      )}
+      <button type="button" className={mobileStyles.evidenceButton} onClick={onOpenDetails}>
+        <span>
+          {mapped ? formatProbability(selectedClub.probabilities.fairway) + " fairway" : "Modelled"}{" "}
+          · {selectedClub.sampleSize} shots
+        </span>
+        <span>
+          Tee & details <ChevronRight aria-hidden />
+        </span>
+      </button>
     </div>
   );
 }
 
 function MobileVirtualRoundControls({
   state,
-  hole,
   selectedClub,
   availableClubs,
   shotKind,
@@ -4791,16 +5125,11 @@ function MobileVirtualRoundControls({
   shotNumber,
   strokes,
   remainingYd,
-  shot,
-  simulation,
-  playback,
   sync,
   onPlay,
-  onContinue,
   onOpenDetails,
 }: {
   state: StrategyLoadState;
-  hole: CourseTwinHole;
   selectedClub: CourseTwinStrategyClub | null;
   availableClubs: CourseTwinStrategyClub[];
   shotKind: CourseTwinVirtualShotKind;
@@ -4812,12 +5141,8 @@ function MobileVirtualRoundControls({
   shotNumber: number;
   strokes: number;
   remainingYd: number;
-  shot: CourseTwinVirtualShot | null;
-  simulation: CourseTwinReplaySimulation | null;
-  playback: number;
   sync: RoundSyncState["status"];
   onPlay: () => void;
-  onContinue: () => void;
   onOpenDetails: () => void;
 }) {
   if (state.status !== "ready" || !state.document || !selectedClub) {
@@ -4829,37 +5154,6 @@ function MobileVirtualRoundControls({
         actionLabel="Details"
         onAction={onOpenDetails}
       />
-    );
-  }
-
-  if (shot && simulation) {
-    const resultRemainingYd =
-      Math.hypot(
-        hole.green[0] - simulation.finalPosition.x,
-        hole.green[2] - simulation.finalPosition.z,
-      ) / 0.9144;
-    return (
-      <div className={mobileStyles.compactResultTray}>
-        <div className={mobileStyles.progressTrack} aria-hidden="true">
-          <PlaybackProgress className={mobileStyles.progressFill} />
-        </div>
-        <button
-          type="button"
-          className={mobileStyles.primaryAction}
-          disabled={playback < 1 || sync !== "ready"}
-          onClick={onContinue}
-        >
-          {sync === "saving"
-            ? "Saving shot…"
-            : simulation.penalty
-              ? "Take penalty drop"
-              : "Play next shot"}
-        </button>
-        <p className="sr-only">
-          {playback < 1 ? "Shot in flight. " : `${resultRemainingYd.toFixed(0)} yards left. `}
-          Modelled from recent measured shots · not a guaranteed result
-        </p>
-      </div>
     );
   }
 
@@ -4895,8 +5189,8 @@ function MobileVirtualRoundControls({
           >
             {availableClubs.map((club) => (
               <option key={club.clubId} value={club.clubId}>
-                {club.clubType === "driver" ? "Drv" : club.clubType} ·{" "}
-                {club.carryMedianYd.toFixed(0)} yd
+                {shortClubName(club.clubType).replace(/^(\d) Iron$/i, "$1i")}
+                {shotKind === "full" ? " · " + club.carryMedianYd.toFixed(0) + " yd" : ""}
               </option>
             ))}
           </select>
@@ -4932,79 +5226,41 @@ function MobileVirtualRoundControls({
 }
 
 function MobilePuttingControls({
+  greenRead,
   hole,
   start,
   puttNumber,
-  strokes,
   aimOffsetDeg,
   pacePercent,
-  result,
-  playback,
   sync,
   verified,
   onAimChange,
   onPaceChange,
   onPlay,
-  onContinue,
 }: {
+  greenRead: string | null;
   hole: CourseTwinHole;
   start: CourseTwinPoint;
   puttNumber: number;
-  strokes: number;
   aimOffsetDeg: number;
   pacePercent: number;
-  result: CourseTwinPuttResult | null;
-  playback: number;
   sync: RoundSyncState["status"];
   verified: boolean;
   onAimChange: (value: number) => void;
   onPaceChange: (value: number) => void;
   onPlay: () => void;
-  onContinue: () => void;
 }) {
   const distanceFt = Math.hypot(hole.green[0] - start[0], hole.green[2] - start[2]) * 3.280_84;
-  if (result) {
-    return (
-      <div className={cn(mobileStyles.playTray, mobileStyles.landscapeControls)}>
-        <div className={mobileStyles.playMeta}>
-          <p className={mobileStyles.playMetaPrimary}>
-            {result.holed ? "Modelled putt holed" : "Modelled putt read"}
-          </p>
-          <p className={mobileStyles.playMetaSecondary}>
-            {result.holed
-              ? `${strokes} strokes`
-              : `${(result.remainingDistanceM * 3.280_84).toFixed(1)} ft left`}
-          </p>
-        </div>
-        <div className={mobileStyles.progressTrack} aria-hidden="true">
-          <PlaybackProgress className={mobileStyles.progressFill} />
-        </div>
-        {!result.holed ? (
-          <button
-            type="button"
-            className={mobileStyles.primaryAction}
-            disabled={playback < 1 || sync !== "ready"}
-            onClick={onContinue}
-          >
-            Read next putt
-          </button>
-        ) : null}
-        <p className={mobileStyles.provenance}>
-          {verified
-            ? "Modelled break uses the reviewed survey · outcome is not measured"
-            : "Modelled from mapped terrain · approximate, not measured"}
-        </p>
-      </div>
-    );
-  }
 
   return (
-    <div className={cn(mobileStyles.playTray, mobileStyles.landscapeControls)}>
+    <div className={cn(mobileStyles.playTray, mobileStyles.puttingTray)}>
       <div className={mobileStyles.playMeta}>
-        <p className={mobileStyles.playMetaPrimary}>Putt {puttNumber}</p>
-        <p className={mobileStyles.playMetaSecondary}>
-          {distanceFt < 10 ? distanceFt.toFixed(1) : distanceFt.toFixed(0)} ft to cup
+        <p className={mobileStyles.playMetaPrimary}>
+          {verified ? "Surveyed" : "Approx."} · {greenRead ?? "Reading green"}
         </p>
+        <span className="sr-only">
+          Putt {puttNumber} · {distanceFt.toFixed(1)} ft to cup
+        </span>
       </div>
       <div className={mobileStyles.shotActionRow}>
         <div className={mobileStyles.selectors}>
@@ -5016,11 +5272,15 @@ function MobilePuttingControls({
               value={aimOffsetDeg}
               onChange={(event) => onAimChange(Number(event.target.value))}
             >
-              <option value={-6}>6° left</option>
-              <option value={-3}>3° left</option>
-              <option value={0}>At cup</option>
-              <option value={3}>3° right</option>
-              <option value={6}>6° right</option>
+              {Array.from(
+                new Set([-15, -10, -6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6, 10, 15, aimOffsetDeg]),
+              )
+                .sort((a, b) => a - b)
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {value === 0 ? "At cup" : Math.abs(value) + "° " + (value < 0 ? "L" : "R")}
+                  </option>
+                ))}
             </select>
           </label>
           <label className={mobileStyles.compactSelect}>
@@ -5031,9 +5291,11 @@ function MobilePuttingControls({
               value={pacePercent}
               onChange={(event) => onPaceChange(Number(event.target.value))}
             >
-              <option value={88}>Die pace</option>
-              <option value={100}>Cup pace</option>
-              <option value={112}>Firm pace</option>
+              {[72, 80, 88, 94, 100, 106, 112, 120, 130, 145].map((value) => (
+                <option key={value} value={value}>
+                  {value}%
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -5046,7 +5308,7 @@ function MobilePuttingControls({
           Play putt
         </button>
       </div>
-      <p className={mobileStyles.provenance}>
+      <p className="sr-only">
         {verified
           ? "Modelled break uses the reviewed survey · outcome is not measured"
           : "Modelled from mapped terrain · approximate, not measured"}
@@ -5060,68 +5322,25 @@ function MobileLiveControls({
   pairingCode,
   strategy,
   selectedClub,
-  shot,
-  simulation,
-  playback,
-  sync,
   roundActive,
   onPairingCodeChange,
   onDetect,
   onPair,
   onSelectClub,
-  onContinue,
   onOpenDetails,
 }: {
   bridge: BridgeLoadState;
   pairingCode: string;
   strategy: StrategyLoadState;
   selectedClub: CourseTwinStrategyClub | null;
-  shot: CourseTwinReplayShot | null;
-  simulation: CourseTwinReplaySimulation | null;
-  playback: number;
-  sync: RoundSyncState["status"];
   roundActive: boolean;
   onPairingCodeChange: (code: string) => void;
   onDetect: () => void;
   onPair: () => void;
   onSelectClub: (clubId: string) => void;
-  onContinue: () => void;
   onOpenDetails: () => void;
 }) {
   const connected = bridge.status === "connected";
-
-  if (shot && simulation) {
-    return (
-      <div className={cn(mobileStyles.playTray, mobileStyles.landscapeControls)}>
-        <div className={mobileStyles.playMeta}>
-          <p className={mobileStyles.playMetaPrimary}>
-            {shot.clubType} · {formatYards(shot.metrics.carryYd.value)} carry
-          </p>
-          <p className={mobileStyles.playMetaSecondary}>
-            {playback < 1 ? "Measured shot in flight" : formatSurface(simulation.finalSurface)}
-          </p>
-        </div>
-        <div className={mobileStyles.progressTrack} aria-hidden="true">
-          <PlaybackProgress className={mobileStyles.progressFill} />
-        </div>
-        <button
-          type="button"
-          className={mobileStyles.primaryAction}
-          disabled={playback < 1 || sync !== "ready"}
-          onClick={onContinue}
-        >
-          {sync === "saving"
-            ? "Saving shot…"
-            : simulation.penalty
-              ? "Take penalty drop"
-              : "Ready for next shot"}
-        </button>
-        <p className={mobileStyles.provenance}>
-          Measured launch · reconstructed flight and mapped placement
-        </p>
-      </div>
-    );
-  }
 
   if (!connected) {
     const pairing = bridge.status === "available" || bridge.status === "pairing";
@@ -5311,272 +5530,12 @@ function formatStrategyMissPattern(club: CourseTwinStrategyClub | null) {
   return `${Math.abs(mean).toFixed(0)} yd ${mean < 0 ? "L" : "R"} · ±${spread.toFixed(0)}`;
 }
 
-function CinematicPerformanceHud({
-  mode,
-  replay,
-  selectedHole,
-  shots,
-  selectedShot,
-  shotIndex,
-  playing,
-  simulation,
-  strategy,
-  strategyStatus,
-  remainingYd,
-  strokes,
-  onSelectShot,
-  onToggleReplay,
-}: {
-  mode: RuntimeMode;
-  replay: CourseTwinReplayDocument | null;
-  selectedHole: CourseTwinHole;
-  shots: CourseTwinReplayShot[];
-  selectedShot: CourseTwinReplayShot | null;
-  shotIndex: number;
-  playing: boolean;
-  simulation: CourseTwinReplaySimulation | null;
-  strategy: CourseTwinStrategyClub | null;
-  strategyStatus: StrategyLoadState["status"];
-  remainingYd: number | null;
-  strokes: number | null;
-  onSelectShot: (index: number) => void;
-  onToggleReplay: () => void;
-}) {
-  if (mode === "replay" && selectedShot) {
-    const carry = selectedShot.metrics.carryYd.value;
-    const total = selectedShot.metrics.totalYd.value;
-    const side = selectedShot.metrics.sideCarryYd.value;
-    return (
-      <div className="pointer-events-auto absolute left-1/2 top-[4.25rem] z-10 w-[calc(100%-1.5rem)] min-w-0 -translate-x-1/2 rounded-[1.35rem] border border-white/15 bg-[#07150e]/78 p-3 text-white shadow-2xl shadow-black/30 backdrop-blur-2xl xl:top-4 xl:w-[min(560px,calc(100vw-860px))] xl:min-w-[400px] xl:p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/50">
-              {replay?.session.title ?? "Shot replay"} · Hole {selectedHole.holeNumber}
-            </p>
-            <div className="mt-1 flex items-end gap-3">
-              <p className="whitespace-nowrap text-[2.65rem] font-black leading-none tracking-[-0.06em]">
-                {formatYards(carry)}
-              </p>
-              <p className="pb-1 text-sm font-semibold text-white/70">
-                {selectedShot.clubType} · measured carry
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 bg-white/8 text-white transition hover:bg-white/15"
-            onClick={onToggleReplay}
-            aria-label={playing ? "Pause replay" : "Play replay"}
-          >
-            {playing ? <CirclePause className="size-5" /> : <CirclePlay className="size-5" />}
-          </button>
-        </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
-          <CinematicMetric label="Total" value={formatYards(total)} />
-          <CinematicMetric label="Offline" value={formatOffline(side)} />
-          <CinematicMetric
-            label="Finished"
-            value={simulation ? formatSurface(simulation.finalSurface) : "Reconstructed"}
-            alert={Boolean(simulation?.penalty)}
-          />
-        </div>
-
-        <div className="mt-3 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
-            <PlaybackProgress className="h-full rounded-full bg-[#e7ff6a]" />
-          </div>
-          <div className="flex gap-1">
-            {shots.map((shot, index) => (
-              <button
-                key={shot.id}
-                type="button"
-                className={cn(
-                  "grid size-7 place-items-center rounded-full border text-[11px] font-bold transition",
-                  index === shotIndex
-                    ? "border-[#e7ff6a] bg-[#e7ff6a] text-[#102217]"
-                    : "border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white",
-                )}
-                aria-label={`View shot ${shot.holeShotNumber ?? index + 1}`}
-                onClick={() => onSelectShot(index)}
-              >
-                {shot.holeShotNumber ?? index + 1}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="mt-2 text-[10px] leading-4 text-amber-100/55">
-          Measured launch data · derived placement · reconstructed flight and roll
-        </p>
-      </div>
-    );
-  }
-
-  if (mode === "strategy") {
-    const seriousHazard = strategy
-      ? strategy.probabilities.water +
-        strategy.probabilities.out_of_bounds +
-        strategy.probabilities.trees
-      : null;
-    return (
-      <div className="pointer-events-none absolute left-1/2 top-[4.25rem] z-10 w-[calc(100%-1.5rem)] min-w-0 -translate-x-1/2 rounded-[1.35rem] border border-white/15 bg-[#07150e]/78 p-3 text-white shadow-2xl shadow-black/30 backdrop-blur-2xl xl:top-4 xl:w-[min(540px,calc(100vw-860px))] xl:min-w-[400px] xl:p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/50">
-              My Bag strategy · Hole {selectedHole.holeNumber}
-            </p>
-            <div className="mt-1 flex items-end gap-3">
-              <p className="text-[2.65rem] font-black leading-none tracking-[-0.06em]">
-                {strategy?.clubType ?? (strategyStatus === "loading" ? "Modelling…" : "No model")}
-              </p>
-              {strategy ? (
-                <p className="pb-1 text-sm font-semibold text-[#e7ff6a]">
-                  {Math.round(strategy.carryMedianYd)} yd stock carry
-                </p>
-              ) : null}
-            </div>
-          </div>
-          {strategy ? (
-            <span className="rounded-full border border-[#e7ff6a]/30 bg-[#e7ff6a]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#efffa5]">
-              Recommended line
-            </span>
-          ) : null}
-        </div>
-        {strategy ? (
-          <>
-            <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
-              <CinematicMetric
-                label="Fairway"
-                value={formatProbability(strategy.probabilities.fairway)}
-              />
-              <CinematicMetric
-                label="Serious hazard"
-                value={formatProbability(seriousHazard ?? 0)}
-                alert={(seriousHazard ?? 0) >= 0.15}
-              />
-              <CinematicMetric
-                label="Average leave"
-                value={`${strategy.averageRemainingYd.toFixed(0)} yd`}
-              />
-            </div>
-            <p className="mt-2 text-[10px] leading-4 text-amber-100/55">
-              Modelled estimate from {strategy.sampleSize} measured shots · outcomes are not
-              guarantees
-            </p>
-          </>
-        ) : (
-          <p className="mt-3 border-t border-white/10 pt-3 text-xs text-emerald-100/55">
-            {strategyStatus === "loading"
-              ? "Running your measured dispersion against the mapped hole…"
-              : "Open Details to load a strategy from your measured bag."}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (mode === "play" || mode === "live") {
-    return (
-      <div className="pointer-events-none absolute left-1/2 top-[4.25rem] z-10 w-[calc(100%-1.5rem)] min-w-0 -translate-x-1/2 rounded-[1.35rem] border border-white/15 bg-[#07150e]/78 p-3 text-white shadow-2xl shadow-black/30 backdrop-blur-2xl xl:top-4 xl:w-[min(500px,calc(100vw-860px))] xl:min-w-[400px] xl:p-4">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/50">
-          {mode === "live" ? "Live launch-monitor round" : "My Bag test round"} · Hole{" "}
-          {selectedHole.holeNumber}
-        </p>
-        <div className="mt-1 flex items-end justify-between gap-4">
-          <div className="flex items-end gap-2">
-            <p className="text-[2.65rem] font-black leading-none tracking-[-0.06em]">
-              {remainingYd === null ? "—" : Math.round(remainingYd)}
-            </p>
-            <p className="pb-1 text-sm font-semibold text-white/65">yd remaining</p>
-          </div>
-          <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/75">
-            {strokes ?? 0} {(strokes ?? 0) === 1 ? "stroke" : "strokes"}
-          </p>
-        </div>
-        <div className="mt-3 h-px bg-gradient-to-r from-[#e7ff6a]/70 via-white/10 to-transparent" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="pointer-events-none absolute left-1/2 top-[4.25rem] z-10 w-[calc(100%-1.5rem)] min-w-0 -translate-x-1/2 rounded-[1.35rem] border border-white/15 bg-[#07150e]/72 p-3 text-center text-white shadow-2xl shadow-black/25 backdrop-blur-2xl xl:top-4 xl:w-[min(480px,calc(100vw-860px))] xl:min-w-[380px] xl:p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-100/50">
-        {mode === "explore" ? "Explore the mapped course" : "Course overview"}
-      </p>
-      <p className="mt-1 text-2xl font-black tracking-[-0.04em]">
-        Hole {selectedHole.holeNumber} · {selectedHole.yards} yd
-      </p>
-      <p className="mt-1 text-xs text-emerald-100/55">
-        Real mapped terrain · semantic fairways, greens and hazards
-      </p>
-    </div>
-  );
-}
-
-function CinematicMetric({
-  label,
-  value,
-  alert = false,
-}: {
-  label: string;
-  value: string;
-  alert?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-100/40">
-        {label}
-      </p>
-      <p
-        className={cn("mt-0.5 truncate text-sm font-bold", alert ? "text-rose-300" : "text-white")}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function RuntimeDockButton({
-  active,
-  label,
-  disabled = false,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={cn(
-        "rounded-xl px-3.5 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-35",
-        active
-          ? "bg-[#e7ff6a] text-[#102217] shadow-[0_0_24px_rgba(231,255,106,0.15)]"
-          : "text-white/60 hover:bg-white/8 hover:text-white",
-      )}
-      onClick={onClick}
-    >
-      {label}
-    </button>
-  );
-}
-
-function formatOffline(value: number | null) {
-  if (value === null) return "—";
-  if (Math.abs(value) < 0.5) return "Centre";
-  return `${Math.abs(value).toFixed(0)} yd ${value < 0 ? "left" : "right"}`;
-}
-
-function simulationDropPoint(simulation: CourseTwinReplaySimulation): CourseTwinPoint {
-  const point = virtualDropPoint(simulation);
-  return [point.x, point.y, point.z];
-}
-
 function CourseWorld({
-  flight,
+  tour,
+  golden,
+  terrainBounds,
+  frame,
+  onReady,
   planHole,
   sceneryData,
   presentation,
@@ -5586,7 +5545,9 @@ function CourseWorld({
   selectedHole,
   selectedShot,
   selectedSimulation,
+  followBall,
   completedTracers,
+  putting,
   nextShotStart,
   aimStart,
   aimEnd,
@@ -5601,9 +5562,13 @@ function CourseWorld({
   exploreTransport,
   renderQuality,
 }: {
+  tour: FlightClock | null;
+  golden: boolean;
+  frame: CourseTwinFrame | null;
+  onReady: (value: boolean) => void;
   planHole: CourseTwinHole;
   sceneryData: ReturnType<typeof useCourseTwinContext>;
-  flight: FlightClock | null;
+  terrainBounds: CourseTwinManifest["bounds"];
   presentation: boolean;
   manifest: CourseTwinManifest;
   terrainSamples: Float32Array;
@@ -5611,11 +5576,13 @@ function CourseWorld({
   selectedHole: CourseTwinHole;
   selectedShot: CourseTwinReplayShot | null;
   selectedSimulation: CourseTwinReplaySimulation | null;
+  followBall: boolean;
   completedTracers: Array<{
     id: string;
     shotNumber: number;
     simulation: CourseTwinReplaySimulation;
   }>;
+  putting: boolean;
   nextShotStart: CourseTwinPoint | null;
   aimStart: CourseTwinPoint | null;
   aimEnd: CourseTwinPoint | null;
@@ -5630,23 +5597,54 @@ function CourseWorld({
   exploreTransport: ExploreTransport | null;
   renderQuality: Exclude<CourseTwinRenderQuality, "fallback">;
 }) {
+  useEffect(() => {
+    onReady(true);
+  }, [onReady]);
+  const foreground = useRef<THREE.Group>(null);
   const { context, displayManifest } = sceneryData;
-  const visualManifest = useMemo(
-    () => ({
-      ...displayManifest,
-      features: courseTwinVisualFeatures(displayManifest.features).map(visualContour),
-    }),
-    [displayManifest],
+  const gl = useThree((state) => state.gl);
+  const evening = useProgressiveCourseImagery(
+    golden ? "/course-twins/common/low-sun.webp" : null,
+    gl,
   );
+  const panorama = useProgressiveCourseImagery("/course-twins/common/summer-sky.webp", gl);
+  const turf = useProgressiveCourseImagery(
+    renderQuality === "balanced" ? "/course-twins/common/materials/Grass005-Color.jpg" : null,
+    gl,
+  );
+  const grass = useMemo(() => {
+    if (!turf) return null;
+    const copy = turf.clone();
+    copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
+    copy.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    copy.needsUpdate = true;
+    return copy;
+  }, [turf, gl]);
+  useEffect(() => () => grass?.dispose(), [grass]);
+  const mappedFeatures = useMemo(
+    () => courseTwinVisualFeatures(displayManifest.features),
+    [displayManifest.features],
+  );
+  const visibleFeatures = useMemo(() => mappedFeatures.map(visualContour), [mappedFeatures]);
+  const visualManifest = useMemo(
+    () => ({ ...displayManifest, features: visibleFeatures }),
+    [displayManifest, visibleFeatures],
+  );
+  const imageBounds = manifest.terrain.heightmap?.localBounds ?? manifest.bounds;
+  const mowingDirections = useMemo(
+    () => createMowingDirections(visibleFeatures, manifest.holes, terrainBounds),
+    [visibleFeatures, manifest.holes, terrainBounds],
+  );
+  useEffect(() => () => mowingDirections.dispose(), [mowingDirections]);
   const planSurfaceAt = useMemo(
     () =>
       createCourseTwinSurfaceClassifier(
         {
-          features: courseTwinVisualFeatures(displayManifest.features),
+          features: mappedFeatures,
         },
         selectedHole.holeNumber,
       ),
-    [displayManifest, selectedHole.holeNumber],
+    [mappedFeatures, selectedHole.holeNumber],
   );
   const sampleRenderedTerrain = useMemo(
     () =>
@@ -5659,169 +5657,304 @@ function CourseWorld({
         : sampleTerrain,
     [manifest.terrain.heightmap, terrainSamples, renderQuality, sampleTerrain],
   );
-  const holeLength = Math.max(
-    1,
-    Math.hypot(cameraEnd[0] - cameraStart[0], cameraEnd[2] - cameraStart[2]),
+  const overlays = useMemo(
+    () =>
+      visibleFeatures.filter(
+        (f) =>
+          f.type === "water" ||
+          (["green", "tee", "bunker"].includes(f.type) && f.source !== "estimated_centerline"),
+      ),
+    [visibleFeatures],
   );
-  const focusDistance = cameraUsesShotFraming
-    ? cameraView === "golfer"
-      ? THREE.MathUtils.clamp(holeLength * 0.65, 24, 72)
-      : THREE.MathUtils.clamp(holeLength * 0.5, 28, 140)
-    : cameraView === "golfer"
-      ? THREE.MathUtils.clamp(holeLength * 0.62, 28, 85)
-      : Math.min(holeLength * 0.52, 150);
-  const focusX = cameraStart[0] + ((cameraEnd[0] - cameraStart[0]) / holeLength) * focusDistance;
-  const focusZ = cameraStart[2] + ((cameraEnd[2] - cameraStart[2]) / holeLength) * focusDistance;
-  const golferFraming = cameraUsesShotFraming ? GOLFER_SHOT_CAMERA : GOLFER_TEE_CAMERA;
-  const focusGroundY = sampleTerrain(focusX, focusZ);
-  const center: [number, number, number] = [
-    focusX,
-    cameraView === "golfer"
-      ? Math.max(
-          focusGroundY + (cameraUsesShotFraming ? 0.6 : 0.5),
-          sampleTerrain(cameraStart[0], cameraStart[2]) + golferFraming.eyeHeight - 0.35,
-        )
-      : focusGroundY,
-    focusZ,
-  ];
+  const visibleGround = useMemo(() => {
+    const overlayAt = createCourseTwinSurfaceClassifier(
+      { features: overlays },
+      selectedHole.holeNumber,
+    );
+    const putting = manifest.puttingSurfaces?.find((s) => s.holeNumber === selectedHole.holeNumber);
+    return (x: number, z: number) => {
+      const surface = overlayAt(x, z);
+      let y =
+        sampleRenderedTerrain(x, z) +
+        (surface === "rough" ? 0 : surface === "water" ? 0.18 : CUT_CLEARANCE_M);
+      if (putting) {
+        const b = putting.localBounds;
+        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)
+          y = Math.max(y, sampleTerrain(x, z) + 0.012);
+      }
+      return y;
+    };
+  }, [
+    overlays,
+    manifest.puttingSurfaces,
+    selectedHole.holeNumber,
+    sampleTerrain,
+    sampleRenderedTerrain,
+  ]);
+  const displaySimulation = useMemo(
+    () =>
+      selectedSimulation
+        ? drapeCourseTwinSimulation(selectedSimulation, sampleTerrain, visibleGround)
+        : null,
+    [selectedSimulation, sampleTerrain, visibleGround],
+  );
+  const shotCamera = useMemo(() => {
+    if (!frame) return null;
+    if (putting && cameraView === "golfer") {
+      return frameCourseTwinPutt(
+        terrainSurfacePoint(cameraStart, visibleGround, 0),
+        terrainSurfacePoint(cameraEnd, visibleGround, 0),
+        frame,
+        visibleGround,
+      );
+    }
+    const start = terrainSurfacePoint(cameraStart, sampleRenderedTerrain);
+    const end = terrainSurfacePoint(cameraEnd, sampleRenderedTerrain);
+    if (cameraView === "golfer")
+      return frameCourseTwinGolfer(
+        start,
+        end,
+        frame,
+        cameraUsesShotFraming ? GOLFER_SHOT_CAMERA : GOLFER_TEE_CAMERA,
+        sampleRenderedTerrain,
+      );
+    const route = cameraUsesShotFraming ? [] : planHole.centerline;
+    return frameCourseTwinHole(
+      start,
+      end,
+      route.map((point) => terrainSurfacePoint(point, sampleRenderedTerrain)),
+      frame,
+      cameraView,
+      sampleRenderedTerrain,
+    );
+  }, [
+    cameraStart,
+    cameraEnd,
+    putting,
+    visibleGround,
+    cameraUsesShotFraming,
+    cameraView,
+    frame,
+    planHole.centerline,
+    sampleRenderedTerrain,
+  ]);
 
   return (
-    <group
-      name="Course landscape"
-      userData={
-        process.env.NODE_ENV === "development" ? { holes: manifest.holes, sampleTerrain } : {}
-      }
-    >
-      <Terrain
-        manifest={visualManifest}
-        samples={terrainSamples}
-        onAimPoint={onAimPoint}
-        renderQuality={renderQuality}
-      />
-      <CourseTwinBuildings context={context} />
-      <CourseTwinRoads
-        context={context}
-        sampleTerrain={sampleRenderedTerrain}
-        high={renderQuality === "high"}
-      />
-      {(manifest.puttingSurfaces ?? [])
-        .filter((surface) => surface.holeNumber === selectedHole.holeNumber)
-        .map((surface) => (
-          <PuttingSurfaceMesh key={surface.holeNumber} surface={surface} />
-        ))}
-      {visualManifest.features
-        .filter(
-          (f) =>
-            f.type === "water" ||
-            (["green", "bunker", "tee"].includes(f.type) && f.source !== "estimated_centerline"),
-        )
-        .map((feature) => (
-          <SemanticFeature
-            key={feature.id}
-            feature={feature}
-            sampleTerrain={sampleRenderedTerrain}
-            high={renderQuality === "high"}
-          />
-        ))}
-      {
-        <InstancedVegetation
-          referenceUrl={manifest.terrain.imagery?.url}
-          hole={selectedHole}
-          context={context}
-          tropical={manifest.course.country === "Dominican Republic"}
-          features={displayManifest.features}
-          holes={manifest.holes}
-          terrainBounds={manifest.terrain.heightmap?.localBounds ?? manifest.bounds}
-          sampleTerrain={sampleRenderedTerrain}
+    <>
+      <CourseAtmosphere distance={followBall ? 12 : (shotCamera?.distance ?? 0)} />
+      <group
+        name="Course landscape"
+        userData={
+          process.env.NODE_ENV === "development" ? { holes: manifest.holes, sampleTerrain } : {}
+        }
+      >
+        <Terrain
+          bounds={terrainBounds}
+          mowing={mowingDirections}
+          grass={grass}
+          manifest={visualManifest}
+          samples={terrainSamples}
+          onAimPoint={onAimPoint}
           renderQuality={renderQuality}
         />
-      }
-      {manifest.holes
-        .filter((hole) => cameraView === "golfer" || hole === selectedHole)
-        .map((hole) => (
-          <HoleGeometry
-            key={hole.holeNumber}
-            hole={hole}
-            selected={hole === selectedHole}
-            dimmed={
-              presentation ||
-              (hole === selectedHole &&
-                (Boolean(selectedShot) || completedTracers.length > 0 || Boolean(nextShotStart)))
-            }
-            showNumber={!presentation && hole === selectedHole && cameraView === "aerial"}
-            sampleTerrain={sampleTerrain}
+        <CourseTwinBuildings context={context} />
+        <CourseTwinRoads
+          terrain={manifest.terrain.heightmap}
+          context={context}
+          sampleTerrain={sampleRenderedTerrain}
+          high={renderQuality === "high"}
+        />
+        {(manifest.puttingSurfaces ?? [])
+          .filter((surface) => surface.holeNumber === selectedHole.holeNumber)
+          .map((surface) => (
+            <PuttingSurfaceMesh key={surface.holeNumber} surface={surface} />
+          ))}
+        <CourseTwinSky panorama={panorama} evening={evening} />
+        {manifest.course.country !== "Dominican Republic" && (
+          <CourseHorizon bounds={terrainBounds} holes={manifest.holes} ground={sampleTerrain} />
+        )}
+        {cameraView === "golfer" && !exploreTransport && !putting && (
+          <CourseTwinTee
+            start={cameraStart}
+            end={selectedHole.centerline[1] ?? selectedHole.green}
+            features={visibleFeatures}
+            ground={visibleGround}
+            referenceTee={courseTwinGroundPositionsCoincide(
+              { x: cameraStart[0], z: cameraStart[2] },
+              selectedHole.tee,
+            )}
           />
-        ))}
-      <group visible={!presentation}>
-        {selectedShot && selectedSimulation ? (
-          <ReplayTracer
-            key={selectedShot.id}
-            simulation={selectedSimulation}
-            playback={playbackRef}
-            active
-            label={cameraView === "aerial" ? (selectedShot.holeShotNumber ?? undefined) : undefined}
-          />
-        ) : null}
-        {completedTracers.map((tracer) => (
-          <ReplayTracer
-            key={tracer.id}
-            simulation={tracer.simulation}
-            playback={1}
-            active={false}
-            label={cameraView === "aerial" ? tracer.shotNumber : undefined}
-            colourOverride={completedTracerColour(tracer.shotNumber)}
-            showCarryMarker={false}
-            showFinishMarker={
-              !nextShotStart ||
-              !courseTwinGroundPositionsCoincide(tracer.simulation.finalPosition, nextShotStart)
-            }
-          />
-        ))}
-        {nextShotStart ? (
-          <NextShotMarker position={nextShotStart} sampleTerrain={sampleTerrain} />
-        ) : null}
-        {aimStart && aimEnd ? (
-          <ShotAimGuide start={aimStart} end={aimEnd} sampleTerrain={sampleTerrain} />
-        ) : null}
-        {strategyClub ? (
-          <NextShotMarker position={planHole.tee} sampleTerrain={sampleTerrain} />
-        ) : null}
-        {strategyClub ? (
-          <StrategyLandingCloud
-            club={strategyClub}
-            sampleTerrain={sampleTerrain}
-            surfaceAt={planSurfaceAt}
-            hole={planHole}
-          />
-        ) : null}
-      </group>
-      {!exploreTransport ? (
-        <>
-          {flight ? (
-            <FlightCamera clock={flight} terrain={sampleRenderedTerrain} hole={planHole} />
-          ) : (
-            <CameraFocus
-              start={cameraStart}
-              end={cameraEnd}
-              shotFraming={cameraUsesShotFraming}
-              sampleTerrain={sampleTerrain}
-              view={cameraView}
-              command={cameraCommand}
+        )}
+        {overlays
+          .filter((f) => f.type !== "water")
+          .map((feature) => (
+            <SemanticFeature
+              terrain={manifest.terrain.heightmap}
+              key={feature.id}
+              grass={grass}
+              feature={feature}
+              sampleTerrain={sampleRenderedTerrain}
+              high={renderQuality === "high"}
             />
-          )}
-          <OrbitControls
-            key={flight ? "tour" : "normal"}
-            makeDefault
-            enabled={!flight}
-            target={center}
-            minDistance={12}
-            maxDistance={950}
-            maxPolarAngle={Math.PI / 2.08}
-            enableDamping
+          ))}
+        {
+          <InstancedVegetation
+            context={context}
+            mowing={mowingDirections}
+            tropical={manifest.course.country === "Dominican Republic"}
+            features={visibleFeatures}
+            selectedHole={selectedHole}
+            imageBounds={imageBounds}
+            cameraStart={cameraStart}
+            cameraPosition={shotCamera?.position}
+            imageryUrl={manifest.terrain.imagery!.url}
+            holes={manifest.holes}
+            terrainBounds={terrainBounds}
+            sampleTerrain={sampleRenderedTerrain}
+            renderQuality={renderQuality}
           />
-        </>
-      ) : null}
-    </group>
+        }
+        <group ref={foreground}>
+          {manifest.holes
+            .filter((hole) => cameraView === "golfer" || hole === selectedHole)
+            .map((hole) => (
+              <HoleGeometry
+                key={hole.holeNumber}
+                hole={hole === selectedHole && strategyClub ? planHole : hole}
+                selected={hole === selectedHole}
+                dimmed={
+                  presentation ||
+                  (hole === selectedHole &&
+                    (Boolean(selectedShot) ||
+                      completedTracers.length > 0 ||
+                      Boolean(nextShotStart)))
+                }
+                showNumber={!presentation && hole === selectedHole && cameraView !== "golfer"}
+                showPin={
+                  !presentation &&
+                  !followBall &&
+                  hole === selectedHole &&
+                  (cameraView !== "golfer" ||
+                    Math.hypot(cameraStart[0] - hole.green[0], cameraStart[2] - hole.green[2]) > 50)
+                }
+                sampleTerrain={visibleGround}
+              />
+            ))}
+          {selectedShot && displaySimulation ? (
+            <>
+              <CourseTwinBall
+                shot={{ simulation: displaySimulation, playback: playbackRef }}
+                ground={visibleGround}
+              />
+              {followBall ? (
+                <FlightRibbon simulation={displaySimulation} playback={playbackRef} />
+              ) : (
+                !presentation && (
+                  <ReplayTracer
+                    key={selectedShot.id}
+                    simulation={displaySimulation}
+                    playback={playbackRef}
+                    active
+                    label={
+                      cameraView === "aerial"
+                        ? (selectedShot.holeShotNumber ?? undefined)
+                        : undefined
+                    }
+                  />
+                )
+              )}
+            </>
+          ) : null}
+          <group visible={!presentation && !followBall}>
+            {!followBall &&
+              completedTracers.map((tracer) => (
+                <ReplayTracer
+                  key={tracer.id}
+                  simulation={tracer.simulation}
+                  playback={1}
+                  active={false}
+                  label={cameraView === "aerial" ? tracer.shotNumber : undefined}
+                  colourOverride={completedTracerColour(tracer.shotNumber)}
+                  showCarryMarker={false}
+                  showFinishMarker={
+                    !nextShotStart ||
+                    !courseTwinGroundPositionsCoincide(
+                      tracer.simulation.finalPosition,
+                      nextShotStart,
+                    )
+                  }
+                />
+              ))}
+            {nextShotStart ? (
+              <NextShotMarker
+                position={nextShotStart}
+                sampleTerrain={visibleGround}
+                teed={courseTwinGroundPositionsCoincide(
+                  { x: nextShotStart[0], z: nextShotStart[2] },
+                  selectedHole.tee,
+                )}
+              />
+            ) : null}
+            {aimStart && aimEnd ? (
+              <ShotAimGuide
+                start={aimStart}
+                end={aimEnd}
+                putting={putting}
+                sampleTerrain={visibleGround}
+              />
+            ) : null}
+            {strategyClub ? (
+              <NextShotMarker position={planHole.tee} sampleTerrain={visibleGround} teed />
+            ) : null}
+            {strategyClub ? (
+              <StrategyLandingCloud
+                club={strategyClub}
+                aerial={cameraView === "aerial"}
+                sampleTerrain={sampleRenderedTerrain}
+                surfaceAt={planSurfaceAt}
+                hole={planHole}
+              />
+            ) : null}
+          </group>
+        </group>
+        {tour ? (
+          <FlightCamera
+            clock={tour}
+            terrain={sampleRenderedTerrain}
+            hole={strategyClub ? planHole : selectedHole}
+          />
+        ) : followBall && displaySimulation && frame ? (
+          <BallFlightCamera
+            address={cameraView === "golfer" ? shotCamera : null}
+            simulation={displaySimulation}
+            playback={playbackRef}
+            ground={visibleGround}
+            pin={selectedHole.green}
+            frame={frame}
+          />
+        ) : !exploreTransport && shotCamera && frame ? (
+          <>
+            <CameraFocus frame={frame} shotCamera={shotCamera} command={cameraCommand} />
+            <OrbitControls
+              makeDefault
+              target={shotCamera.target}
+              minDistance={2.4}
+              maxDistance={Math.max(950, shotCamera.distance * 1.5)}
+              maxPolarAngle={cameraView === "golfer" ? Math.PI / 2 + 0.13 : Math.PI / 2.08}
+              enableDamping
+            />
+          </>
+        ) : null}
+        <CourseTwinWater
+          features={overlays}
+          ground={sampleRenderedTerrain}
+          foreground={foreground}
+          high={renderQuality === "high"}
+          panorama={panorama}
+          evening={evening}
+        />
+      </group>
+    </>
   );
 }
 
@@ -5873,11 +6006,17 @@ function PuttingSurfaceMesh({ surface }: { surface: CourseTwinPuttingSurface }) 
 }
 
 function Terrain({
+  bounds,
+  mowing,
+  grass,
   manifest,
   samples,
   onAimPoint,
   renderQuality,
 }: {
+  bounds: CourseTwinManifest["bounds"];
+  mowing: THREE.CanvasTexture;
+  grass: THREE.Texture | null;
   manifest: CourseTwinManifest;
   samples: Float32Array;
   onAimPoint: ((point: CourseTwinPoint) => void) | null;
@@ -5889,10 +6028,13 @@ function Terrain({
   if (renderQuality === "balanced")
     return (
       <BalancedTerrain
+        highDetailImageryUrl={balancedImageryUrl(manifest.course.id, imagery)}
+        bounds={bounds}
+        mowing={mowing}
+        grass={grass}
         holes={manifest.holes}
         asset={asset}
         samples={samples}
-        highDetailImageryUrl={balancedImageryUrl(manifest.course.id, imagery)}
         imageryUrl={imagery.url}
         features={manifest.features}
         onAimPoint={onAimPoint}
@@ -5900,6 +6042,8 @@ function Terrain({
     );
   return (
     <LidarTerrain
+      bounds={bounds}
+      mowingDirections={mowing}
       asset={asset}
       imageryUrl={imagery.url}
       highDetailImageryUrl={courseTwinHighDetailRuntimeUrl(manifest.course.id, imagery)}
@@ -5911,26 +6055,27 @@ function Terrain({
   );
 }
 
-// Restore local contrast lost to mip filtering without sharpening the horizon.
-// Limit the correction in linear light to avoid bright outlines along dark banks.
-const aerialDetailShader = `
-vec3 aerialDetail(vec3 base, vec2 coord){
-  vec2 footprint=fwidth(coord)*vec2(textureSize(map,0));
-  float lod=log2(max(1.,min(footprint.x,footprint.y)));
-  vec3 localMean=textureLod(map,coord,lod+1.65).rgb;
-  vec3 limit=.32*base+.008;
-  float strength = 1. - smoothstep(2.,12.,max(footprint.x,footprint.y));
-  vec3 sharp=clamp(base+clamp((base-localMean)*.72,-limit,limit)*strength,0.,1.);
-  // Lift baked-in near-black shadows towards sky light, especially at grazing angles.
-  float shade=1.-smoothstep(.01,.13,dot(sharp,vec3(.21,.72,.07)));
-  return sharp+vec3(.018,.043,.048)*shade;
-
+function createTerrainGeometry(
+  asset: NonNullable<CourseTwinManifest["terrain"]["heightmap"]>,
+  samples: Float32Array,
+  bounds: CourseTwinManifest["bounds"],
+  high: boolean,
+) {
+  const grid = courseTwinTerrainRenderGrid(asset, samples, high ? "native" : 192, bounds);
+  const mesh = new THREE.BufferGeometry();
+  mesh.setAttribute("position", new THREE.BufferAttribute(grid.positions, 3));
+  mesh.setAttribute("uv", new THREE.BufferAttribute(grid.uv, 2));
+  mesh.setIndex(new THREE.BufferAttribute(grid.indices, 1));
+  mesh.computeVertexNormals();
+  return mesh;
 }
-`;
 
 function BalancedTerrain({
   highDetailImageryUrl,
+  bounds,
+  mowing,
   holes,
+  grass,
   asset,
   samples,
   imageryUrl,
@@ -5938,6 +6083,9 @@ function BalancedTerrain({
   onAimPoint,
 }: {
   highDetailImageryUrl: string | null;
+  bounds: CourseTwinManifest["bounds"];
+  mowing: THREE.CanvasTexture;
+  grass: THREE.Texture | null;
   holes: CourseTwinHole[];
   asset: NonNullable<CourseTwinManifest["terrain"]["heightmap"]>;
   samples: Float32Array;
@@ -5959,14 +6107,9 @@ function BalancedTerrain({
       : null,
     gl,
   );
-  const directions = useMemo(
-    () => createMowingDirections(features, holes, asset.localBounds),
-    [features, holes, asset.localBounds],
-  );
-  useEffect(() => () => directions.dispose(), [directions]);
   const masks = useMemo(
-    () => createCourseTwinTerrainMasks(features, asset.localBounds),
-    [features, asset.localBounds],
+    () => createCourseTwinTerrainMasks(features, holes, bounds),
+    [features, holes, bounds],
   );
   useEffect(
     () => () => {
@@ -5982,15 +6125,10 @@ function BalancedTerrain({
     copy.needsUpdate = true;
     return copy;
   }, [loadedTexture, gl]);
-  const geometry = useMemo(() => {
-    const grid = courseTwinTerrainRenderGrid(asset, samples);
-    const mesh = new THREE.BufferGeometry();
-    mesh.setAttribute("position", new THREE.BufferAttribute(grid.positions, 3));
-    mesh.setAttribute("uv", new THREE.BufferAttribute(grid.uv, 2));
-    mesh.setIndex(new THREE.BufferAttribute(grid.indices, 1));
-    mesh.computeVertexNormals();
-    return mesh;
-  }, [asset, samples]);
+  const geometry = useMemo(
+    () => createTerrainGeometry(asset, samples, bounds, false),
+    [asset, samples, bounds],
+  );
   useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
@@ -6008,68 +6146,48 @@ function BalancedTerrain({
       }
     >
       <meshStandardMaterial
+        key={grass?.uuid ?? "base"}
         map={highDetailTexture ?? texture}
         roughness={0.96}
         metalness={0}
         onBeforeCompile={(shader) => {
-          shader.uniforms.grainDirection = { value: directions };
-          shader.uniforms.groundSize = {
-            value: new THREE.Vector2(
-              asset.localBounds.maxX - asset.localBounds.minX,
-              asset.localBounds.maxZ - asset.localBounds.minZ,
-            ),
+          courseGrassLighting(shader);
+          const { minX, maxX, minZ, maxZ } = bounds;
+          shader.uniforms.coursePhotoTransform = {
+            value: new THREE.Vector4(...courseTwinPhotoTransform(asset.localBounds, bounds)),
           };
-          shader.uniforms.surfaceMask = { value: masks.surface };
-          shader.uniforms.contextMask = { value: masks.water };
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "#include <map_pars_fragment>",
-            "#include <map_pars_fragment>\nuniform sampler2D grainDirection; uniform vec2 groundSize; uniform sampler2D surfaceMask;\nuniform sampler2D contextMask;" +
-              aerialDetailShader,
-          );
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "#include <map_fragment>",
-            `
-            #include <map_fragment>
-            diffuseColor.rgb=aerialDetail(diffuseColor.rgb,vMapUv);
-            vec3 weights = texture2D(surfaceMask, vMapUv).rgb;
-            vec2 contextWeights = texture2D(contextMask, vMapUv).rg;
-            // Paint the full ground layer first. Partly transparent fairways
-            // should reveal turf beneath them, never the source photograph.
-            float groundCoverage = texture2D(contextMask,vMapUv).b;
-            float mappedRough = groundCoverage * (1.0-max(weights.r,max(weights.g,weights.b)));
-            float textureVariation = 0.96 + clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.32,0.0,0.065);
-            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.076,0.151,0.046)*textureVariation,groundCoverage);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128,0.265,0.077)*textureVariation, weights.r*0.995);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.34,0.115)*textureVariation, weights.g*0.96);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56,0.50,0.34)*textureVariation, weights.b*0.9);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20,0.36,0.15)*textureVariation, contextWeights.g);
-            vec2 ground = vMapUv * groundSize;
-            float straw = sin(ground.x*.21+sin(ground.y*.16)*1.7)*sin(ground.y*.27+sin(ground.x*.38));
-            diffuseColor.rgb *= 1. + mappedRough*vec3(.22,.14,.10)*straw;
-            // Stable metre-scale grain that fades before it starts to shimmer.
-            vec2 fibre = ground*3.2;
-            float detail = 1.-smoothstep(.45,1.65,max(fwidth(fibre.x),fwidth(fibre.y)));
-            vec3 seed=fract(floor(fibre).xyx*vec3(.1031,.1030,.0973));
-            seed+=dot(seed,seed.yzx+33.33);
-            float grain=fract((seed.x+seed.y)*seed.z)-.5;
-            diffuseColor.rgb *= 1.+grain*.105*detail*max(weights.r,mappedRough);
-            vec2 along = texture2D(grainDirection,vMapUv).rg * 2.0 - 1.0;
-            float phase = dot(ground,along)*0.72;
-            float stripes = (smoothstep(-0.28,0.28,sin(phase))-.5)*(1.-smoothstep(.6,2.,fwidth(phase)));
-            diffuseColor.rgb *= 1. + weights.r*.24*stripes + .032*sin(ground.x*.34+sin(ground.y*.34))*sin(ground.y*.21);
-            vec2 cut = vec2(ground.x+ground.y,ground.x-ground.y)*1.15;
-            diffuseColor.rgb *= 1.+.04*weights.g*dot(sin(cut),1.-smoothstep(vec2(.6),vec2(2.),fwidth(cut)));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.017,0.06,0.052), contextWeights.r);
-          `,
-          );
+          shader.uniforms.courseSurfaceMask = { value: masks.surface };
+          shader.uniforms.courseWaterMask = { value: masks.water };
+          shader.uniforms.courseMowingDirections = { value: mowing };
+          shader.uniforms.courseTerrainSize = {
+            value: new THREE.Vector2(maxX - minX, maxZ - minZ),
+          };
+          shader.uniforms.courseGrass = { value: grass };
+          shader.uniforms.grassStrength = { value: grass ? 1.0 : 0.0 };
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "#include <map_pars_fragment>",
+              `#include <map_pars_fragment>
+              ${aerialDetailShader}
+              uniform vec4 coursePhotoTransform;
+              uniform sampler2D courseSurfaceMask;
+              uniform sampler2D courseWaterMask;
+              uniform sampler2D courseMowingDirections;
+              uniform sampler2D courseGrass;
+              uniform vec2 courseTerrainSize;
+              uniform float grassStrength;`,
+            )
+            .replace("#include <map_fragment>", balancedCourseColour);
         }}
-        customProgramCacheKey={() => "course-balanced-surroundings-v4"}
+        customProgramCacheKey={() => "course-balanced-turf-v6"}
       />
     </mesh>
   );
 }
 
 function LidarTerrain({
+  bounds,
+  mowingDirections,
   asset,
   imageryUrl,
   highDetailImageryUrl,
@@ -6078,8 +6196,10 @@ function LidarTerrain({
   holes,
   onAimPoint,
 }: {
+  bounds: CourseTwinManifest["bounds"];
   asset: NonNullable<CourseTwinManifest["terrain"]["heightmap"]>;
   imageryUrl: string;
+  mowingDirections: THREE.CanvasTexture;
   highDetailImageryUrl: string | null;
   samples: Float32Array;
   features: CourseTwinFeature[];
@@ -6104,8 +6224,8 @@ function LidarTerrain({
     highDetailSurfaceRoughnessAtlas,
   ]);
   const masks = useMemo(
-    () => createCourseTwinTerrainMasks(features, asset.localBounds),
-    [asset.localBounds, features],
+    () => createCourseTwinTerrainMasks(features, holes, bounds),
+    [features, holes, bounds],
   );
   const { gl } = useThree();
   const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
@@ -6179,30 +6299,10 @@ function LidarTerrain({
     return copy;
   }, [loadedRoughAo]);
   useEffect(() => () => roughAo?.dispose(), [roughAo]);
-  const mowingDirections = useMemo(
-    () => createMowingDirections(features, holes, asset.localBounds),
-    [features, holes, asset.localBounds],
+  const geometry = useMemo(
+    () => createTerrainGeometry(asset, samples, bounds, true),
+    [asset, samples, bounds],
   );
-  useEffect(() => () => mowingDirections.dispose(), [mowingDirections]);
-  const geometry = useMemo(() => {
-    const bounds = asset.localBounds;
-    const width = bounds.maxX - bounds.minX;
-    const depth = bounds.maxZ - bounds.minZ;
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerZ = (bounds.minZ + bounds.maxZ) / 2;
-    const plane = new THREE.PlaneGeometry(width, depth, asset.width - 1, asset.height - 1);
-    plane.rotateX(-Math.PI / 2);
-    const position = plane.attributes.position;
-    for (let index = 0; index < position.count; index += 1) {
-      const x = position.getX(index) + centerX;
-      const z = position.getZ(index) + centerZ;
-      position.setXYZ(index, x, samples[index], z);
-    }
-    position.needsUpdate = true;
-    plane.computeVertexNormals();
-    return plane;
-  }, [asset, samples]);
-
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(
     () => () => {
@@ -6231,8 +6331,8 @@ function LidarTerrain({
     },
     [masks],
   );
-  const terrainWidth = asset.localBounds.maxX - asset.localBounds.minX;
-  const terrainDepth = asset.localBounds.maxZ - asset.localBounds.minZ;
+  const terrainWidth = bounds.maxX - bounds.minX;
+  const terrainDepth = bounds.maxZ - bounds.minZ;
   return (
     <mesh
       geometry={geometry}
@@ -6256,6 +6356,7 @@ function LidarTerrain({
         roughness={0.92}
         metalness={0}
         onBeforeCompile={(shader) => {
+          courseGrassLighting(shader);
           if (process.env.NODE_ENV === "development") {
             const modes = ["none", "masks", "albedo", "normals", "roughness", "shadows", "aerial"];
             const debug = Math.max(
@@ -6268,7 +6369,7 @@ function LidarTerrain({
             );
             shader.fragmentShader = shader.fragmentShader.replace(
               "#include <opaque_fragment>",
-              `${debug === 1 ? "outgoingLight = texture2D(courseSurfaceMask,vMapUv).rgb;" : debug === 2 ? "outgoingLight = diffuseColor.rgb;" : debug === 3 ? "outgoingLight = normal * 0.5 + 0.5;" : debug === 4 ? "outgoingLight = vec3(roughnessFactor);" : debug === 5 ? "outgoingLight = vec3(getShadowMask());" : debug === 6 ? "outgoingLight = texture2D(map,vMapUv).rgb;" : ""}\n#include <opaque_fragment>`,
+              `${debug === 1 ? "outgoingLight = texture2D(courseSurfaceMask,vMapUv).rgb;" : debug === 2 ? "outgoingLight = diffuseColor.rgb;" : debug === 3 ? "outgoingLight = normal * 0.5 + 0.5;" : debug === 4 ? "outgoingLight = vec3(roughnessFactor);" : debug === 5 ? "outgoingLight = vec3(getShadowMask());" : debug === 6 ? "outgoingLight = aerialColour.rgb;" : ""}\n#include <opaque_fragment>`,
             );
           }
           shader.uniforms.courseRoughAo = { value: roughAo ?? roughTexture };
@@ -6283,6 +6384,9 @@ function LidarTerrain({
           );
           shader.uniforms.courseSurfaceMask = { value: masks.surface };
           shader.uniforms.courseWaterMask = { value: masks.water };
+          shader.uniforms.coursePhotoTransform = {
+            value: new THREE.Vector4(...courseTwinPhotoTransform(asset.localBounds, bounds)),
+          };
           shader.uniforms.roughColourMap = { value: roughTexture };
           shader.uniforms.fairwayColourMap = { value: fairwayTexture };
           shader.uniforms.greenColourMap = { value: greenTexture };
@@ -6304,6 +6408,8 @@ function LidarTerrain({
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_pars_fragment>",
             `#include <map_pars_fragment>
+${aerialDetailShader}
+uniform vec4 coursePhotoTransform;
 uniform sampler2D courseRoughAo;
 uniform float courseRoughAoStrength;
 uniform sampler2D courseSurfaceMask;
@@ -6316,17 +6422,17 @@ uniform sampler2D courseSurfaceRoughnessAtlas;
 uniform sampler2D courseMowingDirections;
 uniform float courseEnhanced;
 uniform vec2 courseTerrainSize;
-${aerialDetailShader}
 uniform vec4 courseSurfaceTileSize;`,
           );
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <map_fragment>",
             `#ifdef USE_MAP
-  vec4 aerialColour = texture2D(map, vMapUv);
+  ${courseAerial}
   vec3 surfaceWeights = texture2D(courseSurfaceMask, vMapUv).rgb;
   vec2 contextWeights = smoothstep(vec2(0.42), vec2(0.58), texture2D(courseWaterMask, vMapUv).rg);
-  float mappedGround = texture2D(courseWaterMask, vMapUv).b;
+  float mappedGround = max(1.0 - coverage, texture2D(courseWaterMask, vMapUv).b);
   float waterWeight = contextWeights.r;
+  if (textureLod(courseWaterMask,vMapUv,0.).r>0.55) discard;
   float teeWeight = contextWeights.g;
   vec2 roughSurfaceCoordinate = vMapUv * courseTerrainSize / courseSurfaceTileSize.x;
   vec2 fairwaySurfaceCoordinate = vMapUv * courseTerrainSize / courseSurfaceTileSize.y;
@@ -6354,20 +6460,19 @@ uniform vec4 courseSurfaceTileSize;`,
   );
   vec3 greenSurfaceColour = clamp((greenColour - vec3(0.47)) * 1.14 + vec3(0.47), 0.0, 1.0);
   vec3 bunkerSurfaceColour = clamp((bunkerColour - vec3(0.63)) * 1.42 + vec3(0.63), 0.0, 1.0);
-  aerialColour.rgb=aerialDetail(aerialColour.rgb,vMapUv);
   float aerialLuma = dot(aerialColour.rgb, vec3(0.2126, 0.7152, 0.0722));
   vec3 gradedAerial = mix(vec3(aerialLuma), aerialColour.rgb, 0.72) * vec3(1.14, 1.09, 0.98);
   gradedAerial = pow(clamp((gradedAerial - 0.5) * 1.02 + 0.518, 0.0, 1.0), vec3(0.9));
   vec3 courseColour = mix(
     gradedAerial,
     mix(roughSurfaceColour * vec3(0.88, 0.91, 0.79), vec3(0.18, 0.225, 0.095) * (0.72 + dot(roughColour, vec3(0.2126, 0.7152, 0.0722)) * 0.9), 0.64),
-    roughWeight * mix(0.06, mix(0.48, 0.68, surfaceDetailNearness), mappedGround)
+    roughWeight * mix(0.48, 0.68, surfaceDetailNearness)
   );
-  courseColour = mix(courseColour, vec3(0.075,0.148,0.042) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround);
+  courseColour = mix(courseColour, vec3(0.105,0.215,0.060) * (0.84 + dot(roughColour,vec3(0.2126,0.7152,0.0722))*0.42), mappedGround * roughWeight * 0.86);
   courseColour = mix(
     courseColour,
-    mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.13, 0.28, 0.083) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
-    surfaceWeights.r * 0.995
+    mix(fairwaySurfaceColour * vec3(0.86, 0.93, 0.79), vec3(0.163, 0.349, 0.092) * (0.84 + dot(fairwayColour, vec3(0.2126, 0.7152, 0.0722)) * 0.4), 0.72),
+    sqrt(surfaceWeights.r) * 0.97
   );
   courseColour = mix(
     courseColour,
@@ -6460,14 +6565,11 @@ uniform vec4 courseSurfaceTileSize;`,
     bunkerFineGrain,
     surfaceWeights.b * bunkerFineVisible * 0.82
   );
-  vec2 mowingDirection = texture2D(courseMowingDirections, vMapUv).rg * 2.0 - 1.0;
-  mowingDirection = length(mowingDirection) > 0.1 ? normalize(mowingDirection) : vec2(1.0, 0.0);
-  float mowingPhase = dot(vMapUv * courseTerrainSize, mowingDirection) * 0.72;
-  float mowingVisibility = 1.0 - smoothstep(0.5, 2.0, fwidth(mowingPhase));
-  courseColour *= 1.0 + (smoothstep(-0.22, 0.22, sin(mowingPhase)) * 2.0 - 1.0) * 0.115 * surfaceWeights.r * mowingVisibility * courseEnhanced;
-  vec2 grassMetres = vMapUv * courseTerrainSize;
-  vec2 greenCut = vec2(grassMetres.x+grassMetres.y,grassMetres.x-grassMetres.y)*1.15;
-  courseColour *= 1.+.042*surfaceWeights.g*dot(sin(greenCut),1.-smoothstep(vec2(.6),vec2(2.),fwidth(greenCut)));
+  float patchLight = dot(texture2D(roughColourMap,roughSurfaceCoordinate/9.0).rgb,vec3(0.2126,0.7152,0.0722));
+  float finePatch = dot(texture2D(fairwayColourMap,fairwaySurfaceCoordinate/5.0).rgb,vec3(0.2126,0.7152,0.0722));
+  float field = clamp((patchLight-0.09)*2.1+(finePatch-0.195)*1.48,-0.22,0.24);
+  courseColour *= 1.0 + field*(1.0-surfaceWeights.b)*(1.0-waterWeight);
+  ${courseTurfCut}
   // Low-frequency albedo variation remains visible above the fine-grass fade.
   // It changes reflectance only; source elevations and boundaries are untouched.
   vec2 broadUv = vMapUv * courseTerrainSize / 85.0;
@@ -6476,9 +6578,6 @@ uniform vec4 courseSurfaceTileSize;`,
   // Coarse mip levels retain metre-scale patches rather than enlarged grass blades.
   // Grass001 mean luminance is 0.090 in linear space (not 0.35 sRGB).
   courseColour *= 1.0 + clamp((broadTurf + broadTurf2 - 0.18) * 2.0, -0.085, 0.085) * (1.0-surfaceWeights.b) * (1.0-waterWeight);
-  float turfPatch = sin(grassMetres.x*.21 + sin(grassMetres.y*.16)*1.7)*sin(grassMetres.y*.27+sin(grassMetres.x*.38))*.5+.5;
-  float thatch = smoothstep(.19,.87,turfPatch + (broadTurf2-.09)*3.);
-  courseColour *= mix(vec3(1.),mix(vec3(.77,.82,.71),vec3(1.27,1.12,.88),thatch),mappedGround*roughWeight);
   // Contact shading follows the existing semantic mask; geometry/depth stays untouched.
   float bunkerEdge = surfaceWeights.b * (1.0 - smoothstep(0.48, 0.94, surfaceWeights.b));
   courseColour *= 1.0 - bunkerEdge * 0.2;
@@ -6548,7 +6647,7 @@ uniform vec4 courseSurfaceTileSize;`,
   roughnessFactor *= mix(1.0, courseSurfaceRoughness, 1.0 - smoothstep(25.0, 100.0, length(vViewPosition)));`,
           );
         }}
-        customProgramCacheKey={() => "course-twin-terrain-splat-v11-surroundings"}
+        customProgramCacheKey={() => "course-twin-terrain-splat-v12-photo-cut"}
       />
     </mesh>
   );
@@ -6556,6 +6655,7 @@ uniform vec4 courseSurfaceTileSize;`,
 
 function createCourseTwinTerrainMasks(
   features: CourseTwinFeature[],
+  holes: CourseTwinHole[],
   bounds: CourseTwinManifest["bounds"],
 ) {
   features = courseTwinVisualFeatures(features);
@@ -6583,8 +6683,13 @@ function createCourseTwinTerrainMasks(
   for (const { type, colour } of orderedTypes) {
     surfaceContext.fillStyle = colour;
     for (const feature of features.filter((candidate) => candidate.type === type)) {
-      // Inferred rectangles remain subtle; mapped polygons keep crisp turf edges.
-      surfaceContext.globalAlpha = feature.source === "estimated_centerline" ? 0.32 : 1;
+      const estimated = feature.source === "estimated_centerline";
+      const hole =
+        estimated && type === "fairway"
+          ? holes.find((h) => h.holeNumber === feature.holeNumber)
+          : null;
+      surfaceContext.save();
+      surfaceContext.globalAlpha = hole ? 0.002 : estimated ? 0.32 : 1;
       drawCourseTwinMaskFeature(surfaceContext, feature, bounds, size);
       if (type === "bunker" && feature.source !== "estimated_centerline") {
         // The antialiased sand mesh owns the visible edge. Keep its coarse
@@ -6594,7 +6699,13 @@ function createCourseTwinTerrainMasks(
         surfaceContext.lineJoin = "round";
         surfaceContext.stroke();
       }
-      surfaceContext.globalAlpha = 1;
+      if (hole) {
+        // Feather the decorative cut inside the estimate. Never use this
+        // presentation mask to classify a shot or imply a surveyed boundary.
+        surfaceContext.clip("evenodd");
+        drawCentrelineCut(surfaceContext, hole, bounds, size);
+      }
+      surfaceContext.restore();
     }
   }
   waterContext.fillStyle = "#0000ff";
@@ -6603,34 +6714,6 @@ function createCourseTwinTerrainMasks(
       (f.type === "rough" || f.type === "course_boundary") && f.source !== "estimated_centerline",
   )) {
     drawCourseTwinMaskFeature(waterContext, feature, bounds, size);
-  }
-  // Carry the turf into the first cut. Overlapping strokes fade the aerial
-  // reference in gradually instead of creating an abrupt change at the path.
-  // Hide bright sand in the aerial photo where it extends beyond the mapped lip.
-  // Draw into the rough channel before tees and water so those always win.
-  waterContext.lineJoin = "round";
-  waterContext.strokeStyle = "#0000ff";
-  const ppm = size / Math.max(1, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
-  for (const feature of features) {
-    if (
-      !["fairway", "green", "bunker", "tee"].includes(feature.type) ||
-      feature.source === "estimated_centerline"
-    )
-      continue;
-    drawCourseTwinMaskFeature(waterContext, feature, bounds, size);
-    const core = feature.type === "bunker" ? 16 : feature.type === "tee" ? 4 : 11;
-    for (const [offset, alpha] of [
-      [19, 0.15],
-      [14, 0.25],
-      [10, 0.38],
-      [6, 0.58],
-      [3, 0.75],
-      [0, 1],
-    ]) {
-      waterContext.lineWidth = 2 * (core + offset) * ppm;
-      waterContext.globalAlpha = alpha;
-      waterContext.stroke();
-    }
   }
   waterContext.fillStyle = "#00ff00";
   for (const feature of features.filter((candidate) => candidate.type === "tee")) {
@@ -6653,10 +6736,11 @@ function createMowingDirections(
   bounds: CourseTwinManifest["bounds"],
 ) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
+  const size = 1024;
+  canvas.width = canvas.height = size;
   const context = canvas.getContext("2d")!;
   context.fillStyle = "rgb(128,128,0)";
-  context.fillRect(0, 0, 512, 512);
+  context.fillRect(0, 0, size, size);
   for (const feature of features.filter((f) => f.type === "fairway")) {
     const ring = feature.rings[0];
     if (!ring?.length) continue;
@@ -6674,15 +6758,15 @@ function createMowingDirections(
       dz = hole.green[2] - hole.tee[2];
     const length = Math.hypot(dx, dz) || 1;
     context.fillStyle = `rgb(${Math.round(((-dz / length) * 0.5 + 0.5) * 255)},${Math.round(((-dx / length) * 0.5 + 0.5) * 255)},0)`;
-    drawCourseTwinMaskFeature(context, feature, bounds, 512);
+    drawCourseTwinMaskFeature(context, feature, bounds, size);
     context.strokeStyle = context.fillStyle;
     context.lineWidth = 4;
     context.stroke();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.NoColorSpace;
-  texture.minFilter = THREE.NearestFilter;
-  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
   return texture;
 }
@@ -6730,155 +6814,50 @@ function featherCourseTwinMask(source: HTMLCanvasElement, blurPx: number) {
 }
 
 function SemanticFeature({
+  grass,
   high,
+  terrain,
   feature,
   sampleTerrain,
 }: {
+  grass: THREE.Texture | null;
   high: boolean;
+  terrain?: CourseTwinTerrainAsset | null;
   feature: CourseTwinFeature;
   sampleTerrain: CourseTwinTerrainSampler;
 }) {
-  const geometries = useMemo(() => {
-    return feature.rings.slice(0, 1).map((ring) => {
-      const shape = new THREE.Shape();
-      ring.forEach((point, index) => {
-        if (index === 0) shape.moveTo(point[0], -point[2]);
-        else shape.lineTo(point[0], -point[2]);
-      });
-      shape.closePath();
-      for (const hole of feature.rings.slice(1)) {
-        const path = new THREE.Path(hole.map((p) => new THREE.Vector2(p[0], -p[2])));
-        path.closePath();
-        shape.holes.push(path);
-      }
-      const source = new THREE.ShapeGeometry(shape);
-      const geometry = new TessellateModifier(feature.type === "water" ? 5 : 2, 7).modify(source);
-      if (geometry !== source) source.dispose();
-      geometry.rotateX(-Math.PI / 2);
-      const position = geometry.attributes.position;
-      const waterHeight =
-        feature.type === "water"
-          ? ring.reduce((total, point) => total + sampleTerrain(point[0], point[2]), 0) /
-              Math.max(1, ring.length) +
-            0.18
-          : null;
-      const surfaceOffset = 0.08;
-      for (let index = 0; index < position.count; index += 1) {
-        const x = position.getX(index);
-        const z = position.getZ(index);
-        // Coarse elevation meshes can otherwise break through the lake at the bank.
-        const ground = sampleTerrain(x, z) + surfaceOffset;
-        position.setY(index, waterHeight === null ? ground : Math.max(waterHeight, ground));
-      }
-      if (isPbrSurface(feature.type)) {
-        const tileSize = pbrSurfaceAssets[feature.type].metresPerTile;
-        const uv = new Float32Array(position.count * 2);
-        for (let index = 0; index < position.count; index += 1) {
-          uv[index * 2] = position.getX(index) / tileSize;
-          uv[index * 2 + 1] = position.getZ(index) / tileSize;
-        }
-        geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-      }
-      if (feature.type === "water") return geometry;
-      // Tessellation repeats vertices. Reuse the edge distances, and skip
-      // segments outside the shaded lip before doing a projection.
-      const distances = new Map<number, Map<number, number>>();
-      const lip = feature.type === "bunker" ? 1.1 : 1;
-      const colours = new Float32Array(position.count * 3);
-      const baseColour = new THREE.Color(
-        feature.type === "bunker" ? "#c5b793" : feature.type === "tee" ? "#729d48" : "#84ad54",
-      );
-      for (let i = 0; i < position.count; i++) {
-        const x = position.getX(i),
-          z = position.getZ(i);
-        let row = distances.get(x);
-        if (!row) {
-          row = new Map();
-          distances.set(x, row);
-        }
-        let edge = row.get(z);
-        if (edge === undefined) {
-          edge = lip;
-          for (let j = 0; j < ring.length; j++) {
-            const a = ring[j],
-              b = ring[(j + 1) % ring.length];
-            if (
-              x < Math.min(a[0], b[0]) - edge ||
-              x > Math.max(a[0], b[0]) + edge ||
-              z < Math.min(a[2], b[2]) - edge ||
-              z > Math.max(a[2], b[2]) + edge
-            )
-              continue;
-            const dx = b[0] - a[0],
-              dz = b[2] - a[2];
-            const t = Math.max(
-              0,
-              Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)),
-            );
-            edge = Math.min(edge, Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz));
-          }
-          row.set(z, edge);
-        }
-        const shade =
-          feature.type === "bunker" ? 0.52 + 0.48 * (edge / lip) : 0.92 + 0.08 * (edge / lip);
-        const cut = feature.type === "green" ? 1 + 0.045 * (Math.sin(x + z) + Math.cos(x - z)) : 1;
-        colours.set(
-          [baseColour.r * shade * cut, baseColour.g * shade * cut, baseColour.b * shade * cut],
-          i * 3,
-        );
-      }
-      geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-      position.needsUpdate = true;
-      geometry.computeVertexNormals();
-      return geometry;
-    });
-  }, [feature.rings, feature.type, sampleTerrain]);
-  useEffect(() => () => geometries.forEach((geometry) => geometry.dispose()), [geometries]);
-  return geometries.map((geometry, index) => (
-    <group key={index}>
-      <mesh geometry={geometry} receiveShadow>
-        {feature.type === "water" ? (
-          <WaterMaterial />
-        ) : (
-          <SemanticTurfMaterial type={feature.type} high={high} />
-        )}
-      </mesh>
-    </group>
-  ));
+  const geometry = useMemo(
+    () =>
+      terrain && feature.rings[0]?.length
+        ? buildCourseSurface(
+            feature,
+            terrain,
+            high,
+            sampleTerrain,
+            isPbrSurface(feature.type) ? pbrSurfaceAssets[feature.type].metresPerTile : 1,
+          )
+        : null,
+    [feature, terrain, high, sampleTerrain],
+  );
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  return geometry ? (
+    <mesh geometry={geometry} receiveShadow>
+      <SemanticTurfMaterial type={feature.type} high={high} grass={grass} />
+    </mesh>
+  ) : null;
 }
 
-function SemanticTurfMaterial({ type, high }: { type: CourseTwinFeature["type"]; high: boolean }) {
-  return high ? (
-    <DetailedSemanticTurfMaterial type={type} />
-  ) : (
-    <meshStandardMaterial
-      vertexColors
-      roughness={0.94}
-      polygonOffset
-      polygonOffsetFactor={-2}
-      onBeforeCompile={(shader) => {
-        shader.vertexShader =
-          "varying vec2 vCourseXZ;\n" +
-          shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\n vCourseXZ=position.xz;",
-          );
-        shader.fragmentShader =
-          "varying vec2 vCourseXZ;\n" +
-          shader.fragmentShader.replace(
-            "#include <color_fragment>",
-            `
-           #include <color_fragment>
-           vec2 cell=floor(vCourseXZ*5.);
-           vec3 seed=fract(cell.xyx*vec3(.1031,.1030,.0973));
-           seed+=dot(seed,seed.yzx+33.33);
-           float fleck=fract((seed.x+seed.y)*seed.z)-.5;
-           diffuseColor.rgb*=1.+.09*fleck*(1.-smoothstep(.1,.36,length(fwidth(vCourseXZ))));
-         `,
-          );
-      }}
-    />
-  );
+function SemanticTurfMaterial({
+  type,
+  high,
+  grass,
+}: {
+  type: CourseTwinFeature["type"];
+  high: boolean;
+  grass: THREE.Texture | null;
+}) {
+  if (high) return <DetailedSemanticTurfMaterial type={type} />;
+  return <CutTurfMaterial texture={grass} type={type} />;
 }
 
 function DetailedSemanticTurfMaterial({ type }: { type: CourseTwinFeature["type"] }) {
@@ -6892,31 +6871,32 @@ function DetailedSemanticTurfMaterial({ type }: { type: CourseTwinFeature["type"
   );
   const texture = useMemo(() => {
     const copy = loadedTexture.clone();
+    copy.colorSpace = THREE.SRGBColorSpace;
     copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
     copy.needsUpdate = true;
     return copy;
   }, [loadedTexture]);
   useEffect(() => () => texture.dispose(), [texture]);
+  return <CutTurfMaterial texture={texture} type={type} />;
+}
+
+function CutTurfMaterial({
+  texture,
+  type,
+}: {
+  texture: THREE.Texture | null;
+  type: CourseTwinFeature["type"];
+}) {
   return (
     <meshStandardMaterial
       map={texture}
-      vertexColors
+      color={type === "bunker" ? "#ecd9b8" : type === "tee" ? "#759e4b" : "#89b65a"}
       roughness={0.94}
       polygonOffset
-      polygonOffsetFactor={-2}
-      onBeforeCompile={(shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <map_fragment>",
-          `
-      #ifdef USE_MAP
-      vec3 turfTexel = texture2D(map, vMapUv).rgb;
-      float turfGrain = dot(turfTexel, vec3(0.2126,0.7152,0.0722));
-      diffuseColor.rgb *= 0.835 + turfGrain * 0.48;
-      #endif
-    `,
-        );
-      }}
-      customProgramCacheKey={() => "mapped-turf-grain-v1"}
+      polygonOffsetFactor={-1}
+      polygonOffsetUnits={-2}
+      onBeforeCompile={(shader) => courseTwinCutMaterial(shader, type)}
+      customProgramCacheKey={() => "mapped-cut-" + type}
     />
   );
 }
@@ -6925,159 +6905,14 @@ function isPbrSurface(type: CourseTwinFeature["type"]): type is PbrSurfaceType {
   return type in pbrSurfaceAssets;
 }
 
-function WaterMaterial() {
-  const normalMap = useMemo(() => waterNormalTexture(), []);
-  const ripple = useRef({ value: 0 });
-  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useFrame(({ clock, scene }) => {
-    ripple.current.value = scene.userData.freezeWind || reduced ? 0 : clock.elapsedTime;
-  });
-
-  return (
-    <meshPhysicalMaterial
-      color="#165155"
-      onBeforeCompile={(shader) => {
-        shader.uniforms.rippleTime = ripple.current;
-        shader.fragmentShader =
-          "uniform float rippleTime;\n" +
-          shader.fragmentShader.replace(
-            "#include <normal_fragment_maps>",
-            `
-        #include <normal_fragment_maps>
-        vec2 drift=vec2(.024,.015)*rippleTime;
-        vec2 waves=texture2D(normalMap,vNormalMapUv+drift).xy +
-          texture2D(normalMap,vNormalMapUv.yx*1.73-drift).yx - 1.0;
-        normal=normalize(normal+tbn*vec3(waves*.36,0.));
-        `,
-          );
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          `float skyFresnel = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),5.0);
- vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
- vec3 glint = mix(vec3(.68,.78,.83),vec3(.15,.35,.53),smoothstep(.0,.55,reflected.y));
- outgoingLight = mix(outgoingLight,glint,.10+.61*skyFresnel);
- #include <opaque_fragment>`,
-        );
-      }}
-      customProgramCacheKey={() => "course-water-sky-v4"}
-      normalMap={normalMap}
-      normalScale={new THREE.Vector2(0.065, 0.065)}
-      roughness={0.24}
-      metalness={0.02}
-      clearcoat={0.4}
-      clearcoatRoughness={0.35}
-      depthWrite
-      polygonOffset
-      polygonOffsetFactor={-3}
-    />
-  );
-}
-
-function waterNormalTexture() {
-  const cached = proceduralTextureCache.get("water-normal-periodic-v2");
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas textures are unavailable.");
-  const image = context.createImageData(canvas.width, canvas.height);
-
-  for (let y = 0; y < canvas.height; y += 1) {
-    for (let x = 0; x < canvas.width; x += 1) {
-      const index = (y * canvas.width + x) * 4;
-      // Integer frequencies make both edges seamless. Related derivatives of
-      // three oblique waves avoid the old independent X/Y crosshatch.
-      const u = (x / canvas.width) * Math.PI * 2;
-      const v = (y / canvas.height) * Math.PI * 2;
-      const a = Math.cos(3 * u + 2 * v);
-      const b = Math.cos(7 * u - 3 * v + 0.7);
-      const c = Math.cos(u + 5 * v + 1.9);
-      const waveX = 10 * a + 5 * b + 2 * c;
-      const waveY = 6.67 * a - 2.14 * b + 10 * c;
-      image.data[index] = clampColour(128 + waveX);
-      image.data[index + 1] = clampColour(128 + waveY);
-      image.data[index + 2] = 238;
-      image.data[index + 3] = 255;
-    }
-  }
-  context.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(0.18, 0.18);
-  texture.colorSpace = THREE.NoColorSpace;
-  texture.anisotropy = 4;
-  proceduralTextureCache.set("water-normal-periodic-v2", texture);
-  return texture;
-}
-
-function clampColour(value: number) {
-  return Math.max(0, Math.min(255, Math.round(value)));
-}
-
-type VegetationInstance = {
-  x: number;
-  y: number;
-  z: number;
-  height: number;
-  widthScale: number;
-  tint: number;
-  variant: number;
-  rotation: number;
-};
-
-function SurroundingWoods({
-  url,
-  texture,
-  birch,
-  hole,
-  bounds,
-  clear,
-  terrain,
-}: {
-  url: string;
-  texture: THREE.Texture;
-  birch: THREE.Texture | null;
-  hole: CourseTwinHole;
-  bounds: CourseTwinManifest["bounds"];
-  clear: (x: number, z: number) => boolean;
-  terrain: CourseTwinTerrainSampler;
-}) {
-  const reference = useTexture(url);
-  const image = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 640;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    try {
-      ctx.drawImage(reference.image as HTMLImageElement, 0, 0, 640, 640);
-      return ctx.getImageData(0, 0, 640, 640);
-    } catch {
-      return null;
-    }
-  }, [reference]);
-  const plants = useMemo(
-    () => (image ? surroundingCanopy(image, bounds, hole, clear, terrain) : []),
-    [image, bounds, hole, clear, terrain],
-  );
-  const [broad, narrow] = useMemo(
-    () =>
-      birch ? [plants.filter((t) => !t.variant), plants.filter((t) => t.variant)] : [plants, []],
-    [plants, birch],
-  );
-  return (
-    <>
-      <InstancedVegetationBillboard texture={texture} aspect={1.04} instances={broad} />
-      {birch && <InstancedVegetationBillboard texture={birch} aspect={0.78} instances={narrow} />}
-    </>
-  );
-}
-
 function InstancedVegetation({
-  referenceUrl,
-  hole,
   context,
+  imageBounds,
+  cameraStart,
+  mowing,
+  imageryUrl,
+  cameraPosition,
+  selectedHole,
   tropical,
   features,
   holes,
@@ -7085,9 +6920,13 @@ function InstancedVegetation({
   sampleTerrain,
   renderQuality,
 }: {
-  referenceUrl?: string;
-  hole: CourseTwinHole;
-  context: CourseContext | null;
+  context: ReturnType<typeof useCourseTwinContext>["context"];
+  mowing: THREE.CanvasTexture;
+  imageryUrl: string;
+  imageBounds: CourseTwinManifest["bounds"];
+  cameraStart: CourseTwinPoint;
+  cameraPosition?: CourseTwinPoint;
+  selectedHole: CourseTwinHole;
   tropical: boolean;
   features: CourseTwinFeature[];
   holes: CourseTwinHole[];
@@ -7100,229 +6939,127 @@ function InstancedVegetation({
     tropical ? "/course-twins/common/blender-v1/palm-billboard.png" : null,
     gl,
   );
+  const palmCrown = useProgressiveCourseImagery(
+    tropical ? "/course-twins/common/palm-crown.webp" : null,
+    gl,
+  );
+  const aerialTexture = useTexture(imageryUrl);
+  const foliage = useMemo(() => {
+    if (!(aerialTexture.image instanceof HTMLImageElement)) return null;
+    const size = 384;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    try {
+      context.drawImage(aerialTexture.image, 0, 0, size, size);
+      const image = context.getImageData(0, 0, size, size);
+      return { size, pixels: image.data, image };
+    } catch {
+      return null;
+    }
+  }, [aerialTexture]);
   const clear = useMemo(() => meadowClearance(features, context), [features, context]);
   const meadow = useMemo(
-    () => fairwayMeadow(hole, features, clear, sampleTerrain, renderQuality === "high"),
-    [hole, features, clear, sampleTerrain, renderQuality],
+    () => fairwayMeadow(selectedHole, features, clear, sampleTerrain, renderQuality === "high"),
+    [selectedHole, features, clear, sampleTerrain, renderQuality],
+  );
+  const {
+    trees: placements,
+    bushes,
+    grass,
+    distant,
+  } = useMemo(
+    () =>
+      courseTwinHoleVegetation(
+        features,
+        holes,
+        selectedHole,
+        terrainBounds,
+        sampleTerrain,
+        renderQuality === "high",
+        foliage,
+        imageBounds,
+      ),
+    [
+      features,
+      holes,
+      selectedHole,
+      renderQuality,
+      sampleTerrain,
+      terrainBounds,
+      foliage,
+      imageBounds,
+    ],
   );
   const trees = useMemo(
     () =>
-      buildTreeInstances(features, holes, terrainBounds, sampleTerrain)
-        .filter(
-          (instance) =>
-            clearsTeeView(instance, holes, GOLFER_TEE_CAMERA.behindDistance) &&
-            clear(instance.x, instance.z) &&
-            sceneryClearOfPlay(instance, features),
-        )
-        .slice(0, renderQuality === "high" ? 650 : 280),
-    [features, holes, renderQuality, sampleTerrain, terrainBounds, clear],
-  );
-  // Small groups around existing scenery anchors, rendered in one instanced draw.
-  // Leave mapped playing surfaces clear and keep the simulation independent of décor.
-  const groves = useMemo(() => {
-    if (tropical || trees.length > 400) return [];
-    const limit = renderQuality === "high" ? 440 : 165;
-    return trees
-      .flatMap((tree) =>
-        Array.from({ length: tree.variant + 4 }, (_, i) => {
-          const angle = tree.rotation + i * 2.4;
-          const radius = 5 + 2.4 * i;
-          const x = tree.x + Math.cos(angle) * radius;
-          const z = tree.z + Math.sin(angle) * radius;
-          return {
-            ...tree,
-            x,
-            z,
-            y: sampleTerrain(x, z),
-            height: tree.height * (0.65 + 0.11 * i),
-            tint: Math.sin(angle),
-            widthScale: 0.93 + Math.cos(angle) * 0.17,
-          };
-        }),
-      )
-      .sort((a, b) => Math.sin(a.x * 7 + a.z) - Math.sin(b.x * 7 + b.z))
-      .slice(0, limit)
-      .filter(
-        (tree) =>
-          clearsTeeView(tree, holes, GOLFER_TEE_CAMERA.behindDistance) &&
-          clear(tree.x, tree.z) &&
-          tree.x > terrainBounds.minX &&
-          tree.x < terrainBounds.maxX &&
-          tree.z > terrainBounds.minZ &&
-          tree.z < terrainBounds.maxZ &&
-          sceneryClearOfPlay(tree, features),
-      );
-  }, [tropical, trees, holes, renderQuality, sampleTerrain, terrainBounds, features, clear]);
-  const bushes = useMemo(
-    () =>
-      buildBushInstances(features, holes, terrainBounds, sampleTerrain)
-        .filter(
-          (instance) => clear(instance.x, instance.z) && sceneryClearOfPlay(instance, features),
-        )
-        .slice(0, renderQuality === "high" ? 1_200 : 480),
-    [features, holes, renderQuality, sampleTerrain, terrainBounds, clear],
-  );
-  const undergrowth = useMemo(() => {
-    const plants = bushes.map((b) => ({ ...b, height: b.height * 1.06, widthScale: 1.25 }));
-    if (!tropical)
-      for (const tree of groves) {
-        for (const offset of [0, 1.5]) {
-          const a = tree.rotation + offset;
-          const x = tree.x + 3 * Math.cos(a),
-            z = tree.z + 3 * Math.sin(a);
-          if (clear(x, z) && sceneryClearOfPlay({ ...tree, x, z }, features))
-            plants.push({
-              ...tree,
-              x,
-              z,
-              y: sampleTerrain(x, z),
-              height: 1.8 + 0.65 * Math.sin(a * 3),
-              widthScale: 1.6,
-            });
-        }
-      }
-    // Cluster low planting at the corners, keeping doors and paved areas clear.
-    if (!tropical && context) {
-      let count = 0;
-      for (const { ring, heightInferred } of context.buildings) {
-        if (count >= 640) break;
-        if (!heightInferred || ring.length !== 4) continue;
-        for (const i of [0, 1, 2, 3]) {
-          const [a, b] = ring[i],
-            [u, v] = ring[(i + 2) % 4];
-          const distance = Math.hypot(a - u, b - v);
-          if (distance < 6 || distance > 24) continue;
-          const angle = Math.atan2(b - v, a - u);
-          for (const shift of [-0.55, 0.12, 0.73]) {
-            const x = a + 1.5 * Math.cos(angle + shift),
-              z = b + 1.5 * Math.sin(angle + shift);
-            if (
-              !clear(x, z) ||
-              !clear(x + 1, z) ||
-              !clear(x - 1, z) ||
-              !clear(x, z + 1) ||
-              !clear(x, z - 1)
-            )
-              continue;
-            plants.push({
-              x,
-              z,
-              y: sampleTerrain(x, z),
-              height: 1.32 + 0.6 * Math.cos(a + b + shift),
-              widthScale: 1.4,
-              rotation: angle + shift,
-              variant: 0,
-              tint: Math.cos(a),
-            });
-            count++;
-          }
-        }
-      }
-    }
-    // The hawthorn cutout has transparent space below its lowest leaves.
-    return plants.map((p) => ({ ...p, y: p.y - p.height * 0.23 }));
-  }, [bushes, tropical, groves, clear, features, sampleTerrain, context]);
-  const grass = useMemo(
-    () =>
-      bushes
-        .flatMap((bush) =>
-          [0, 1, 2, 3].map((i) => ({
-            ...bush,
-            x: bush.x + Math.cos(i * 1.7) * 2.5,
-            z: bush.z + Math.sin(i * 1.7) * 2.5,
-            height: 0.3 + i * 0.06,
-            widthScale: 2.5,
-          })),
-        )
-        .filter((p) => clear(p.x, p.z) && sceneryClearOfPlay(p, features))
-        .map((p) => ({ ...p, y: sampleTerrain(p.x, p.z) })),
-    [bushes, features, sampleTerrain, clear],
+      visibleCourseTwinTrees(
+        placements.filter((p) => clear(p.x, p.z) && clearsTeeView(p, holes, 6)),
+        cameraPosition,
+        terrainSurfacePoint(cameraStart, sampleTerrain),
+      ),
+    [placements, cameraPosition, cameraStart, sampleTerrain, clear, holes],
   );
   const enhanced = new URLSearchParams(location.search).get("scenery") !== "off";
-  const treeFallback = "/course-twins/common/vegetation/high-detail/tree-oak-hq.webp?v=1";
-  const bushFallback = "/course-twins/common/vegetation/high-detail/shrub-hawthorn-hq.webp?v=1";
-  const treeTexture = useProgressiveCourseImagery(
-    enhanced ? treeBillboards[0].url : treeFallback,
+  useLayoutEffect(() => {
+    drawWoodlandShade(mowing, terrainBounds, trees);
+  }, [mowing, terrainBounds, trees]);
+  const crown = useProgressiveCourseImagery(
+    enhanced && !tropical ? "/course-twins/common/oak-crown.webp" : null,
     gl,
-    treeFallback,
   );
-  const oakTexture =
-    useProgressiveCourseImagery(!tropical && enhanced ? treeFallback : null, gl) ?? treeTexture;
-  const bushTexture = useProgressiveCourseImagery(bushFallback, gl, bushBillboards[0].url);
+  const oak = useProgressiveCourseImagery(
+    tropical ? null : "/course-twins/common/vegetation/high-detail/tree-oak-hq.webp?v=1",
+    gl,
+    treeBillboards[0].url,
+  );
+  const sycamore = useProgressiveCourseImagery(
+    !tropical ? "/course-twins/common/vegetation/high-detail/tree-sycamore-hq.webp?v=1" : null,
+    gl,
+  );
+  const bushTexture = useProgressiveCourseImagery(
+    "/course-twins/common/vegetation/high-detail/shrub-hawthorn-hq.webp?v=1",
+    gl,
+    bushBillboards[0].url,
+  );
 
-  const oaks = useMemo(
-    () => (tropical ? [] : [...groves, ...trees.filter((tree) => tree.variant !== 0)]),
-    [groves, trees, tropical],
-  );
-  const specimen = useMemo(
-    () => (tropical ? trees : trees.filter((tree) => tree.variant === 0)),
-    [trees, tropical],
-  );
-  const birch = useProgressiveCourseImagery(
-    !tropical && enhanced ? "/course-twins/common/vegetation/high-detail/tree-birch-hq.webp" : null,
-    gl,
-  );
-  const contact = useMemo(() => {
-    // One draped mesh supplies soft contact shade beyond the local shadow camera.
-    const vertices: number[] = [],
-      alpha: number[] = [],
-      indices: number[] = [];
-    for (const plant of [...trees, ...groves, ...undergrowth]) {
-      const origin = vertices.length / 3;
-      const radius = plant.height * 0.47;
-      for (let k = 0; k < 3; k++) {
-        const r = [0, 0.41, 1][k];
-        for (let i = 0; i < 10; i++) {
-          const a = (i * Math.PI) / 5;
-          const x = plant.x + Math.cos(a) * r * radius,
-            z = plant.z + Math.sin(a) * r * radius;
-          vertices.push(x, sampleTerrain(x, z) + 0.055, z);
-          alpha.push(1, 1, 1, [0.49, 0.22, 0][k]);
-          if (k) {
-            const n = origin + 10 * k + i,
-              m = origin + 10 * k + ((i + 1) % 10);
-            indices.push(n, m, n - 10, n - 10, m, m - 10);
-          }
-        }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(alpha, 4));
-    geo.setIndex(indices);
-    return geo;
-  }, [trees, groves, undergrowth, sampleTerrain]);
-  useEffect(() => () => contact.dispose(), [contact]);
-  const backdrop =
-    enhanced &&
-    referenceUrl &&
-    !tropical &&
-    !features.some((f) => f.type === "trees") &&
-    oakTexture;
+  // Keep one bounded set of distant crowns. On courses without mapped tree
+  // rings, use the photo's own bounds rather than the extended terrain bounds.
+  const skyline = useMemo(() => {
+    const outer = distant.filter((t) => clear(t.x, t.z));
+    const capacity = renderQuality === "high" ? 1400 : 820;
+    if (
+      !foliage ||
+      tropical ||
+      outer.length >= capacity ||
+      features.some((f) => f.type === "trees")
+    )
+      return outer;
+    const extra = surroundingCanopy(foliage.image, imageBounds, selectedHole, clear, sampleTerrain);
+    return [...outer, ...extra.slice(0, capacity - outer.length)];
+  }, [
+    clear,
+    distant,
+    features,
+    foliage,
+    imageBounds,
+    renderQuality,
+    sampleTerrain,
+    selectedHole,
+    tropical,
+  ]);
+  if (trees.length === 0 && bushes.length === 0 && !skyline.length && !meadow.length) return null;
   return (
     <group>
-      {backdrop && referenceUrl && (
-        <SurroundingWoods
-          url={referenceUrl}
-          texture={backdrop}
-          birch={birch}
-          hole={hole}
-          bounds={terrainBounds}
-          clear={clear}
-          terrain={sampleTerrain}
-        />
-      )}
-      <mesh geometry={contact} raycast={() => null}>
-        <meshBasicMaterial
-          vertexColors
-          transparent
-          depthWrite={false}
-          color="#15250e"
-          side={THREE.DoubleSide}
-          forceSinglePass
-        />
-      </mesh>
-      {meadow.length > 0 && (
+      <BlenderVegetation
+        key={`grass-${renderQuality}`}
+        asset="rough_grass"
+        instances={grass}
+        high={renderQuality === "high"}
+        fallback={() => null}
+      />
+      {enhanced && meadow.length > 0 && (
         <BlenderVegetation
           key={`fescue-${renderQuality}`}
           asset="fescue"
@@ -7331,161 +7068,59 @@ function InstancedVegetation({
           fallback={() => null}
         />
       )}
-      {oaks.length > 0 && (
-        <BlenderVegetation
-          key={`oak-${renderQuality}`}
-          asset="park_oak"
-          instances={oaks}
-          high={renderQuality === "high"}
-          fallback={(far) =>
-            oakTexture ? (
-              <>
-                <InstancedVegetationBillboard
-                  texture={oakTexture}
-                  aspect={1.03}
-                  instances={birch ? far.filter((t) => t.tint < 0.55) : far}
-                />
-                {birch && (
-                  <InstancedVegetationBillboard
-                    texture={birch}
-                    aspect={0.8}
-                    instances={far.filter((t) => t.tint >= 0.55)}
-                  />
-                )}
-              </>
-            ) : null
-          }
+      {enhanced && (tropical ? palmTexture : oak) && (
+        <FoliageLayer
+          layer="distant"
+          texture={(tropical ? palmTexture : oak)!}
+          instances={skyline}
         />
       )}
-      <BlenderVegetation
-        key={`grass-${renderQuality}`}
-        asset="rough_grass"
-        instances={grass}
-        high={renderQuality === "high"}
-        fallback={() => null}
-      />
+      {palmCrown && <FoliageLayer texture={palmCrown} layer="fronds" instances={trees} />}
       <BlenderVegetation
         key={`trees-${renderQuality}-${tropical}`}
-        asset={tropical ? "palm" : "tree_small_02"}
-        instances={specimen}
+        asset={tropical ? "palm" : enhanced ? "park_oak" : "tree_small_02"}
+        instances={trees}
         high={renderQuality === "high"}
+        detail={crown ? (near) => <BranchLeaves texture={crown} instances={near} /> : undefined}
         fallback={(far) =>
-          treeTexture ? (
-            <InstancedVegetationBillboard
-              texture={tropical && palmTexture ? palmTexture : treeTexture}
-              aspect={1}
-              instances={far}
-            />
-          ) : null
+          tropical ? (
+            palmTexture && <FoliageLayer texture={palmTexture} layer="palm" instances={far} />
+          ) : (
+            <>
+              {oak && (
+                <FoliageLayer
+                  texture={oak}
+                  layer="tree"
+                  instances={sycamore ? far.filter((p) => p.variant !== 1) : far}
+                />
+              )}
+              {sycamore && (
+                <FoliageLayer
+                  texture={sycamore}
+                  layer="tree"
+                  instances={far.filter((p) => p.variant === 1)}
+                />
+              )}
+              {crown && <FoliageLayer texture={crown} layer="top" instances={far} />}
+            </>
+          )
         }
       />
-      {bushTexture && (
-        <InstancedVegetationBillboard texture={bushTexture} aspect={1} instances={undergrowth} />
-      )}
-    </group>
-  );
-}
-
-function InstancedVegetationBillboard({
-  texture,
-  aspect,
-  instances,
-}: {
-  texture: THREE.Texture;
-  aspect: number;
-  instances: VegetationInstance[];
-}) {
-  if (instances.length === 0) return null;
-  return (
-    <group>
-      <InstancedBillboardPlane
-        texture={texture}
-        aspect={aspect}
-        instances={instances}
-        planeRotation={0}
-      />
-      <InstancedBillboardPlane
-        texture={texture}
-        aspect={aspect}
-        instances={instances}
-        planeRotation={Math.PI / 2}
+      <BlenderVegetation
+        key={`bushes-${renderQuality}`}
+        asset="shrub_04"
+        instances={bushes}
+        high={renderQuality === "high"}
+        fallback={(far) =>
+          bushTexture && <FoliageLayer texture={bushTexture} layer="shrub" instances={far} />
+        }
+        detail={
+          bushTexture
+            ? (near) => <FoliageLayer texture={bushTexture} layer="shrub" instances={near} />
+            : undefined
+        }
       />
     </group>
-  );
-}
-
-function InstancedBillboardPlane({
-  texture,
-  aspect,
-  instances,
-  planeRotation,
-}: {
-  texture: THREE.Texture;
-  aspect: number;
-  instances: VegetationInstance[];
-  planeRotation: number;
-}) {
-  const depth = useMemo(() => {
-    const material = new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking,
-      map: texture,
-      alphaTest: 0.34,
-      side: THREE.DoubleSide,
-    });
-    material.onBeforeCompile = (shader) => courseWindShader(shader, true);
-    material.customProgramCacheKey = () => "course-impostor-wind-depth-v1";
-    return material;
-  }, [texture]);
-  useEffect(() => () => depth.dispose(), [depth]);
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    const transform = new THREE.Object3D();
-    instances.forEach((instance, index) => {
-      transform.position.set(instance.x, instance.y + instance.height / 2, instance.z);
-      transform.rotation.set(0, instance.rotation + planeRotation, 0);
-      transform.scale.set(instance.height * aspect * instance.widthScale, instance.height, 1);
-      transform.updateMatrix();
-      mesh.setMatrixAt(index, transform.matrix);
-      mesh.setColorAt(
-        index,
-        new THREE.Color(
-          1 + instance.tint * 0.24,
-          1 + instance.tint * 0.13,
-          1 - instance.tint * 0.1,
-        ),
-      );
-    });
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingBox();
-    mesh.computeBoundingSphere();
-  }, [aspect, instances, planeRotation]);
-
-  return (
-    <instancedMesh
-      ref={meshRef}
-      args={[undefined, undefined, instances.length]}
-      castShadow={planeRotation === 0}
-      customDepthMaterial={depth}
-    >
-      <planeGeometry args={[1, 1]} />
-      <meshStandardMaterial
-        map={texture}
-        emissiveMap={texture}
-        emissive="#a4b77f"
-        emissiveIntensity={0.4}
-        onBeforeCompile={(shader) => courseWindShader(shader, true)}
-        customProgramCacheKey={() => "course-impostor-wind-v1"}
-        alphaTest={0.34}
-        alphaToCoverage
-        transparent={false}
-        side={THREE.DoubleSide}
-        roughness={0.96}
-        metalness={0}
-      />
-    </instancedMesh>
   );
 }
 
@@ -7494,12 +7129,14 @@ function HoleGeometry({
   selected,
   dimmed,
   showNumber,
+  showPin,
   sampleTerrain,
 }: {
   hole: CourseTwinHole;
   selected: boolean;
   dimmed: boolean;
   showNumber: boolean;
+  showPin: boolean;
   sampleTerrain: CourseTwinTerrainSampler;
 }) {
   const points = hole.centerline.map((point) => terrainSurfacePoint(point, sampleTerrain, 0.08));
@@ -7507,133 +7144,100 @@ function HoleGeometry({
   const green = terrainSurfacePoint(hole.green, sampleTerrain, 0);
   return (
     <group>
-      <Line
-        points={points}
-        color={selected ? "#efffb5" : "#d7f5d1"}
-        lineWidth={selected ? 2.4 : 0.8}
-        transparent
-        opacity={dimmed ? 0 : selected ? 1 : 0.42}
-      />
-      {!dimmed ? (
-        <mesh position={tee} castShadow>
-          <cylinderGeometry args={[0.22, 0.22, 0.16, 20]} />
-          <meshStandardMaterial color={selected ? "#f7f4de" : "#a7c6a2"} roughness={0.72} />
-        </mesh>
+      {showNumber && !dimmed ? (
+        <Line points={points} color="#ffffff" lineWidth={1.65} transparent opacity={0.65} />
       ) : null}
-      {showNumber ? <HoleNumberMarker position={tee} number={hole.holeNumber} /> : null}
-      {selected ? <HoleFlag position={green} /> : null}
+      {showNumber && !dimmed ? <HoleNumberMarker position={tee} number={hole.holeNumber} /> : null}
+      {showPin ? <CourseMarker kind="flag" position={green} /> : null}
+      {selected ? <HoleFlag position={green} ground={sampleTerrain} /> : null}
     </group>
   );
-}
-
-function HoleNumberMarker({
-  position,
-  number,
-}: {
-  position: [number, number, number];
-  number: number;
-}) {
-  const texture = useMemo(() => holeNumberTexture(number), [number]);
-  return (
-    <sprite position={[position[0], position[1] + 5.5, position[2]]} scale={[3.4, 3.8, 1]}>
-      <spriteMaterial
-        map={texture}
-        transparent
-        depthWrite={false}
-        depthTest={false}
-        toneMapped={false}
-      />
-    </sprite>
-  );
-}
-
-function holeNumberTexture(number: number) {
-  const key = `hole-number:${number}`;
-  const cached = proceduralTextureCache.get(key);
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = 192;
-  canvas.height = 224;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Hole number textures are unavailable.");
-  const gradient = context.createLinearGradient(0, 30, 0, 206);
-  gradient.addColorStop(0, "#fff4a8");
-  gradient.addColorStop(0.48, "#e8bd54");
-  gradient.addColorStop(1, "#8f5f16");
-  context.shadowColor = "rgba(20, 12, 2, 0.78)";
-  context.shadowBlur = 16;
-  context.shadowOffsetY = 10;
-  context.fillStyle = gradient;
-  context.strokeStyle = "rgba(255, 245, 188, 0.82)";
-  context.lineWidth = 4;
-  context.font = "900 176px system-ui, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.strokeText(String(number), 96, 117);
-  context.fillText(String(number), 96, 117);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  proceduralTextureCache.set(key, texture);
-  return texture;
 }
 
 function NextShotMarker({
   position,
   sampleTerrain,
+  teed,
 }: {
   position: CourseTwinPoint;
   sampleTerrain: CourseTwinTerrainSampler;
+  teed: boolean;
 }) {
-  const point: [number, number, number] = [
-    position[0],
-    sampleTerrain(position[0], position[2]) + 0.02,
-    position[2],
-  ];
+  const [x, , z] = position;
+  const base = sampleTerrain(x, z);
+  const teeHeight = teed ? 0.034 : 0;
   return (
-    <group position={point}>
-      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.14, 0.24, 32]} />
-        <meshBasicMaterial color="#e7ff6a" transparent opacity={0.72} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 0.055, 0]} castShadow>
-        <sphereGeometry args={[0.045, 18, 18]} />
-        <meshStandardMaterial color="#ffffff" emissive="#e7ff6a" emissiveIntensity={0.35} />
-      </mesh>
+    <group>
+      {teed && (
+        <mesh position={[x, base + 0.016, z]} castShadow>
+          <cylinderGeometry args={[0.007, 0.004, 0.038, 12]} />
+          <meshStandardMaterial
+            color="#f6eee2"
+            roughness={0.64}
+            emissive="#f7dfcc"
+            emissiveIntensity={0.2}
+          />
+        </mesh>
+      )}
+      <CourseTwinBall
+        resting={{ x, y: base + teeHeight + BALL_RADIUS_M, z }}
+        ground={sampleTerrain}
+      />
     </group>
   );
 }
 
 function ShotAimGuide({
+  putting,
   start,
   end,
   sampleTerrain,
 }: {
+  putting: boolean;
   start: CourseTwinPoint;
   end: CourseTwinPoint;
   sampleTerrain: CourseTwinTerrainSampler;
 }) {
+  const length = Math.max(0.05, Math.hypot(end[0] - start[0], end[2] - start[2]));
+  const gap = Math.min(0.4, (putting ? 0.04 : 0.14) / length);
+  const radius = putting
+    ? Math.min(0.26, Math.max(0.043, length * 0.018))
+    : Math.min(1.65, length * 0.019);
   const points = Array.from({ length: 33 }, (_, index) => {
-    const progress = index / 32;
+    const progress = gap + ((1 - gap) * index) / 32;
     const x = start[0] + (end[0] - start[0]) * progress;
     const z = start[2] + (end[2] - start[2]) * progress;
-    return [x, sampleTerrain(x, z) + 0.08, z] satisfies [number, number, number];
+    return [x, sampleTerrain(x, z) + (putting ? 0.007 : 0.024), z] satisfies [
+      number,
+      number,
+      number,
+    ];
   });
   const target = points.at(-1) ?? points[0];
   return (
     <group>
       <Line
         points={points}
-        color="#7de8ff"
-        lineWidth={2.4}
+        color={putting ? "#fff7ad" : "#f9f7d0"}
+        lineWidth={putting ? 1.9 : 1.65}
+        dashed={putting}
+        dashSize={Math.min(0.18, length * 0.038)}
+        gapSize={Math.min(0.108, length * 0.022)}
         transparent
         opacity={0.74}
         depthTest={false}
+        depthWrite={false}
         renderOrder={12}
       />
       <mesh position={target} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.3, 1.65, 40]} />
-        <meshBasicMaterial color="#7de8ff" transparent opacity={0.9} depthWrite={false} />
+        <ringGeometry args={[radius * 0.83, radius, 48]} />
+        <meshBasicMaterial
+          color="#f0ff9b"
+          depthTest={false}
+          transparent
+          opacity={0.9}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );
@@ -7656,178 +7260,123 @@ function ReplayTracer({
   showCarryMarker?: boolean;
   showFinishMarker?: boolean;
 }) {
-  const flight = simulation.frames
-    .filter((frame) => frame.timeS <= simulation.flightTimeS + Number.EPSILON)
-    .map(replayFramePoint);
-  const ground = simulation.frames
-    .filter((frame) => frame.timeS + Number.EPSILON >= simulation.flightTimeS)
-    .map(replayFramePoint);
-  const carry = replayVectorPoint(simulation.carryPosition, 0.08);
-  const finish = replayVectorPoint(simulation.finalPosition, 0.08);
+  const flightLine = useRef<LineSegments2>(null);
+  const glow = useRef<LineSegments2>(null);
+  const groundLine = useRef<LineSegments2>(null);
+  const finish = useRef<THREE.Group>(null);
+  const carry = useRef<THREE.Group>(null);
+  const { flight, ground, landingIndex } = useMemo(() => {
+    const index = simulation.frames.findIndex((f) => f.timeS >= simulation.flightTimeS - 1e-6);
+    const landingIndex = index === -1 ? simulation.frames.length - 1 : index;
+    const points = simulation.frames.map((f) => replayFramePoint(f, active ? 0 : 0.12));
+    return {
+      flight: points.slice(0, landingIndex + 1),
+      ground: points.slice(landingIndex),
+      landingIndex,
+    };
+  }, [simulation, active]);
   const tracerColour = simulation.penalty
     ? "#fb7185"
-    : (colourOverride ?? (active ? "#efff63" : "#63c9ff"));
-  const groundColour = simulation.penalty ? "#ff9aac" : active ? "#ffffff" : "#9ee3ff";
-  const flightPoints = flight.length >= 2 ? flight : [carry, carry];
+    : (colourOverride ?? (active ? "#edff8c" : "#9ee3ff"));
+  useFrame(() => {
+    if (!active || typeof playback === "number") return;
+    const time = playback.current * simulation.totalTimeS;
+    let low = 0,
+      high = simulation.frames.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >>> 1;
+      if (simulation.frames[mid].timeS <= time) low = mid;
+      else high = mid - 1;
+    }
+    const landed = time >= simulation.flightTimeS;
+    const count = Math.min(landingIndex, low);
+    if (flightLine.current) {
+      flightLine.current.geometry.instanceCount = count;
+      flightLine.current.visible = count > 0;
+    }
+    if (glow.current) {
+      glow.current.geometry.instanceCount = count;
+      glow.current.visible = count > 0;
+    }
+    if (groundLine.current) {
+      groundLine.current.geometry.instanceCount = Math.max(0, low - landingIndex);
+      groundLine.current.visible = low > landingIndex;
+    }
+    if (carry.current) carry.current.visible = landed;
+    if (finish.current) finish.current.visible = playback.current >= 1;
+  });
   return (
     <group>
-      <Line
-        points={flightPoints}
-        color={tracerColour}
-        lineWidth={active ? 10 : 7}
-        transparent
-        opacity={active ? 0.16 : 0.12}
-        depthTest={false}
-        renderOrder={24}
-      />
-      <Line
-        points={flightPoints}
-        color={tracerColour}
-        lineWidth={active ? 4.8 : 3.8}
-        transparent
-        opacity={active ? 0.98 : 0.9}
-        depthTest={false}
-        renderOrder={25}
-      />
-      <Line
-        points={flightPoints}
-        color="#ffffff"
-        lineWidth={active ? 1.35 : 0.9}
-        transparent
-        opacity={active ? 0.72 : 0.42}
-        depthTest={false}
-        renderOrder={26}
-      />
-      {ground.length >= 2 ? (
+      {flight.length > 1 && (
         <>
+          {active && (
+            <Line
+              ref={glow}
+              points={flight}
+              color={tracerColour}
+              lineWidth={7}
+              transparent
+              opacity={0.14}
+              depthWrite={false}
+              depthTest={false}
+              renderOrder={23}
+            />
+          )}
           <Line
-            points={ground}
-            color={groundColour}
-            lineWidth={active ? 7 : 5}
+            ref={flightLine}
+            points={flight}
+            color={tracerColour}
+            lineWidth={active ? 3.1 : 1.75}
             transparent
-            opacity={0.12}
+            opacity={active ? 0.95 : 0.58}
+            depthWrite={false}
             depthTest={false}
             renderOrder={24}
           />
-          <Line
-            points={ground}
-            color={groundColour}
-            lineWidth={active ? 3.4 : 2.8}
-            transparent
-            opacity={active ? 0.92 : 0.78}
-            depthTest={false}
-            renderOrder={25}
-          />
         </>
-      ) : null}
-      {showCarryMarker ? (
-        <group position={carry}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={27}>
-            <ringGeometry args={[0.7, 0.96, 40]} />
+      )}
+      {ground.length > 1 && (
+        <Line
+          ref={groundLine}
+          points={ground}
+          color={active ? "#fff" : tracerColour}
+          lineWidth={active ? 2.2 : 1.6}
+          transparent
+          opacity={active ? 0.9 : 0.56}
+          depthWrite={false}
+          depthTest={false}
+          renderOrder={25}
+        />
+      )}
+      {showCarryMarker && (
+        <group ref={carry} position={replayVectorPoint(simulation.carryPosition, 0.03)}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={26}>
+            <ringGeometry args={[0.55, 0.73, 36]} />
             <meshBasicMaterial
               color={tracerColour}
               transparent
-              opacity={0.92}
-              depthWrite={false}
+              opacity={0.8}
               depthTest={false}
-            />
-          </mesh>
-          <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={26}>
-            <circleGeometry args={[1.45, 40]} />
-            <meshBasicMaterial
-              color={tracerColour}
-              transparent
-              opacity={0.11}
               depthWrite={false}
-              depthTest={false}
             />
           </mesh>
         </group>
-      ) : null}
-      {showFinishMarker ? (
-        <group position={finish}>
+      )}
+      {showFinishMarker && (
+        <group ref={finish} position={replayVectorPoint(simulation.finalPosition, 0.03)}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={27}>
-            <ringGeometry args={[0.9, 1.22, 44]} />
+            <ringGeometry args={[0.82, 1.06, 40]} />
             <meshBasicMaterial
               color={tracerColour}
               transparent
-              opacity={0.98}
-              depthWrite={false}
+              opacity={0.88}
               depthTest={false}
-            />
-          </mesh>
-          <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={26}>
-            <circleGeometry args={[1.9, 44]} />
-            <meshBasicMaterial
-              color={tracerColour}
-              transparent
-              opacity={0.13}
               depthWrite={false}
-              depthTest={false}
             />
           </mesh>
           {label ? <TracerNumberMarker label={label} colour={tracerColour} /> : null}
         </group>
-      ) : null}
-      {active ? (
-        <ReplayBall simulation={simulation} playback={playback} colour={tracerColour} />
-      ) : showFinishMarker ? (
-        <mesh position={finish}>
-          <sphereGeometry args={[0.3, 16, 16]} />
-          <meshStandardMaterial color="#ffffff" emissive={tracerColour} emissiveIntensity={1.35} />
-        </mesh>
-      ) : null}
-    </group>
-  );
-}
-
-function ReplayBall({
-  simulation,
-  playback,
-  colour,
-}: {
-  simulation: CourseTwinReplaySimulation;
-  playback: number | PlaybackRef;
-  colour: string;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const initialPlayback = typeof playback === "number" ? playback : 0;
-  const initialFrame = sampleCourseTwinSimulation(simulation, initialPlayback);
-  const initialPosition = initialFrame
-    ? replayFramePoint(initialFrame)
-    : replayFramePoint(simulation.frames[0]);
-
-  useFrame(() => {
-    if (typeof playback === "number" || !groupRef.current) return;
-    const frame = sampleCourseTwinSimulation(simulation, playback.current);
-    if (!frame) return;
-    const [x, y, z] = replayFramePoint(frame);
-    groupRef.current.position.set(x, y, z);
-  });
-
-  return (
-    <group ref={groupRef} position={initialPosition}>
-      <pointLight color={colour} intensity={1.8} distance={12} decay={2} />
-      <mesh castShadow renderOrder={28}>
-        <sphereGeometry args={[0.34, 24, 24]} />
-        <meshStandardMaterial
-          color="#ffffff"
-          emissive={colour}
-          emissiveIntensity={2.2}
-          roughness={0.24}
-        />
-      </mesh>
-      <sprite scale={[2.8, 2.8, 1]} renderOrder={27}>
-        <spriteMaterial
-          map={tracerGlowTexture()}
-          color={colour}
-          transparent
-          opacity={0.55}
-          depthWrite={false}
-          depthTest={false}
-          toneMapped={false}
-        />
-      </sprite>
+      )}
     </group>
   );
 }
@@ -7883,26 +7432,6 @@ function tracerNumberTexture(label: number, colour: string) {
   return texture;
 }
 
-function tracerGlowTexture() {
-  const cached = proceduralTextureCache.get("tracer-glow");
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Tracer glow textures are unavailable.");
-  const gradient = context.createRadialGradient(64, 64, 2, 64, 64, 62);
-  gradient.addColorStop(0, "rgba(255,255,255,0.95)");
-  gradient.addColorStop(0.18, "rgba(255,255,255,0.5)");
-  gradient.addColorStop(1, "rgba(255,255,255,0)");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  proceduralTextureCache.set("tracer-glow", texture);
-  return texture;
-}
-
 function courseTwinGroundPositionsCoincide(
   finish: { x: number; z: number },
   nextStart: CourseTwinPoint,
@@ -7910,8 +7439,11 @@ function courseTwinGroundPositionsCoincide(
   return Math.hypot(finish.x - nextStart[0], finish.z - nextStart[2]) <= 0.25;
 }
 
-function replayFramePoint(frame: CourseTwinSimulationFrame): [number, number, number] {
-  return replayVectorPoint(frame.position, 0.14);
+function replayFramePoint(
+  frame: CourseTwinSimulationFrame,
+  lift: number,
+): [number, number, number] {
+  return replayVectorPoint(frame.position, lift);
 }
 
 function replayVectorPoint(
@@ -7922,11 +7454,13 @@ function replayVectorPoint(
 }
 
 function StrategyLandingCloud({
+  aerial,
   surfaceAt,
   club,
   sampleTerrain,
   hole,
 }: {
+  aerial: boolean;
   surfaceAt: (x: number, z: number) => CourseTwinSurface;
   club: CourseTwinStrategyClub;
   sampleTerrain: CourseTwinTerrainSampler;
@@ -7971,7 +7505,7 @@ function StrategyLandingCloud({
     const z = total.z / club.landingCloud.length;
     return [x, sampleTerrain(x, z) + 0.48, z] as [number, number, number];
   }, [club.landingCloud, hole.green, sampleTerrain]);
-  const tee = toTerrainPoint(hole.tee, sampleTerrain);
+  const tee = terrainSurfacePoint(hole.tee, sampleTerrain, 0.13);
   const spread = useMemo(() => {
     if (club.landingCloud.length === 0) return { width: 6, depth: 6 };
     const xs = club.landingCloud.map((point) => point[0]);
@@ -7984,24 +7518,29 @@ function StrategyLandingCloud({
 
   return (
     <group>
+      <CourseMarker
+        kind="carry"
+        position={cloudCenter}
+        label={Math.round(club.carryMedianYd) + " yd"}
+      />
       <Line
         points={[tee, cloudCenter]}
-        color="#e7ff6a"
-        lineWidth={8}
+        color="#142719"
+        lineWidth={4}
         transparent
-        opacity={0.12}
+        opacity={0.48}
         depthTest={false}
         renderOrder={21}
       />
       <Line
         points={[tee, cloudCenter]}
         color="#efff63"
-        lineWidth={3.4}
-        dashed
-        dashSize={5}
+        lineWidth={2}
+        dashed={aerial}
+        dashSize={6}
         gapSize={3}
         transparent
-        opacity={0.92}
+        opacity={0.98}
         depthTest={false}
         renderOrder={22}
       />
@@ -8032,8 +7571,8 @@ function StrategyLandingCloud({
           toneMapped={false}
           map={pointTexture}
           alphaTest={0.08}
-          size={2.5}
-          sizeAttenuation
+          size={aerial ? 2.9 : 2}
+          sizeAttenuation={false}
           transparent
           opacity={0.88}
           depthWrite={false}
@@ -8128,7 +7667,7 @@ function RoamController({
   const yaw = useRef(Math.atan2(hole.green[0] - hole.tee[0], hole.green[2] - hole.tee[2]));
   const reportElapsed = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pressedKeys = keys.current;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
@@ -8148,6 +7687,10 @@ function RoamController({
 
   useLayoutEffect(() => {
     const height = transport === "cart" ? 2.35 : 1.72;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.clearViewOffset();
+      setPerspectiveFov(camera, GOLFER_SHOT_CAMERA.fov);
+    }
     const point = position.current;
     point.y = sampleTerrain(point.x, point.z);
     camera.position.set(point.x, point.y + height, point.z);
@@ -8251,50 +7794,34 @@ function RoamController({
 }
 
 function CameraFocus({
-  start,
-  end,
-  shotFraming,
-  sampleTerrain,
-  view,
+  frame,
+  shotCamera,
   command,
 }: {
-  start: CourseTwinPoint;
-  end: CourseTwinPoint;
-  shotFraming: boolean;
-  sampleTerrain: CourseTwinTerrainSampler;
-  view: CameraView;
+  frame: CourseTwinFrame;
+  shotCamera: ReturnType<typeof frameCourseTwinHole>;
   command: CameraCommand;
 }) {
   const { camera } = useThree();
-  useEffect(() => {
-    const terrainStart = terrainSurfacePoint(start, sampleTerrain);
-    const terrainEnd = terrainSurfacePoint(end, sampleTerrain);
-    const dx = terrainEnd[0] - terrainStart[0];
-    const dz = terrainEnd[2] - terrainStart[2];
-    const length = Math.max(1, Math.hypot(dx, dz));
-    const directionX = dx / length;
-    const directionZ = dz / length;
-    const targetDistance = shotFraming
-      ? view === "golfer"
-        ? THREE.MathUtils.clamp(length * 0.65, 24, 72)
-        : THREE.MathUtils.clamp(length * 0.5, 28, 140)
-      : view === "golfer"
-        ? THREE.MathUtils.clamp(length * 0.62, 28, 85)
-        : Math.min(length * 0.52, 150);
-    const targetX = terrainStart[0] + directionX * targetDistance;
-    const targetZ = terrainStart[2] + directionZ * targetDistance;
-    const framing = shotFraming ? GOLFER_SHOT_CAMERA : GOLFER_TEE_CAMERA;
-    const targetGroundY = sampleTerrain(targetX, targetZ);
-    const targetY =
-      view === "golfer"
-        ? Math.max(
-            targetGroundY + (shotFraming ? 0.6 : 0.5),
-            terrainStart[1] + framing.eyeHeight - 0.35,
-          )
-        : targetGroundY + 3;
-    const target = new THREE.Vector3(targetX, targetY, targetZ);
+  // A resize (including an expanded tray) reframes the hole. Do not reapply
+  // an already handled incremental zoom or orbit command on the new frame.
+  const lastCommand = useRef<CameraCommand>(null);
+  useLayoutEffect(() => {
+    const target = new THREE.Vector3(...shotCamera.target);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.setViewOffset(
+        frame.width,
+        frame.height,
+        (frame.right - frame.left) / 2,
+        (frame.bottom - frame.top) / 2,
+        frame.width,
+        frame.height,
+      );
+    }
 
-    if (command && command.action !== "reset") {
+    const isNew = lastCommand.current !== command;
+    lastCommand.current = command;
+    if (isNew && command && command.action !== "reset") {
       if (
         (command.action === "zoom-in" || command.action === "zoom-out") &&
         camera instanceof THREE.PerspectiveCamera
@@ -8318,33 +7845,11 @@ function CameraFocus({
       return;
     }
 
-    if (camera instanceof THREE.PerspectiveCamera) {
-      setPerspectiveFov(
-        camera,
-        view === "golfer" ? (shotFraming ? GOLFER_SHOT_CAMERA.fov : GOLFER_TEE_CAMERA.fov) : 48,
-      );
-    }
-
-    if (view === "golfer") {
-      camera.position.set(
-        terrainStart[0] -
-          directionX * framing.behindDistance -
-          directionZ * framing.lateralDistance,
-        terrainStart[1] + framing.eyeHeight,
-        terrainStart[2] -
-          directionZ * framing.behindDistance +
-          directionX * framing.lateralDistance,
-      );
-    } else {
-      camera.position.set(
-        terrainStart[0] - directionX * Math.min(38, length * 0.14) - directionZ * 34,
-        terrainStart[1] + Math.min(170, Math.max(76, length * 0.42)),
-        terrainStart[2] - directionZ * Math.min(38, length * 0.14) + directionX * 34,
-      );
-    }
+    if (camera instanceof THREE.PerspectiveCamera) setPerspectiveFov(camera, shotCamera.fov);
+    camera.position.set(...shotCamera.position);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
-  }, [camera, command, end, sampleTerrain, shotFraming, start, view]);
+  }, [camera, command, frame, shotCamera]);
   return null;
 }
 
@@ -8479,6 +7984,8 @@ function ReplayFact({
 }
 
 function StrategyControls({
+  aim,
+  mapped,
   state,
   selectedClub,
   onSelectClub,
@@ -8488,6 +7995,8 @@ function StrategyControls({
   selectedClub: CourseTwinStrategyClub | null;
   onSelectClub: (clubId: string) => void;
   onRetry: () => void;
+  mapped: boolean;
+  aim: string;
 }) {
   if (state.status === "loading") {
     return (
@@ -8496,8 +8005,25 @@ function StrategyControls({
           My Bag strategy
         </p>
         <p className="mt-3 text-sm leading-6 text-emerald-100/60">
-          Running measured dispersion against mapped hazards…
+          Comparing your measured carry and spread…
         </p>
+      </div>
+    );
+  }
+  if (state.issue || (state.status === "ready" && !selectedClub)) {
+    const isPro = state.issue === "plan";
+    return (
+      <div className="mt-5 grid gap-3 rounded-xl border border-white/10 p-4 text-sm">
+        <p>
+          {state.error ?? "Add five trusted full swings with carry and side readings for one club."}
+        </p>
+        <Link
+          className="inline-flex min-h-11 items-center font-semibold text-[#e7ff79]"
+          prefetch={false}
+          href={isPro ? "/billing?required=pro&feature=course_twin_round_plan" : "/quick-bag"}
+        >
+          {isPro ? "Compare plans" : "Open Quick Bag"}
+        </Link>
       </div>
     );
   }
@@ -8547,7 +8073,7 @@ function StrategyControls({
             {selectedClub.sampleSize} shots
           </p>
         </div>
-        {recommended ? (
+        {recommended && mapped ? (
           <Badge className="border border-[#e7ff6a]/30 bg-[#e7ff6a]/10 text-[#efffa5] hover:bg-[#e7ff6a]/10">
             Recommended
           </Badge>
@@ -8555,25 +8081,27 @@ function StrategyControls({
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        <ReplayFact
-          label="Aim"
-          value={
-            Math.abs(selectedClub.aimOffsetYd) < 0.5
-              ? "Centre"
-              : `${Math.abs(selectedClub.aimOffsetYd).toFixed(1)} yd ${selectedClub.aimOffsetYd < 0 ? "left" : "right"}`
-          }
-        />
+        <ReplayFact label="Aim" value={aim} />
+        <ReplayFact label="Typical miss" value={formatStrategyMissPattern(selectedClub)} />
         <ReplayFact label="Leave" value={`${selectedClub.averageRemainingYd.toFixed(0)} yd avg`} />
-        <ReplayFact
-          label="Serious hazard"
-          value={formatProbability(severeHazardProbability)}
-          alert={severeHazardProbability >= 0.15}
-        />
-        <ReplayFact
-          label="Bunker"
-          value={formatProbability(selectedClub.probabilities.bunker)}
-          alert={selectedClub.probabilities.bunker >= 0.2}
-        />
+        {mapped ? (
+          <>
+            <ReplayFact
+              label="Serious hazard"
+              value={formatProbability(severeHazardProbability)}
+              alert={severeHazardProbability >= 0.15}
+            />
+            <ReplayFact
+              label="Bunker"
+              value={formatProbability(selectedClub.probabilities.bunker)}
+              alert={selectedClub.probabilities.bunker >= 0.2}
+            />
+          </>
+        ) : (
+          <p className="col-span-2 text-sm text-amber-100">
+            Estimated outline. Check hazards on the course.
+          </p>
+        )}
       </div>
 
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -8635,9 +8163,13 @@ function RoundSetupControls({
   if (activeRound?.status === "in_progress") {
     const score = courseTwinRoundScore(activeRound.summary.scorecard);
     const lastCompletedHole = activeRound.summary.scorecard.at(-1) ?? null;
-    const lastMappedHole = lastCompletedHole
-      ? holes.find((hole) => hole.holeNumber === lastCompletedHole.holeNumber)
-      : null;
+    const lastNumber =
+      lastCompletedHole &&
+      courseTwinRoundPhysicalHoleNumber(
+        { ...activeRound, currentHole: lastCompletedHole.holeNumber },
+        holes,
+      );
+    const lastMappedHole = holes.find((hole) => hole.holeNumber === lastNumber);
     const lastGreenShot =
       lastCompletedHole && activeRound.rulesJson.greenRule !== "manual_putts"
         ? activeRound.summary.acceptedShots
@@ -8667,8 +8199,13 @@ function RoundSetupControls({
               {activeRound.mode === "play" ? "My Bag test round" : "Live launch-monitor round"}
             </p>
             <p className="text-sm text-emerald-100/60">
-              Hole {activeRound.currentHole} of {activeRound.holeCount} · {relativeScore} through{" "}
-              {completedHoleCount} {completedHoleCount === 1 ? "hole" : "holes"}
+              Hole {activeRound.currentHole - activeRound.startingHole + 1} of{" "}
+              {activeRound.holeCount}
+              {activeRound.startingHole > 1 || activeRound.currentHole > holes.length
+                ? " · Playing " + courseTwinRoundPhysicalHoleNumber(activeRound, holes)
+                : ""}{" "}
+              · {relativeScore} through {completedHoleCount}{" "}
+              {completedHoleCount === 1 ? "hole" : "holes"}
             </p>
             <p className="mt-1 text-xs text-emerald-100/50">
               {score.strokes} completed + {currentHoleStrokes} current = {playedStrokeCount} played
@@ -8686,9 +8223,11 @@ function RoundSetupControls({
             </p>
             <p className="mt-1 text-xs text-emerald-100/60">
               {lastCompletedHole.strokes} on a par {lastCompletedHole.par}
-              {automaticPuttDistanceFt !== null
-                ? ` · automatic ${lastCompletedHole.putts}-putt from ${automaticPuttDistanceFt.toFixed(1)} ft`
-                : ` · ${lastCompletedHole.putts} ${lastCompletedHole.putts === 1 ? "putt" : "putts"}`}
+              {lastCompletedHole.putts === 0
+                ? " · Holed out"
+                : automaticPuttDistanceFt !== null
+                  ? ` · automatic ${lastCompletedHole.putts}-putt from ${automaticPuttDistanceFt.toFixed(1)} ft`
+                  : ` · ${lastCompletedHole.putts} ${lastCompletedHole.putts === 1 ? "putt" : "putts"}`}
             </p>
           </div>
         ) : null}
@@ -8785,16 +8324,17 @@ function RoundSetupControls({
         {([18, 9] as const).map((count) => (
           <button
             key={count}
+            aria-pressed={count === holeCount && startingHole === 1}
             type="button"
             className={cn(
               "rounded-lg border px-2 py-2 text-xs font-semibold",
-              count === holeCount
+              count === holeCount && startingHole === 1
                 ? "border-[#e7ff6a] bg-[#e7ff6a] text-[#102217]"
                 : "border-white/10 bg-white/5",
             )}
             onClick={() => {
               onHoleCountChange(count);
-              if (count === 18) onStartingHoleChange(1);
+              onStartingHoleChange(1);
             }}
           >
             {count === 18 ? "18 holes" : "Front 9"}
@@ -8802,6 +8342,7 @@ function RoundSetupControls({
         ))}
         <button
           type="button"
+          aria-pressed={holeCount === 9 && startingHole === 10}
           className={cn(
             "rounded-lg border px-2 py-2 text-xs font-semibold",
             holeCount === 9 && startingHole === 10
@@ -8816,6 +8357,11 @@ function RoundSetupControls({
           Back 9
         </button>
       </div>
+      {holes.length === 9 && (
+        <p className="mt-2 text-xs text-emerald-100/80">
+          This course has nine mapped holes. The back nine plays the same layout again.
+        </p>
+      )}
       <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-200/60">
         Wind
       </p>
@@ -8974,6 +8520,7 @@ function RoundSetupControls({
 }
 
 function ManualPuttingControls({
+  greenRead,
   hole,
   start,
   puttNumber,
@@ -8990,6 +8537,7 @@ function ManualPuttingControls({
   onContinue,
   onRetry,
 }: {
+  greenRead: string | null;
   hole: CourseTwinHole;
   start: CourseTwinPoint;
   puttNumber: number;
@@ -9019,6 +8567,7 @@ function ManualPuttingControls({
             {distanceFt < 10 ? distanceFt.toFixed(1) : distanceFt.toFixed(0)} ft to the cup
           </p>
           <p className="text-sm text-emerald-100/60">{strokes} strokes played</p>
+          {greenRead && <p className="mt-2 text-sm text-lime-100">{greenRead}</p>}
         </div>
         <Badge className="border border-emerald-300/30 bg-emerald-300/10 text-emerald-100 hover:bg-emerald-300/10">
           Putter
@@ -9850,9 +9399,10 @@ function ModeButton({
     <button
       type="button"
       disabled={disabled}
+      aria-pressed={active}
       className={cn(
         "min-h-10 rounded-lg text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-        active ? "bg-white text-[#102217]" : "text-emerald-100/65 hover:bg-white/5",
+        active ? "bg-[#e7ff79] text-[#102217]" : "text-emerald-100/85 hover:bg-white/5",
       )}
       onClick={onClick}
     >
@@ -9981,6 +9531,9 @@ function buildRoundShotPayload({
       finalSurface: simulation.finalSurface,
       penalty: simulation.penalty,
       bounceCount: simulation.bounceCount,
+      ...(source === "modelled" && simulation.cupEntryTimeS !== undefined
+        ? { holed: true as const }
+        : {}),
     },
   };
 }

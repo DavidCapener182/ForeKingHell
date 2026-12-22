@@ -56,6 +56,7 @@ async function EquipmentExperimentPage({
     return (
       <PageShell>
         <PageHeader
+          mobileArtwork="fitting"
           title="Saved decision unavailable"
           description="This decision is unavailable for this account."
         />
@@ -101,12 +102,13 @@ async function EquipmentExperimentPage({
     <PageShell>
       <div className="grid gap-4" data-equipment-experiment-desktop>
         <Button asChild variant="ghost" className="w-fit px-0">
-          <Link href="/equipment">
+          <Link href="/equipment" data-page-return>
             <ArrowLeft className="size-4" aria-hidden />
             Equipment
           </Link>
         </Button>
         <PageHeader
+          mobileArtwork="fitting"
           eyebrow={<StatusPill tone="sky">Controlled testing</StatusPill>}
           title="Equipment Experiment Lab"
           description="Define what changed, keep the test conditions explicit, compare measured outcomes and save the equipment decision with its confidence."

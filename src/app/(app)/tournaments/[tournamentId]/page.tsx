@@ -89,6 +89,7 @@ export default async function TournamentDetailPage({
         <header className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
           <Link
             href="/tournaments"
+            data-page-return
             className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
           >
             <ArrowLeft className="size-4" />

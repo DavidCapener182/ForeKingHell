@@ -50,6 +50,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
           <div className="grid min-w-0 gap-3" data-feed-timeline-first>
             <PageHeader
               eyebrow={<Badge variant="secondary">Golf activity network</Badge>}
+              mobileArtwork="walk"
               title="Clubhouse"
               description="Rounds, practice and personal bests from your golf circle, newest first."
             />

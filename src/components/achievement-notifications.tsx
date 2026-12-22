@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Award, ExternalLink, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Award, ChevronDown, ExternalLink, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +125,10 @@ function AchievementToastCard({
   const hiddenCount = toast.totalCount - toast.notifications.length;
   const [open, setOpen] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const title =
+    toast.totalCount === 1 ? "Achievement unlocked" : `${toast.totalCount} achievements unlocked`;
   const onDismissRef = useRef(onDismiss);
   const dismissTimerRef = useRef<number | null>(null);
 
@@ -148,11 +152,11 @@ function AchievementToastCard({
   }, []);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || expanded) return;
     const autoDismissTimer = window.setTimeout(beginDismiss, AUTO_DISMISS_MS);
 
     return () => window.clearTimeout(autoDismissTimer);
-  }, [beginDismiss, paused]);
+  }, [beginDismiss, expanded, paused]);
 
   useEffect(
     () => () => {
@@ -177,16 +181,32 @@ function AchievementToastCard({
         open && "is-open",
       )}
     >
-      <div className="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-primary/10 text-primary">
+      <div
+        data-award-head
+        className="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3"
+      >
+        <button
+          type="button"
+          data-award-summary
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((value) => !value)}
+          className="hidden"
+        >
+          <span>
+            <Award className="size-5" aria-hidden />
+          </span>
+          <strong>{title}</strong>
+          <ChevronDown className="size-4" aria-hidden />
+        </button>
+        <div
+          data-award-icon
+          className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-primary/10 text-primary"
+        >
           <Award className="size-5" />
         </div>
-        <div className="order-last min-w-0 basis-full break-words">
-          <p className="text-sm font-semibold">
-            {toast.totalCount === 1
-              ? "Achievement unlocked"
-              : `${toast.totalCount} achievements unlocked`}
-          </p>
+        <div data-award-copy className="order-last min-w-0 basis-full break-words">
+          <p className="text-sm font-semibold">{title}</p>
           <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
             XP has been added and the latest unlocks are in Achievements.
           </p>
@@ -202,7 +222,12 @@ function AchievementToastCard({
           <X className="size-4" />
         </Button>
       </div>
-      <div className="space-y-2 px-4 py-3">
+      <div
+        id={detailsId}
+        data-award-details
+        data-expanded={expanded}
+        className="space-y-2 px-4 py-3"
+      >
         {toast.notifications.map((notification) => (
           <Link
             key={notificationKey(notification)}

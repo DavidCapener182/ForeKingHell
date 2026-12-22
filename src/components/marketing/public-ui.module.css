@@ -1,3 +1,7 @@
+.cookieBanner[aria-hidden="true"],
+:global(body):has([data-public-menu]) .cookieBanner {
+  display: none;
+}
 .cookieBanner {
   position: fixed;
   z-index: 130;
@@ -57,21 +61,71 @@
   display: none;
 }
 @media (max-width: 767px) {
+  /* Leave room below the last row when no choice has been made yet. */
+  :global(body):has(.cookieBanner)::after {
+    content: "";
+    order: 100;
+    flex: none;
+    height: calc(9.5rem + env(safe-area-inset-bottom));
+  }
   .cookieBanner {
-    right: 0.75rem;
-    left: 0.75rem;
+    right: 0;
+    left: 0;
+    bottom: 0;
     display: grid;
     gap: 0.625rem;
-    padding: 0.875rem;
-    max-height: calc(100svh - 2rem);
+    padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
+    border-width: 1px 0 0;
+    border-color: #c9cfb9;
+    border-radius: 0;
+    background: #faf8ed;
+    box-shadow: 0 -4px 24px #0015091a;
+    max-height: 52svh;
     overflow-y: auto;
+  }
+  .cookieBanner h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+  .cookieBanner p {
+    font:
+      500 0.875rem/1.36 -apple-system,
+      BlinkMacSystemFont,
+      "Helvetica Neue",
+      Arial,
+      sans-serif;
+  }
+  .cookieBanner a {
+    font-weight: 650;
+    white-space: nowrap;
   }
   .cookieActions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 0.625rem;
   }
   .cookieActions button {
-    padding-inline: 0.375rem;
+    padding: 0.5rem 0.375rem;
+    background: #fffef9;
+    font-size: 0.8125rem;
+  }
+  .cookieActions button:active {
+    background: #e5ebd8;
+  }
+  :global(body):has(input:focus, textarea:focus) .cookieBanner {
+    position: static;
+    order: 100;
+  }
+  :global(body):has(.cookieBanner) :is(form, main, footer) :is(a, button, input, summary) {
+    scroll-margin-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+  :global(body):has(.cookieBanner):has(input:focus, textarea:focus)::after {
+    display: none;
   }
   .mobileCta {
     position: fixed;

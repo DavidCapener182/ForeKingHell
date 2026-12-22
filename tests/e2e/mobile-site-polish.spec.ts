@@ -1,0 +1,108 @@
+import { expect, test, type Page } from "@playwright/test";
+import { prepareFlightPathFixture } from "./flight-path-fixture";
+import { hasLocalAuthBypass } from "./helpers";
+
+test.describe("Phone navigation and golf tools", () => {
+  test.skip(!hasLocalAuthBypass, "Requires the isolated local golfer fixture.");
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  async function openPage(page: Page, path: string) {
+    await page.goto("/surface/companion?next=" + encodeURIComponent(path));
+    const bar = page.getByRole("banner", { name: "Mobile app bar" });
+    await expect(bar).toHaveAttribute("data-mobile-nav-hydrated", "true");
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+      .toBe(true);
+    return page.getByRole("main");
+  }
+
+  test("keeps unsaved settings and reveals the selected friend tab", async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const cleanup = await prepareFlightPathFixture(page, String(info.project.use.baseURL));
+    try {
+      const main = await openPage(page, "/settings");
+      const general = main.getByRole("button", { name: /^General\b/ }).first();
+      await general.tap();
+      const name = main.getByLabel("Display name", { exact: true });
+      await name.fill("Unsent draft");
+      await page
+        .getByRole("banner", { name: "Mobile app bar" })
+        .getByRole("link", { name: "Back to Settings" })
+        .tap();
+      await general.tap();
+      await expect(name).toHaveValue("Unsent draft");
+
+      await openPage(page, "/friends");
+      const choose = main.getByRole("combobox", { name: "Choose from Friend sections" });
+      await choose.selectOption("blocked");
+      await expect(page).toHaveURL(/tab=blocked/);
+      const blocked = main.getByRole("tab", { name: /^Blocked/ });
+      await expect(blocked).toHaveAttribute("aria-selected", "true");
+      await expect(blocked).toBeInViewport({ ratio: 0.98 });
+      await choose.selectOption("friends");
+      await expect(main.getByRole("tab", { name: /^Friends/ })).toBeInViewport({ ratio: 0.98 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  test("finds a club, pages through measured shots and masks provider credentials", async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    const cleanup = await prepareFlightPathFixture(
+      page,
+      String(info.project.use.baseURL),
+      true,
+      false,
+      undefined,
+      false,
+      true,
+      false,
+      true,
+    );
+    try {
+      const main = await openPage(page, "/quick-bag");
+      await expect(
+        main.locator('[aria-label="Quick Bag"][data-quick-bag-hydrated="true"]'),
+      ).toBeVisible();
+      await main.getByRole("spinbutton", { name: "Target distance", exact: true }).fill("150");
+      await expect(main.locator("[data-quick-bag-best-match]")).toContainText("7 Iron");
+      await openPage(page, "/today?panel=patterns");
+      const clubs = main.getByRole("radiogroup", { name: "Chart club" });
+      const all = clubs.getByRole("radio", { name: "All clubs" });
+      await expect(all).toBeChecked();
+      await expect(all).toBeInViewport({ ratio: 0.98 });
+      const driver = clubs.getByRole("radio", { name: "Driver" });
+      await driver.tap();
+      await expect(driver).toBeChecked();
+      await all.tap();
+      await expect(all).toBeChecked();
+
+      await openPage(page, "/shots");
+      const pager = main.getByRole("navigation", { name: "Jump to another shot page" });
+      await expect(pager).toContainText("Shots 1–50 of 120");
+      await pager.getByRole("link", { name: "Go to shot page 2" }).tap();
+      await expect(pager).toContainText("Shots 51–100 of 120");
+      await pager.getByRole("link", { name: "Go to shot page 1" }).tap();
+      await expect(pager).toContainText("Shots 1–50 of 120");
+
+      await openPage(page, "/strokes-gained");
+      await expect(main.locator('[data-mobile-art="putting"]')).toContainText("Putting");
+      await openPage(page, "/rapsodo");
+      const input = main.getByLabel("Password", { exact: true });
+      const reveal = main.getByRole("button", { name: "Show password" });
+      await expect(input).toHaveAttribute("type", "password");
+      await input.fill("local-fixture");
+      await reveal.tap();
+      await expect(input).toHaveAttribute("type", "text");
+      await expect(reveal).toHaveAttribute("aria-pressed", "true");
+      await reveal.tap();
+      await expect(input).toHaveAttribute("type", "password");
+      await expect(input).toHaveValue("local-fixture");
+    } finally {
+      await cleanup();
+    }
+  });
+});

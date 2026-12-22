@@ -1,3 +1,4 @@
+import { CourseScenePhoto } from "@/app/course-twins/course-scene-photo";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Flag, Target } from "lucide-react";
 import type { TodayRound } from "@/lib/today-round-data";
@@ -55,28 +56,30 @@ export function TodayRoundView({ round }: { round: TodayRound }) {
   return (
     <section data-today-round className={styles.round} aria-labelledby="today-round-title">
       <div className={styles.hero}>
-        <div className={styles.intro}>
-          <div className={styles.eyebrow}>
-            <Flag size={14} aria-hidden /> Latest round <span>· {date}</span>
+        <CourseScenePhoto courseId={round.session.courseId}>
+          <div className={styles.intro}>
+            <div className={styles.eyebrow}>
+              <Flag size={14} aria-hidden /> Latest round <span>· {date}</span>
+            </div>
+            <h2 id="today-round-title">
+              {round.session.courseName ?? round.session.location ?? "Your latest round"}
+            </h2>
+            <p className={styles.course}>
+              {round.tee
+                ? `${round.tee.name} tees · ${round.tee.yards ? `${round.tee.yards.toLocaleString("en-GB")} yd · ` : ""}`
+                : ""}
+              {s.played.length} holes · Par {s.par}
+            </p>
+            <div className={styles.actions}>
+              <Link href={`/rounds/${round.session.id}`} className={styles.primaryLink}>
+                Review round <ArrowUpRight size={16} aria-hidden />
+              </Link>
+              <a href="#today-practice-progress" className={styles.secondaryLink}>
+                Practice & progress <ArrowDownRight size={16} aria-hidden />
+              </a>
+            </div>
           </div>
-          <h2 id="today-round-title">
-            {round.session.courseName ?? round.session.location ?? "Your latest round"}
-          </h2>
-          <p className={styles.course}>
-            {round.tee
-              ? `${round.tee.name} tees · ${round.tee.yards ? `${round.tee.yards.toLocaleString("en-GB")} yd · ` : ""}`
-              : ""}
-            {s.played.length} holes · Par {s.par}
-          </p>
-          <div className={styles.actions}>
-            <Link href={`/rounds/${round.session.id}`} className={styles.primaryLink}>
-              Review round <ArrowUpRight size={16} aria-hidden />
-            </Link>
-            <a href="#today-practice-progress" className={styles.secondaryLink}>
-              Practice & progress <ArrowDownRight size={16} aria-hidden />
-            </a>
-          </div>
-        </div>
+        </CourseScenePhoto>
         <div className={styles.result}>
           <div className={styles.gross}>
             <span className={styles.scoreLabel}>Gross score</span>

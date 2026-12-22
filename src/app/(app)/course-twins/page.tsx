@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPinned } from "lucide-react";
+import styles from "@/app/course-twins/course-twin-catalogue.module.css";
 import { CourseTwinCatalogue } from "@/app/course-twins/course-twin-catalogue";
 import { PageHeader, PageShell } from "@/components/premium";
 import { Button } from "@/components/ui/button";
@@ -12,13 +13,14 @@ export default async function CourseTwinCataloguePage() {
   const userId = await requireCurrentUserId();
   const twins = await listAvailableCourseTwins(userId);
   return (
-    <PageShell>
+    <PageShell contentClassName="gap-3 sm:gap-4 lg:gap-5">
       <PageHeader
         title="Course Twin"
-        description="Choose a course to explore its holes in 3D or replay your shots. Grade B uses real terrain with approximate putting contours."
+        className={styles.header}
+        description="Grade B uses real terrain with approximate putting contours."
         actions={
           <Button asChild variant="outline">
-            <Link href="/courses">
+            <Link href="/courses" prefetch={false}>
               <MapPinned className="size-4" aria-hidden />
               All courses
             </Link>

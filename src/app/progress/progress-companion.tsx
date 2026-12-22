@@ -214,6 +214,7 @@ export function ProgressCompanion({
   return (
     <div className="mobile-progress-screen" data-mobile-progress-story>
       <UntitledPageHeader
+        mobileArtwork="links"
         title="Progress"
         description="Your current evidence, goals and training history."
         actions={

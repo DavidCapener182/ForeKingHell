@@ -10,6 +10,7 @@ export function WelcomeJourney({ journey }: { journey: ActivationJourney }) {
     <PageShell>
       <div className="grid min-w-0 gap-5 pb-28 lg:pb-6">
         <PageHeader
+          mobileArtwork="range"
           title={
             journey.available
               ? next
@@ -43,14 +44,17 @@ export function WelcomeJourney({ journey }: { journey: ActivationJourney }) {
                 {count} of {journey.steps.length} evidence steps ready
               </p>
               <progress
-                className="h-2 w-full"
+                className="h-2 w-full overflow-clip rounded-full accent-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
                 max={Math.max(journey.steps.length, 1)}
                 value={count}
                 aria-label="Setup evidence progress"
               />
-              <Button asChild>
-                <Link href={next?.href ?? "/today"}>
-                  {next ? `Continue: ${next.title}` : "Open Today"}
+              <Button asChild className="min-h-12 w-full">
+                <Link
+                  href={next?.href ?? "/today"}
+                  aria-label={next ? `Continue: ${next.title}` : undefined}
+                >
+                  {next ? "Continue" : "Open Today"}
                 </Link>
               </Button>
             </div>

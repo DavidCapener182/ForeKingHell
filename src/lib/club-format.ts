@@ -1,3 +1,5 @@
+import { normalizeClubType } from "@/lib/club-type";
+
 const UNTRACKED_CLUB_TYPES = new Set(["ot", "other", "unknown", "putter"]);
 const SHORT_GAME_TOUCH_CLUB_TYPES = new Set(["sw", "lw", "wedge"]);
 
@@ -87,7 +89,8 @@ export function formatClubIdentityLabel(club: {
   return equipment === type ? type : `${type} · ${equipment}`;
 }
 
-export function clubSortValue(value: string) {
+export function clubSortValue(input: string) {
+  const value = normalizeClubType(input);
   if (value === "driver") {
     return 10;
   }

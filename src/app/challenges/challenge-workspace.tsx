@@ -122,8 +122,8 @@ export function ChallengeWorkspace({
         <CreateChallenge templates={templates} freePlan={freePlan} />
       </div>
       <p className="text-sm text-muted-foreground">
-        Loaded {challenges.length} challenges (latest 80 maximum). Swipe the status strip for more
-        views. Joining alone does not count as qualifying evidence.
+        Showing {challenges.length} {challenges.length === 1 ? "challenge" : "challenges"} (up to
+        80). Join and record qualifying shots to compete.
       </p>
       <UntitledTabs
         label="Challenge status"

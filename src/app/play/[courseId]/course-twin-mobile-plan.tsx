@@ -1,39 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import type {
-  CourseTwinManifest,
-  CourseTwinHole,
-  CourseTwinFeature,
-} from "@/lib/course-twin-contract";
+import type { CourseTwinManifest, CourseTwinHole } from "@/lib/course-twin-contract";
 import type {
   CourseTwinStrategyClub,
   CourseTwinStrategyDocument,
 } from "@/lib/course-twin-strategy";
 import {
   mobileCourseTwinPlanOptions,
-  mobilePlanFeatures,
   mobilePlanHasMappedSurfaces,
   modelledHazardChance,
-  projectedLandingEllipse,
   type MobilePlanIntent,
 } from "@/lib/course-twin-mobile-plan";
-import { overheadProjection } from "@/lib/course-twin-overhead";
 import { formatClubType } from "@/lib/club-format";
 import styles from "./course-twin-overhead.module.css";
 
-const renderOrder: CourseTwinFeature["type"][] = [
-  "course_boundary",
-  "rough",
-  "trees",
-  "fairway",
-  "tee",
-  "green",
-  "bunker",
-  "water",
-];
+import { CourseTwinHoleMap } from "./course-twin-hole-map";
+
 export function CourseTwinMobilePlan({
   manifest,
   hole,
@@ -50,6 +35,7 @@ export function CourseTwinMobilePlan({
   const [document, setDocument] = useState<CourseTwinStrategyDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const [issue, setIssue] = useState<"bag" | "plan" | null>(null);
   const [localIntent, setIntent] = useState<MobilePlanIntent>("normal");
   const intent = selectedIntent ?? localIntent;
   const [customClub, setCustomClub] = useState<string | null>(null);
@@ -61,10 +47,22 @@ export function CourseTwinMobilePlan({
     )
       .then(async (response) => {
         const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (response.status === 403 && data.code === "PLAN_REQUIRED") {
+          setIssue("plan");
+          setError("Hole 1 is free to plan. Pro unlocks the rest of the course.");
+          return;
+        }
+        if (response.status === 422) {
+          setIssue("bag");
+          setError("Add five trusted full swings with carry and side readings for one club.");
+          return;
+        }
         if (
           !response.ok ||
           data.modelVersion !== "dispersion-monte-carlo-v1" ||
-          data.holeNumber !== hole.holeNumber
+          data.holeNumber !== hole.holeNumber ||
+          !Array.isArray(data.clubs)
         )
           throw new Error(data.error ?? "Strategy is unavailable for this hole.");
         if (!controller.signal.aborted) {
@@ -89,107 +87,17 @@ export function CourseTwinMobilePlan({
   const selected = customClub
     ? (document?.clubs.find((club) => club.clubId === customClub) ?? null)
     : (options?.[intent] ?? null);
-  const features = useMemo(
-    () =>
-      mobilePlanFeatures(manifest, hole.holeNumber).sort(
-        (a, b) => renderOrder.indexOf(a.type) - renderOrder.indexOf(b.type),
-      ),
-    [manifest, hole.holeNumber],
-  );
-  const project = useMemo(
-    () =>
-      overheadProjection(
-        hole,
-        [],
-        [
-          ...features
-            .filter(
-              (feature) =>
-                feature.holeNumber === hole.holeNumber && feature.type !== "course_boundary",
-            )
-            .flatMap((feature) => feature.rings.flat()),
-          ...(document?.clubs.flatMap((club) => club.landingCloud) ?? []),
-        ],
-      ),
-    [hole, features, document],
-  );
-  const ellipse = selected ? projectedLandingEllipse(selected.landingCloud.map(project)) : null;
-  const tee = project(hole.tee);
-  const green = project(hole.green);
   return (
-    <>
-      <div className={styles.planMap}>
-        <div className={styles.mapCaption}>
-          <span>Reference tee</span>
-          <span>{mappedSurfaces ? "Mapped hole" : "Estimated outline"}</span>
-        </div>
-        <svg
-          viewBox="0 0 320 360"
-          role="img"
-          aria-label={`Hole ${hole.holeNumber} ${mappedSurfaces ? "mapped surfaces" : "estimated outline"}${selected ? ` and ${formatClubType(selected.clubType)} modelled landing spread` : ""}`}
-        >
-          {features.map((feature) => (
-            <path
-              key={feature.id}
-              d={feature.rings
-                .map((ring) => `M${ring.map((point) => project(point).join(",")).join("L")}Z`)
-                .join(" ")}
-              fillRule="evenodd"
-              className={styles[feature.type]}
-            />
-          ))}
-          <polyline
-            points={hole.centerline.map((point) => project(point).join(",")).join(" ")}
-            className={styles.centerline}
-          />
-          {ellipse ? (
-            <>
-              <path
-                d={`M${tee.join(",")}L${ellipse.cx},${ellipse.cy}`}
-                className={styles.plannedPath}
-              />
-              <ellipse
-                data-modelled-dispersion
-                cx={ellipse.cx}
-                cy={ellipse.cy}
-                rx={ellipse.rx}
-                ry={ellipse.ry}
-                transform={`rotate(${ellipse.angle} ${ellipse.cx} ${ellipse.cy})`}
-                className={styles.dispersion}
-              />
-              <circle cx={ellipse.cx} cy={ellipse.cy} r="3.5" className={styles.target} />
-              <path
-                d={`M${ellipse.cx - 8},${ellipse.cy}h16 M${ellipse.cx},${ellipse.cy - 8}v16`}
-                className={styles.targetCross}
-              />
-            </>
-          ) : null}
-          <circle cx={tee[0]} cy={tee[1]} r="6" className={styles.teeMarker} />
-          <text x={tee[0]} y={tee[1] + 18} textAnchor="middle" className={styles.mapLabel}>
-            TEE
-          </text>
-          <circle cx={green[0]} cy={green[1]} r="5" className={styles.greenMarker} />
-          <path d={`M${green[0]},${green[1]}v-17l10,4l-10,4`} className={styles.flagMarker} />
-        </svg>
-        <p className={styles.mapLegend}>
-          {mappedSurfaces ? "Mapped surfaces" : "Estimated placement"} ·{" "}
-          {selected ? "modelled landing spread" : "reference geometry"}
-        </p>
-      </div>
+    <div className={styles.planLayout}>
+      <CourseTwinHoleMap manifest={manifest} hole={hole} clubs={document?.clubs} club={selected} />
       <section className={styles.planDecision} aria-label="Hole strategy">
-        {!mappedSurfaces ? (
-          <p className={styles.mapWarning}>
-            Estimated hole outline. Hazard-based choices are unavailable until the course surfaces
-            are mapped.
-          </p>
-        ) : null}
         {selected && document && options ? (
           <>
             <div className={styles.planHeading} aria-live="polite">
               <div>
                 <p>
                   {!mappedSurfaces
-                    ? "Club distance preview"
+                    ? "Distance preview"
                     : customClub
                       ? "Your comparison"
                       : intent === "normal"
@@ -208,88 +116,66 @@ export function CourseTwinMobilePlan({
                 <strong>{Math.round(selected.carryMedianYd)}</strong>
                 <span>yd carry</span>
               </div>
+              <div className={styles.metric}>
+                <strong>{Math.round(selected.averageRemainingYd)}</strong>
+                <span>yd leave</span>
+              </div>
             </div>
+            {mappedSurfaces && !selectedIntent && (
+              <div className={styles.planOptions} role="group" aria-label="Strategy approach">
+                {(["safe", "normal", "aggressive"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={!options[value]}
+                    aria-pressed={!customClub && intent === value}
+                    onClick={() => {
+                      setIntent(value);
+                      onIntentChange?.(value);
+                      setCustomClub(null);
+                    }}
+                  >
+                    {value === "safe" ? "Safe" : value === "normal" ? "Normal" : "Aggressive"}
+                  </button>
+                ))}
+              </div>
+            )}
+            {allowCustomClub && (
+              <PlanClubPicker
+                document={document}
+                selected={selected}
+                onChange={setCustomClub}
+                label={mappedSurfaces ? "Compare strategy club" : "Preview club"}
+              />
+            )}
             {mappedSurfaces ? (
-              <>
-                <div className={styles.planOptions} role="group" aria-label="Strategy approach">
-                  {(["safe", "normal", "aggressive"] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      disabled={!options[value]}
-                      aria-pressed={!customClub && intent === value}
-                      onClick={() => {
-                        setIntent(value);
-                        onIntentChange?.(value);
-                        setCustomClub(null);
-                      }}
-                    >
-                      {value === "safe" ? "Safe" : value === "normal" ? "Normal" : "Aggressive"}
-                    </button>
-                  ))}
-                </div>
+              <div>
                 <p className={styles.planAim}>
                   {Math.abs(selected.aimOffsetYd) < 1
                     ? "Aim on the mapped centre line"
                     : `Aim ${Math.round(Math.abs(selected.aimOffsetYd))} yd ${selected.aimOffsetYd > 0 ? "right" : "left"} of the mapped centre line`}
                 </p>
                 <PlanReason club={selected} />
-                <div className={styles.planNumbers}>
-                  <p>
-                    <strong>{Math.round(selected.averageRemainingYd)}</strong>
-                    <span>yd modelled leave</span>
-                  </p>
-                  <p>
-                    <strong>{Math.round(modelledHazardChance(selected) * 100)}%</strong>
-                    <span>Modelled hazard chance</span>
-                  </p>
-                </div>
-              </>
+              </div>
             ) : (
-              <>
-                {allowCustomClub ? (
-                  <PlanClubPicker
-                    document={document}
-                    selected={selected}
-                    onChange={setCustomClub}
-                    label="Preview club"
-                  />
-                ) : (
-                  <h2>
-                    {formatClubType(selected.clubType)} · {Math.round(selected.carryMedianYd)}y
-                    carry
-                  </h2>
-                )}
-                <p className={styles.planReason}>
-                  Your measured carry and spread, placed from the reference tee. Actual hazards and
-                  tee position need checking.
-                </p>
-              </>
+              <p className={styles.mapWarning}>
+                Modelled spread and leave from the reference tee. Check the tee position and hazards
+                on the course.
+              </p>
             )}
-            <p className="text-sm">
-              Confidence: {selected.confidence.replaceAll("_", " ")}
-              {selected.evidenceWindow?.lowCarryYd != null &&
-              selected.evidenceWindow?.highCarryYd != null
-                ? ` · measured carry window ${Math.round(selected.evidenceWindow.lowCarryYd)}–${Math.round(selected.evidenceWindow.highCarryYd)}y`
-                : ""}
-            </p>
-            <p className="text-sm text-muted-foreground">{document.disclosure}</p>
-            {!mappedSurfaces ? (
-              <p className="text-sm">Estimated outline — treat hazards cautiously.</p>
-            ) : null}
             <details className={styles.planEvidence}>
               <summary>
                 {selected.sampleSize} trusted shots · view evidence
                 <ChevronDown aria-hidden />
               </summary>
-              {mappedSurfaces && allowCustomClub ? (
-                <PlanClubPicker
-                  document={document}
-                  selected={selected}
-                  onChange={setCustomClub}
-                  label="Compare strategy club"
-                />
-              ) : null}
+              <p>
+                Confidence · {selected.confidence.replaceAll("_", " ")}
+                {selected.evidenceWindow?.lowCarryYd != null &&
+                selected.evidenceWindow?.highCarryYd != null
+                  ? ` · measured carry window ${Math.round(selected.evidenceWindow.lowCarryYd)}–${Math.round(selected.evidenceWindow.highCarryYd)} yd`
+                  : ""}
+              </p>
+              <p>{document.disclosure}</p>
               <p>
                 Latest reliable carry · same window as Bag.{" "}
                 {selected.evidenceWindow?.lateralSampleSize ?? selected.sampleSize} measured side
@@ -312,8 +198,8 @@ export function CourseTwinMobilePlan({
                 <p>No longer measured club offers a shorter modelled leave.</p>
               ) : null}
               <p>
-                The ellipse shows two standard deviations of simulated landings. Distribution widths
-                include model minimums. This is a modelled comparison, not a safe landing guarantee.
+                The ellipse shows two standard deviations of simulated landings. The model sets a
+                minimum spread. Actual results may vary.
               </p>
               <p>
                 Targets use the mapped reference tee and centre line. Confirm actual tee position
@@ -324,23 +210,27 @@ export function CourseTwinMobilePlan({
         ) : (
           <div className={styles.planState} role="status">
             <h2>
-              {error
-                ? "Strategy unavailable"
-                : document?.clubs.length
-                  ? "No measured option for this intent"
-                  : document
-                    ? "More shot evidence needed"
-                    : "Finding your club"}
+              {issue === "plan"
+                ? "Round plan · Pro"
+                : issue === "bag"
+                  ? "Build your bag"
+                  : error
+                    ? "Strategy unavailable"
+                    : document?.clubs.length
+                      ? "No measured option for this intent"
+                      : document
+                        ? "More shot evidence needed"
+                        : "Finding your club"}
             </h2>
             <p>
               {error ??
                 (document?.clubs.length
-                  ? "Choose Normal to view your measured recommendation. No alternative is invented."
+                  ? "Choose Normal to see your measured recommendation."
                   : document
                     ? "Add trusted full-swing carry and side readings to model this hole."
                     : "Using your latest trusted bag evidence.")}
             </p>
-            {error ? (
+            {error && !issue ? (
               <button
                 type="button"
                 onClick={() => {
@@ -351,13 +241,20 @@ export function CourseTwinMobilePlan({
                 Try again
               </button>
             ) : null}
-            <Link href="/quick-bag" prefetch={false}>
-              Open Quick Bag
-            </Link>
+            {issue === "plan" && (
+              <Link href="/billing?required=pro&feature=course_twin_round_plan" prefetch={false}>
+                Compare plans
+              </Link>
+            )}
+            {issue === "bag" || (document && !document.clubs.length) ? (
+              <Link href="/quick-bag" prefetch={false}>
+                Open Quick Bag
+              </Link>
+            ) : null}
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 function PlanReason({ club }: { club: CourseTwinStrategyClub }) {
@@ -368,6 +265,7 @@ function PlanReason({ club }: { club: CourseTwinStrategyClub }) {
       {green > fairway
         ? `${green}% of simulated landings reach the mapped green.`
         : `${fairway}% of simulated landings reach the mapped fairway.`}{" "}
+      {Math.round(modelledHazardChance(club) * 100)}% modelled hazard chance.
     </p>
   );
 }
@@ -385,7 +283,7 @@ function PlanClubPicker({
 }) {
   return (
     <label className={styles.shotSelect}>
-      {label}
+      <span className="sr-only">{label}</span>
       <span className={styles.selectWrap}>
         <select
           aria-label={label}
@@ -394,7 +292,7 @@ function PlanClubPicker({
         >
           {document.clubs.map((club) => (
             <option key={club.clubId} value={club.clubId}>
-              {formatClubType(club.clubType)} · {Math.round(club.carryMedianYd)} yd
+              {formatClubType(club.clubType)} · {Math.round(club.carryMedianYd)} yd carry
             </option>
           ))}
         </select>

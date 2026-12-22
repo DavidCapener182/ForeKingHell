@@ -1,541 +1,957 @@
-.screen {
-  --map-ground: #e5eddf;
-  --map-fairway: #b4d2a1;
-  --map-green: #82b884;
-  --map-bunker: #ede0b5;
-  --map-water: #9cc9db;
-  --map-rough: #cedfc2;
-  --map-trees: #97b092;
-  --map-outline: #557553;
-  --map-ink: #244332;
-  --map-accent: #167648;
+/* The map and plan share the same fixed-contrast palette as the 3D controls,
+   even when the surrounding app follows the phone's light appearance. */
+.screen,
+.round,
+.desktop {
+  --ink: #f8fff7;
+  --dim: #bdd1c8;
+  --edge: rgb(219 255 233 / 15%);
+  --surface: #112e25;
+  --accent: #e7ff79;
+  --base: #081e18;
+  --ios-grouped-surface: var(--surface);
+  --ios-label: var(--ink);
+  --ios-separator: var(--edge);
+  --muted-foreground: var(--dim);
+  --pad: clamp(0.75rem, 3.4vw, 1.5rem);
+  --top: max(0.5rem, env(safe-area-inset-top));
+  --bottom: max(0.875rem, env(safe-area-inset-bottom));
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--base);
+  line-height: 1.4;
+  text-align: left;
+  font-size: 0.9375rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 max(var(--pad), env(safe-area-inset-right)) var(--bottom)
+    max(var(--pad), env(safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+.screen,
+.round {
+  min-height: 0;
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: var(--ios-label, #fff);
-  background: var(--ios-background, #07150e);
-  padding: max(0.5rem, env(safe-area-inset-top)) 1rem calc(5rem + env(safe-area-inset-bottom));
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  touch-action: pan-y;
+  scroll-padding-top: calc(4rem + var(--top));
 }
-.screen button,
-.screen a,
-.screen summary,
-.screen select {
+.round[id="main-content"] {
+  height: auto;
+  min-height: calc(100dvh - 3.5rem);
+  background: var(--base) !important;
+}
+:is(.screen, .round, .desktop) :is(button, a, summary, select, input) {
   min-height: 2.75rem;
   touch-action: manipulation;
+  cursor: pointer;
 }
-.screen button:disabled {
-  opacity: 0.35;
-}
-.screen button:active:not(:disabled) {
-  opacity: 0.65;
-}
-.screen button:focus-visible,
-.screen a:focus-visible,
-.screen input:focus-visible,
-.screen select:focus-visible {
-  outline: 2px solid var(--ios-tint, #52d894);
-  outline-offset: 2px;
-}
-.header {
-  min-height: 2.75rem;
-  margin-left: 3rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+:where(.screen, .round, .desktop) :is(button, a) {
+  display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-}
-.header p {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.header span,
-.session,
-.result,
-.detail,
-.holeHeading p {
-  color: var(--ios-secondary-label, #aab6ae);
-  font-size: 0.8125rem;
-}
-.modes {
-  margin: 1rem 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 0.1875rem;
-  border-radius: 0.75rem;
-  background: var(--ios-fill, #25392d);
-}
-.modes button,
-.modes a {
-  display: grid;
-  place-items: center;
-  font-size: 0.9375rem;
-  border-radius: 0.5625rem;
-  font-weight: 600;
-}
-.modes [aria-pressed="true"] {
-  background: var(--ios-grouped-surface, #10271a);
-}
-.holeHeading {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 1rem 0 0.75rem;
-}
-.holeHeading h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-.map {
-  background: var(--map-ground);
-  border-radius: 1rem;
-  overflow: hidden;
-  color: var(--map-ink);
-}
-.map p {
-  padding: 0.75rem 0.75rem 0;
-  font-size: 0.6875rem;
-}
-.map svg {
-  width: 100%;
-  height: clamp(11.25rem, 31dvh, 17.5rem);
-}
-.fairway {
-  fill: var(--map-fairway);
-  stroke: var(--map-outline);
-  stroke-width: 0.5;
-}
-.green {
-  fill: var(--map-green);
-}
-.tee {
-  fill: #a9c99b;
-}
-.bunker {
-  fill: var(--map-bunker);
-}
-.water {
-  fill: var(--map-water);
-}
-.rough,
-.trees {
-  fill: var(--map-trees);
-}
-.course_boundary {
-  fill: none;
-  stroke: #799780;
-  stroke-width: 0.5;
-}
-.centerline {
-  fill: none;
-  stroke: var(--map-outline);
-  stroke-width: 1;
-  stroke-dasharray: 3 5;
-  opacity: 0.4;
-}
-.greenMarker {
-  fill: var(--map-accent);
-}
-.flight {
-  fill: none;
-  stroke: var(--map-accent);
-  stroke-width: 2;
-}
-.roll {
-  fill: none;
-  stroke: var(--map-accent);
-  stroke-width: 2;
-  stroke-dasharray: 3 3;
-}
-.completed {
-  fill: none;
-  stroke: var(--map-accent);
-  stroke-width: 1.5;
-  opacity: 0.5;
-}
-.ball {
-  fill: white;
-  stroke: #173e2b;
-  stroke-width: 1.5;
-}
-.playback {
-  padding: 1rem 0 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.shotHeading {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: center;
-}
-.shotHeading span {
-  font-size: 0.8125rem;
-  color: var(--ios-secondary-label, #aab6ae);
-}
-.shotHeading h2 {
-  font-size: 1.375rem;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 650;
 }
-.metric {
-  text-align: right;
+:where(.screen, .round, .desktop) :is(button, a) svg,
+.holeHeading svg,
+.selectWrap svg,
+.planEvidence svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+:is(.screen, .round, .desktop) button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:is(.screen, .round, .desktop) :is(a, button:enabled):active {
+  opacity: 0.7;
+}
+:is(.screen, .round, .desktop) :is(a, button, summary, select, input):focus-visible,
+.holeHeading:focus-within {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+:is(.topBar, .roundHeader) {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  background: var(--base);
+  padding: var(--top) 0 0.5rem;
+  border-bottom: 1px solid var(--edge);
+}
+.header,
+.roundHeader {
   display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.65rem;
+  min-height: 2.75rem;
 }
-.metric strong {
-  font-size: 1.875rem;
-  line-height: 1.1;
+.screen:not([data-read-only]) .header {
+  padding-left: 3rem;
+}
+.roundHeader {
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+}
+.header p,
+.roundHeader h1 {
+  font-size: 1rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
-.shotSelect {
+.header span,
+.roundHeader p,
+.session,
+.result,
+.mapWarning,
+.planReason,
+.planState p,
+.notice,
+.saved p,
+.empty p,
+.detail,
+.planEvidence p,
+.paywall p {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.header button,
+.roundHeader a,
+.navigation button,
+.transport button,
+.planState button,
+.paywall > button {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  padding: 0 0.85rem;
+}
+.roundHeader a,
+.navigation button {
+  width: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.roundHeader .save,
+.transport button:nth-child(2),
+.planState a,
+.paywall > a,
+.links a:first-child {
+  background: var(--accent);
+  color: var(--base);
+  padding: 0 0.85rem;
+}
+.navigation {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  gap: 0.25rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.holeHeading {
+  position: relative;
+  min-height: 2.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
-}
-.shotSelect select {
-  appearance: none;
-  width: 100%;
-  height: 2.75rem;
-  min-width: 0;
-  background: var(--ios-grouped-surface, #10271a);
-  padding: 0 2rem 0 0.5rem;
-  border-radius: 0.5rem;
-  color: inherit;
-}
-.selectWrap {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.selectWrap svg {
-  position: absolute;
-  right: 0.5rem;
-  top: 0.875rem;
-  width: 1rem;
-  height: 1rem;
-  pointer-events: none;
-}
-.scrubber {
-  width: 100%;
-  height: 2.75rem;
-  accent-color: var(--ios-tint, #52d894);
-}
-.transport {
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
-  gap: 0.5rem;
-}
-.transport button {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.15rem 0.65rem;
   border-radius: 0.625rem;
-  background: var(--ios-fill, #25392d);
-  font-weight: 600;
 }
-.transport svg,
-.navigation svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-.links {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-.links a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ios-tint, #52d894);
-  font-weight: 600;
-}
-.detail {
-  margin-top: 0.5rem;
-}
-.detail summary {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-.detail p {
-  margin-bottom: 0.5rem;
-}
-.detail a {
-  text-decoration: underline;
-}
-.detail button {
-  color: var(--ios-tint, #52d894);
-}
-.empty {
-  padding-top: 1rem;
-}
-.empty h2 {
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-.empty p {
-  font-size: 0.875rem;
-  color: var(--ios-secondary-label, #aab6ae);
-  margin-top: 0.25rem;
-}
-.navigation {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem max(0.5rem, env(safe-area-inset-bottom));
-  background: var(--ios-grouped-surface, #10271a);
-  border-top: 1px solid var(--ios-separator, #35473c);
-}
-.navigation button {
-  display: flex;
-  gap: 0.125rem;
-  align-items: center;
-  color: var(--ios-tint, #52d894);
-}
-.navigation button:last-child {
-  justify-content: end;
-}
-.navigation span {
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ios-secondary-label, #aab6ae);
-}
-
-.modes[data-read-only] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.header button {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  border-radius: 50%;
-  background: var(--ios-fill, #e7eee9);
-  color: var(--ios-tint, #167648);
-  font-weight: 650;
-}
-.planMap {
-  position: relative;
-  margin-inline: -1rem;
-  overflow: hidden;
-  background: var(--map-ground);
-  color: var(--map-ink);
-}
-.planMap > svg {
-  display: block;
-  width: 100%;
-  height: clamp(18rem, 43dvh, 27rem);
-}
-.mapCaption {
+.holeHeading select {
   position: absolute;
-  inset: 0.75rem 1rem auto;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.6875rem;
-  color: var(--map-ink);
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
 }
-.mapLegend {
-  margin: 0;
-  padding: 0.25rem 1rem 0.875rem;
-  font-size: 0.6875rem;
-  color: var(--map-ink);
+.holeHeading h1,
+.holeHeading span {
+  font-size: clamp(1.05rem, 5vw, 1.375rem);
+  letter-spacing: -0.035em;
+  font-weight: 700;
 }
-.plannedPath {
-  fill: none;
-  stroke: var(--map-accent);
-  stroke-width: 1.75;
-  stroke-dasharray: 5 4;
+.holeHeading p {
+  font-size: 0.93rem;
+  color: var(--dim);
 }
-.dispersion {
-  fill: color-mix(in srgb, var(--map-accent) 18%, transparent);
-  stroke: var(--map-accent);
-  stroke-width: 1.5;
+.holeHeading svg {
+  width: 0.95rem;
+  color: var(--dim);
 }
-.target {
-  fill: white;
-  stroke: var(--map-accent);
-  stroke-width: 1.5;
-}
-.targetCross {
-  stroke: var(--map-accent);
-  stroke-width: 1;
-}
-.teeMarker {
-  fill: white;
-  stroke: var(--map-ink);
-  stroke-width: 2;
-}
-.flagMarker {
-  fill: var(--map-accent);
-  stroke: var(--map-ink);
-  stroke-width: 1;
-}
-.mapLabel {
-  fill: var(--map-ink);
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 1px;
-}
-.planDecision {
-  margin-inline: -1rem;
-  padding: 1.125rem 1rem 0.5rem;
-  background: var(--ios-grouped-surface, white);
-}
-.planHeading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-.planHeading p {
-  margin: 0 0 0.125rem;
-  color: var(--ios-secondary-label, #617069);
-  font-size: 0.8125rem;
-}
-.planHeading h2 {
-  font-size: 1.5rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-.planHeading .metric span {
-  color: var(--ios-secondary-label, #617069);
-  font-size: 0.8125rem;
-}
+.modes,
 .planOptions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.1875rem;
-  margin-block: 1rem;
+  gap: 0.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--surface);
   padding: 0.1875rem;
-  border-radius: 0.6875rem;
-  background: var(--ios-fill, #e7eee9);
+  margin-bottom: 0.75rem;
 }
+.modes[data-read-only] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.planOptions {
+  margin: 0;
+}
+.modes :is(button, a),
 .planOptions button {
+  color: var(--dim);
+  border-radius: 0.75rem;
+}
+.modes [aria-pressed="true"],
+.planOptions [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+.planLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.mapPanel {
+  isolation: isolate;
   min-width: 0;
-  padding: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  border-radius: 0.5rem;
+  overflow: hidden;
+  border-radius: 1.125rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
 }
-.planOptions button[aria-pressed="true"] {
-  color: var(--ios-tint, #167648);
-  background: var(--ios-grouped-surface, white);
+.mapStage {
+  container-type: size;
+  height: clamp(16rem, 42dvh, 28rem);
+  position: relative;
+  background: #244b30;
+  overflow: hidden;
 }
-.planAim {
-  margin: 0 0 0.375rem;
+.mapDrawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.mapDrawing[data-measurable] {
+  cursor: crosshair;
+}
+.mapCaption {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  gap: 2rem;
+}
+.mapCaption span,
+.mapCaption button,
+.attribution {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  line-height: 1.25;
+  color: white;
+  border-radius: 0.75rem;
+  background: rgb(5 27 17 / 86%);
+  padding: 0.45rem 0.6rem;
+}
+.mapCaption button {
+  pointer-events: auto;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.82rem;
+  border: 1px solid rgb(255 255 255 / 32%);
+}
+.mapCaption button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+.attribution {
+  padding: 0.3rem 0.65rem;
+  color: var(--dim);
+  background: rgb(0 0 0 / 16%);
+  font-weight: 500;
+  font-size: 0.655rem;
+  line-height: 1.35;
+  border-radius: 0;
+}
+.mapPanel[data-photo] .mapStage {
+  height: clamp(16rem, 39dvh, 25rem);
+}
+.mapDrawing .tee {
+  fill: #a1c980;
+  stroke: #6c9b4c;
+}
+.mapDrawing .rough {
+  fill: #446e3b;
+}
+.mapDrawing .fairway {
+  stroke: #578b45;
+  stroke-width: 0.9;
+}
+.mapDrawing .water {
+  stroke: #74c0b2;
+  stroke-width: 1;
+}
+.mapDrawing .green {
+  fill: #a9d769;
+  stroke: #5f9d45;
+  stroke-width: 1.5;
+}
+.mapDrawing .trees {
+  stroke: #20492a;
+  stroke-width: 0.75;
+}
+.mapDrawing .bunker {
+  fill: #f5df9e;
+  stroke: #b99d63;
+  stroke-width: 0.85;
+}
+.mapText,
+.carryLabel {
+  font-size: 11px;
+  font-weight: 750;
+  fill: white;
+  paint-order: stroke;
+  stroke: #123924;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.carryLabel {
+  stroke: none;
+  fill: #f3ffbd;
+}
+/* A 360-unit viewBox should never shrink the numbers to 6px on a short phone. */
+@container (max-height: 345px) {
+  .mapText {
+    font-size: 13.5px;
+  }
+  .carryBadge {
+    transform: scale(1.22);
+  }
+}
+@container (max-height: 285px) {
+  .mapText {
+    font-size: 16px;
+    stroke-width: 4;
+  }
+  .carryBadge {
+    transform: scale(1.42);
+  }
+}
+@container (max-height: 230px) {
+  .mapText {
+    font-size: 19px;
+    stroke-width: 5;
+  }
+  .carryBadge {
+    transform: scale(1.72);
+  }
+}
+.ball {
+  fill: white;
+  stroke: #113d2b;
+  stroke-width: 2;
+}
+.flight,
+.roll,
+.completed {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+}
+.flight {
+  stroke: #ecff79;
+}
+.roll {
+  stroke: #ffe8b6;
+  stroke-dasharray: 3 4;
+}
+.completed {
+  stroke: #f6fff9;
+  stroke-opacity: 0.57;
+  stroke-width: 1.6;
+}
+.measure button {
+  display: flex;
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--dim);
+  min-height: 2.875rem;
+  padding: 0.35rem 0.5rem;
+}
+.measure strong,
+.measure svg {
+  color: var(--accent);
+}
+.planDecision,
+.playback,
+.planState,
+.empty,
+.paywall,
+.saved {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  align-content: start;
+}
+.planHeading,
+.shotHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+.planHeading > div:first-child,
+.shotHeading > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.planHeading p,
+.metric span,
+.shotHeading > div > span {
+  font-size: 0.8rem;
+  color: var(--dim);
+  font-weight: 550;
+}
+.planHeading h2,
+.shotHeading h2,
+.planState h2,
+.empty h2,
+.paywall > h2,
+.metric strong {
+  font-weight: 700;
+  font-size: clamp(1.25rem, 5.8vw, 1.75rem);
+  letter-spacing: -0.035em;
+  line-height: 1.17;
+}
+.metric {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+.metric strong {
+  color: var(--accent);
+}
+.planAim,
+.saved h2 {
   font-size: 1rem;
-  line-height: 1.45;
-  font-weight: 600;
+  font-weight: 650;
 }
 .planReason {
-  margin: 0;
+  margin-top: 0.35rem;
+}
+.shotSelect {
+  display: block;
+  min-width: 0;
+}
+.selectWrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.selectWrap select,
+.desktop input[type="search"] {
+  display: block;
+  appearance: none;
+  width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.5rem 2.5rem 0.5rem 0.85rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+.selectWrap svg {
+  position: absolute;
+  right: 0.875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.planEvidence,
+.detail {
+  border-top: 1px solid var(--edge);
+  padding: 0.2rem 0;
+}
+.planEvidence summary,
+.detail summary {
   font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--ios-secondary-label, #617069);
-}
-.planNumbers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding-block: 1rem;
-  gap: 1rem;
-  border-bottom: 1px solid var(--ios-separator, #d8e1db);
-}
-.planNumbers p {
-  margin: 0;
-  display: grid;
-  gap: 0.125rem;
-}
-.planNumbers strong {
-  font-size: 1.375rem;
   font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.planNumbers span {
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--ios-secondary-label, #617069);
-}
-.planEvidence {
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  color: var(--ink);
+  align-content: center;
 }
 .planEvidence summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  color: var(--ios-tint, #167648);
-  cursor: pointer;
+  list-style: none;
 }
-.planEvidence summary > svg {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
+.planEvidence summary::-webkit-details-marker {
+  display: none;
 }
-.planEvidence[open] summary > svg {
+.planEvidence[open] summary svg {
   transform: rotate(180deg);
 }
-.planEvidence p {
-  margin: 0.75rem 0;
-  color: var(--ios-secondary-label, #617069);
+.planEvidence p,
+.detail p,
+.saved p,
+.empty p {
+  margin-top: 0.45rem;
 }
-.planState h2 {
-  font-size: 1.125rem;
-  font-weight: 650;
+.detail a {
+  color: var(--accent);
+  text-decoration: underline;
 }
-.planState p {
-  margin-block: 0.5rem;
-  font-size: 0.9375rem;
-  color: var(--ios-secondary-label, #617069);
+.links {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
 }
-.planState button,
-.planState a {
-  display: inline-flex;
+.links :is(a, button) {
+  flex: auto;
+  border: 1px solid var(--edge);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.86rem;
+}
+.links a:first-child {
+  background: var(--surface);
+  color: var(--ink);
+}
+.transport {
+  display: grid;
+  grid-template-columns: 3rem 1fr 3rem;
+  gap: 0.5rem;
+}
+.scrubber {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: -0.6rem 0;
+}
+.notice,
+.paywall,
+.saved,
+.empty {
+  padding: 1rem;
+  background: var(--surface);
+  border-radius: 1rem;
+}
+.notice {
+  margin: 0 0 0.8rem;
+}
+.saved {
+  margin-top: 1rem;
+  gap: 0.5rem;
+}
+.paywall section {
+  background: var(--background);
+  color: var(--foreground);
+}
+.paywall section p {
+  color: inherit;
+}
+.desktop {
+  padding-top: var(--pad);
+  min-height: calc(100dvh - 4rem);
+}
+:global([data-shared-course-twin-viewport]) .desktop {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.desktopHeader,
+.desktopTitle {
+  display: flex;
   align-items: center;
-  margin-right: 1rem;
-  color: var(--ios-tint, #167648);
-  font-weight: 600;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
-@media (prefers-color-scheme: dark) {
-  .screen {
-    --map-ground: #112b20;
-    --map-fairway: #325b3d;
-    --map-green: #568e5b;
-    --map-bunker: #c5b681;
-    --map-water: #326775;
-    --map-rough: #1d3a28;
-    --map-trees: #1b412e;
-    --map-outline: #719776;
-    --map-ink: #d6eddf;
-    --map-accent: #86dfac;
+.desktopHeader {
+  padding-bottom: 1.125rem;
+  border-bottom: 1px solid var(--edge);
+}
+.desktopHeader h1,
+.desktopTitle h2 {
+  font-size: clamp(1.3rem, 2.2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.desktopHeader p,
+.desktopTitle p {
+  color: var(--dim);
+  margin-top: 0.25rem;
+}
+.desktopHeader button,
+.desktopHeader a {
+  padding: 0.5rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+}
+.desktopHeader button {
+  margin-left: auto;
+  color: var(--base);
+  background: var(--accent);
+}
+.desktopColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 27vw, 26rem);
+  gap: var(--pad);
+  margin-top: 1rem;
+}
+.desktopTitle {
+  min-height: 3.25rem;
+  margin-bottom: 1rem;
+  gap: 0.8rem;
+}
+.desktopTitle .modes {
+  margin: 0 0 0 auto;
+}
+.desktopTitle button {
+  min-width: 5.8rem;
+}
+.desktop .mapPanel .mapStage {
+  height: clamp(22rem, calc(100dvh - 21rem), 75rem);
+}
+.desktop .planLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desktop .playback {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.625rem 1rem;
+  align-items: center;
+}
+.desktop .shotHeading {
+  padding: 0;
+}
+.desktop .playback :is(.session, .result) {
+  grid-column: 1/-1;
+}
+.overview {
+  width: 100%;
+  height: clamp(7rem, 16vh, 10rem);
+  background: var(--surface);
+  border-radius: 1rem;
+}
+.holeList {
+  display: grid;
+  gap: 0.875rem;
+  align-content: start;
+  min-width: 0;
+}
+.holeList label {
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+.holeList input {
+  margin-top: 0.4rem;
+  font-weight: 400;
+}
+.holeList ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.holeList ol button {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  justify-items: center;
+  padding: 0.375rem 0.2rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+}
+.holeList ol button strong {
+  font-size: 1.1rem;
+  line-height: 1.15;
+}
+.holeList ol button span {
+  font-size: 0.69rem;
+  font-weight: 500;
+}
+.holeList ol [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+.holeList .links {
+  margin: 0;
+}
+.holeList .links a {
+  flex: auto;
+  min-width: auto;
+}
+.loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  height: 100%;
+  min-height: 18rem;
+  background: #081e18;
+  color: #dce9e2;
+  font-size: 0.95rem;
+}
+.loading svg {
+  color: #e7ff79;
+  width: 2rem;
+  height: 2rem;
+}
+@media (max-width: 1023px) {
+  .round[id="main-content"] {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0 max(var(--pad), env(safe-area-inset-right)) var(--bottom)
+      max(var(--pad), env(safe-area-inset-left)) !important;
+    overflow-y: auto !important;
   }
 }
-
-.mapWarning {
-  margin: 0 0 1rem;
-  padding-left: 0.75rem;
-  border-left: 3px solid var(--ios-warning, #c58a30);
-  color: var(--ios-secondary-label, #617069);
-  font-size: 0.875rem;
-  line-height: 1.5;
+@media (min-width: 700px), (min-width: 560px) and (orientation: landscape) {
+  .planLayout {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 40%);
+    gap: var(--pad);
+  }
+  .planLayout[data-overview] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mapStage,
+  .mapPanel[data-photo] .mapStage {
+    height: clamp(24rem, 62dvh, 56rem);
+  }
+  .planDecision,
+  .playback {
+    padding-top: 0.25rem;
+  }
+  .links {
+    justify-content: flex-end;
+  }
+  .links :is(a, button) {
+    flex: none;
+    min-width: 8rem;
+  }
 }
-.planDecision > .shotSelect,
-.planHeading + .shotSelect {
-  margin-block: 1rem;
+@media (min-width: 1024px) {
+  .roundHeader {
+    background: var(--base);
+    padding-block: 1rem;
+  }
+  .roundHeader h1 {
+    font-size: 1.5rem;
+  }
+  .roundHeader p {
+    font-size: 0.9375rem;
+  }
+  .round .mapPanel .mapStage {
+    height: clamp(25rem, calc(100dvh - 25rem), 60rem);
+  }
+  .planHeading,
+  .shotHeading {
+    padding: 1rem 0;
+  }
+  .planHeading h2,
+  .shotHeading h2,
+  .metric strong {
+    font-size: 2rem;
+  }
+  .planHeading p,
+  .metric span,
+  .planReason,
+  .planEvidence p,
+  .mapWarning,
+  .saved p {
+    font-size: 0.9375rem;
+  }
+}
+/* On a sideways phone, preserve an uninterrupted tee-to-pin view.
+   The header and hole control share a row, with the choices beside the map.
+   The rest of the page still scrolls as a single surface. */
+@media (max-height: 500px) and (min-width: 560px) and (orientation: landscape) {
+  .screen,
+  .round {
+    --pad: 0.875rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 44%);
+    align-content: start;
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+  }
+  .topBar,
+  .roundHeader {
+    grid-area: 1 / 1;
+    min-width: 0;
+    align-self: stretch;
+  }
+  .header div,
+  .roundHeader div {
+    min-width: 0;
+  }
+  .header p,
+  .roundHeader p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .navigation {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    grid-area: 1 / 2;
+    background: var(--base);
+    align-self: stretch;
+    padding: var(--top) 0 0.5rem;
+    border-bottom: 1px solid var(--edge);
+    margin: 0;
+  }
+  .holeHeading span,
+  .holeHeading h1 {
+    font-size: 1.05rem;
+  }
+  .holeHeading {
+    gap: 0 0.35rem;
+  }
+  .holeHeading p {
+    font-size: 0.82rem;
+  }
+  .modes {
+    grid-area: 2 / 2;
+    margin: 0;
+  }
+  .modes button,
+  .modes a {
+    font-size: 0.84rem;
+    padding-inline: 0.125rem;
+    gap: 0.35rem;
+  }
+  .mapBody,
+  :is(.screen, .round) .planLayout {
+    display: contents;
+  }
+  :is(.screen, .round) .mapPanel {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
+  :is(.screen, .round) .mapPanel .mapStage {
+    height: clamp(11.5rem, calc(100dvh - 8.25rem - var(--bottom)), 26rem);
+  }
+  :is(.screen, .round) .mapPanel[data-photo] .mapStage {
+    height: clamp(11.5rem, calc(100dvh - 10.125rem - var(--bottom)), 25rem);
+  }
+  .planDecision,
+  .playback,
+  .empty {
+    grid-area: 3 / 2;
+    min-width: 0;
+    padding-top: 0;
+  }
+  .notice,
+  .detail,
+  .paywall,
+  .links,
+  .saved {
+    grid-column: 1 / -1;
+    margin-block: 0.25rem;
+  }
+  .screen[data-read-only]:has(.planLayout[data-overview]) .detail {
+    grid-column: 2;
+  }
+  .round:has(.notice) .notice {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .round:has(.notice) .planDecision {
+    grid-row: 4;
+  }
+  .round:has(.notice) .mapPanel {
+    grid-row: 2 / span 3;
+  }
+}
+@media (max-height: 500px) and (max-width: 719px) and (orientation: landscape) {
+  .screen,
+  .round {
+    --pad: 0.625rem;
+  }
+  .screen .header span,
+  .modes svg,
+  .roundHeader .save svg {
+    display: none;
+  }
+  .roundHeader .save {
+    padding-inline: 0.5rem;
+  }
+  .roundHeader {
+    column-gap: 0.35rem;
+  }
+  .header p,
+  .planReason,
+  .metric span,
+  .planHeading p {
+    font-size: 0.8rem;
+  }
+  .mapCaption span {
+    font-size: 0.62rem;
+  }
+}
+@media (max-width: 370px) {
+  .header p,
+  .roundHeader h1 {
+    font-size: 0.92rem;
+  }
+  .roundHeader .save {
+    padding: 0 0.65rem;
+  }
+  .roundHeader .save svg {
+    display: none;
+  }
+  .header span,
+  .roundHeader p,
+  .planHeading p,
+  .metric span {
+    font-size: 0.76rem;
+  }
+  .planHeading {
+    gap: 0.5rem;
+  }
+  .holeHeading {
+    gap: 0.125rem 0.35rem;
+  }
+  .holeHeading p {
+    font-size: 0.8rem;
+  }
+  .holeHeading span {
+    font-size: 0.95rem;
+  }
+  .modes :is(button, a),
+  .planOptions button,
+  .measure button {
+    font-size: 0.79rem;
+  }
+  .links :is(a, button) {
+    font-size: 0.8rem;
+    padding: 0.2rem 0.45rem;
+  }
+  .measure button {
+    gap: 0.3rem;
+  }
+  .mapCaption span {
+    font-size: 0.65rem;
+  }
+}
+@media (hover: hover) {
+  :is(.screen, .round, .desktop) :is(button:enabled, a, summary):hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
 }

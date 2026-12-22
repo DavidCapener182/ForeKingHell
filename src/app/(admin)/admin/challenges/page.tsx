@@ -1,4 +1,4 @@
-import { AdminNav, formatDateTime } from "@/app/admin/admin-components";
+import { AdminMetrics, AdminNav, formatDateTime } from "@/app/admin/admin-components";
 import { AdminChallengeBoardRegister } from "@/app/admin/admin-challenge-board-register";
 import { AdminChallengeTemplates } from "@/app/admin/admin-challenge-templates";
 import { PageHeader, PageShell } from "@/components/premium";
@@ -18,7 +18,7 @@ export default async function AdminChallengesPage() {
           Database snapshot: {formatDateTime(new Date())}. Board totals describe the newest 80
           boards at most.
         </p>
-        <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminMetrics columns={4}>
           {[
             ["Templates", data.templates.length, "#templates"],
             [
@@ -39,14 +39,17 @@ export default async function AdminChallengesPage() {
           ].map(([label, value, href]) => (
             <div key={label}>
               <dt className="text-sm text-muted-foreground">
-                <a href={String(href)} className="underline underline-offset-4">
+                <a
+                  href={String(href)}
+                  className="underline underline-offset-4 after:absolute after:inset-0"
+                >
                   {label}
                 </a>
               </dt>
               <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
-        </dl>
+        </AdminMetrics>
         <AdminChallengeBoardRegister
           rows={data.challenges.map((r) => ({
             id: r.id,

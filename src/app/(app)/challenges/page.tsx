@@ -16,8 +16,9 @@ export default async function ChallengesPage({
   return (
     <PageShell>
       <PageHeader
+        mobileArtwork="range"
         title="Challenges"
-        description="Choose a challenge to see its target, which shots qualify and who leads."
+        description="Choose a target and check which shots count."
       />
       <ChallengeWorkspace
         challenges={data.challenges}

@@ -63,9 +63,14 @@ test("Today command palette does not mutate dehydrated page content", async ({ b
           if (/hydration|hydrated|didn't match/i.test(msg.text()))
             warnings.push(`${surface}: ${msg.text()}`);
         });
-        await page.goto(`http://localhost:3116/surface/${surface}?next=%2Ftoday`, {
-          waitUntil: "commit",
-        });
+        // The workspace tabs now live on the dedicated practice review panel.
+        const today = surface === "companion" ? "/today?panel=analysis" : "/today";
+        await page.goto(
+          `http://localhost:3116/surface/${surface}?next=${encodeURIComponent(today)}`,
+          {
+            waitUntil: "commit",
+          },
+        );
         await expect(page.locator("[data-command-centre-ready]")).toHaveAttribute(
           "data-command-centre-ready",
           "true",

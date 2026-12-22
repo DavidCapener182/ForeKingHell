@@ -1,3 +1,4 @@
+import { profileHeaderImageUrl } from "@/app/profile/profile-cover";
 import { ProfileRecordList } from "@/app/profile/profile-records";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
@@ -8,7 +9,6 @@ import {
   ChevronRight,
   CircleUserRound,
   ExternalLink,
-  Flag,
   Gauge,
   LockKeyhole,
   MapPin,
@@ -60,7 +60,6 @@ type ProfilePageProps = {
   }>;
 };
 
-const TOUR_COVER_COUNT = 10;
 const profileFormId = "profile-settings-form";
 
 export default async function ProfilePage({ searchParams }: ProfilePageProps) {
@@ -161,7 +160,7 @@ function ProfileIdentityHero({
       aria-label="Golf identity"
     >
       <div
-        className="relative min-h-32 bg-cover bg-center sm:min-h-40"
+        className="relative min-h-36 bg-cover bg-center sm:min-h-40"
         style={{
           backgroundImage: profileHeaderBackground(
             profileHeaderImageUrl(profile.headerImageUrl, profile.username),
@@ -170,18 +169,18 @@ function ProfileIdentityHero({
       >
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,20,12,0.04)_5%,rgba(2,20,12,0.14)_48%,rgba(2,20,12,0.78)_100%)]" />
         <div className="absolute left-4 top-4 sm:left-6 sm:top-6">
-          <Badge className="border-white/25 bg-black/32 text-white shadow-sm backdrop-blur-md hover:bg-black/38">
-            <Flag className="size-3.5" /> Golf identity
+          <Badge className="border-white/25 bg-black/60 text-white shadow-sm backdrop-blur-md hover:bg-black/38">
+            <CircleUserRound className="size-3.5" aria-hidden /> {visibilityLabel}
           </Badge>
         </div>
-        <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6">
+        <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 [&>button]:!border-white/50 [&>button]:!bg-card [&>button]:!text-foreground">
           <ProfileShareDialog username={profile.username} profileUrl={profileUrl} />
         </div>
       </div>
 
       <div className="relative grid gap-4 px-4 pb-5 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div className="flex min-w-0 items-end gap-4">
-          <Avatar className="-mt-12 size-24 border-[5px] border-card bg-card shadow-xl sm:-mt-16 sm:size-32">
+        <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-0 min-[360px]:flex-nowrap sm:items-end sm:gap-4">
+          <Avatar className="-mt-10 size-20 shrink-0 sm:size-32 border-[5px] border-card bg-card shadow-xl sm:-mt-16">
             {profile.avatarUrl ? (
               <AvatarImage src={profile.avatarUrl} alt={`${profile.displayName} profile photo`} />
             ) : null}
@@ -189,8 +188,8 @@ function ProfileIdentityHero({
               {getProfileInitials(profile.displayName)}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0 pb-1">
-            <h1 className="break-words text-[1.85rem] font-bold leading-none tracking-[-0.035em] sm:text-[2.35rem]">
+          <div className="min-w-0 pt-3 pb-1 [overflow-wrap:anywhere] sm:pt-0">
+            <h1 className="text-[1.625rem] font-bold leading-none tracking-[-0.035em] sm:text-[2.35rem]">
               {profile.displayName}
             </h1>
             <p className="mt-1 text-sm font-medium text-muted-foreground sm:text-base">
@@ -199,17 +198,16 @@ function ProfileIdentityHero({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 lg:justify-end">{editSheet}</div>
+        <div className="flex flex-wrap gap-2 lg:justify-end max-lg:[&>button]:w-full">
+          {editSheet}
+        </div>
 
-        <div className="flex flex-wrap gap-2 lg:col-span-2">
+        <div className="flex flex-wrap gap-2 max-lg:row-start-2 lg:col-span-2">
           <IdentityChip icon={<MapPin className="size-3.5" />}>
-            {profile.homeCourse ?? "Add home course"}
+            {profile.homeCourse || "No home course"}
           </IdentityChip>
           <IdentityChip icon={<Gauge className="size-3.5" />}>
             {handicap ? `HCP ${handicap}` : "Handicap not set"}
-          </IdentityChip>
-          <IdentityChip icon={<CircleUserRound className="size-3.5" />}>
-            {visibilityLabel}
           </IdentityChip>
         </div>
       </div>
@@ -219,7 +217,7 @@ function ProfileIdentityHero({
 
 function IdentityChip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-muted/45 px-3 text-xs font-medium text-foreground sm:text-sm">
+    <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] rounded-full border bg-muted/45 px-3 text-xs font-medium text-foreground sm:text-sm">
       <span className="text-primary">{icon}</span>
       {children}
     </span>
@@ -246,15 +244,12 @@ function ProfileOverview({
       <div className="grid min-w-0 gap-4">
         <Card className="overflow-hidden border-primary/15 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--card)_94%,var(--primary)_6%),var(--card))]">
           <CardHeader className="pb-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary">
-              Golf profile
-            </p>
-            <CardTitle className="text-xl sm:text-2xl">This is your game</CardTitle>
+            <CardTitle className="text-xl sm:text-2xl">About me</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="max-w-3xl text-[0.98rem] leading-7 text-muted-foreground">
               {profile.bio ??
-                "Add a short profile that tells golfers and coaches where you play and what kind of game you are building."}
+                "Use Edit profile to tell golfers and coaches where you play and what you’re working on."}
             </p>
           </CardContent>
         </Card>
@@ -1082,20 +1077,6 @@ function titleCase(value: string) {
 
 function profileHeaderBackground(imageUrl: string) {
   return `url("${imageUrl.replace(/"/g, "%22")}")`;
-}
-
-function profileHeaderImageUrl(headerImageUrl: string | null | undefined, username: string) {
-  return headerImageUrl || tourCoverForKey(username);
-}
-
-function tourCoverForKey(key: string) {
-  let hash = 0;
-
-  for (let index = 0; index < key.length; index += 1) {
-    hash = (hash * 31 + key.charCodeAt(index)) % TOUR_COVER_COUNT;
-  }
-
-  return `/assets/tour-covers/tour-cover-${String(hash + 1).padStart(2, "0")}.webp`;
 }
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {

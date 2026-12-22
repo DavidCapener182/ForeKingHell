@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { CourseScenePhoto } from "@/app/course-twins/course-scene-photo";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { and, asc, countDistinct, desc, eq, gt, inArray, or } from "drizzle-orm";
@@ -27,7 +28,7 @@ import { MobileAppShell } from "@/components/mobile-sports";
 import { PageShell } from "@/components/premium";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { courses, holes, sessions, teeSets, weatherSnapshots } from "@/db/schema";
 import { getCourseStrategyData } from "@/lib/course-strategy-data";
@@ -332,47 +333,19 @@ function SelectedCourseMobile({
   startRoundHref: string;
 }) {
   return (
-    <Card className="overflow-hidden pt-0" data-selected-course>
-      <div className={styles.courseHeading}>
-        <p>Selected course</p>
-        <h2>{course.name}</h2>
-        <span>
-          {tee ? `${teeIsDefault ? "Default · " : ""}${tee.name}` : "Tee not selected"}
-          {tee?.par ? ` · Par ${tee.par}` : ""}
-          {tee?.yards ? ` · ${tee.yards.toLocaleString("en-GB")} yd` : ""}
-        </span>
-      </div>
-
-      <CardContent className="grid gap-3">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3" aria-label="Course briefing">
-          <BriefingMetric
-            label="Strategy"
-            value={strategyReady ? "Ready" : "Needs prep"}
-            icon={Target}
-          />
-          <BriefingMetric
-            label="Course Twin"
-            value={twinGrade ? `Mapped · ${twinGrade}` : "Not mapped"}
-            icon={Cuboid}
-          />
-          <BriefingMetric
-            label="Last played"
-            value={lastPlayed ? shortDateFormatter.format(lastPlayed) : "No round yet"}
-            icon={CalendarDays}
-          />
-          {weatherLabel ? (
-            <BriefingMetric label="Course weather" value={weatherLabel} icon={CloudSun} />
-          ) : (
-            <BriefingMetric
-              label="Playing context"
-              value={tee ? `Par ${tee.par}` : "Choose tee"}
-              icon={Gauge}
-            />
-          )}
+    <Card className="gap-0 overflow-hidden py-0" data-selected-course>
+      <CourseScenePhoto courseId={twinGrade ? course.id : null}>
+        <div className={styles.courseHeading}>
+          <p>Selected course</p>
+          <h2>{course.name}</h2>
+          <span>
+            {tee ? `${teeIsDefault ? "Default · " : ""}${tee.name}` : "Tee not selected"}
+            {tee?.par ? ` · Par ${tee.par}` : ""}
+            {tee?.yards ? ` · ${tee.yards.toLocaleString("en-GB")} yd` : ""}
+          </span>
         </div>
-      </CardContent>
-
-      <CardFooter className="grid gap-2 bg-background/80 p-3" data-primary-action>
+      </CourseScenePhoto>
+      <div className="grid gap-1.5 p-3 pb-2" data-primary-action>
         <Button asChild className="min-h-12 w-full rounded-xl text-[15px]">
           <Link href={strategyHref}>
             <MapPinned aria-hidden />
@@ -399,7 +372,40 @@ function SelectedCourseMobile({
             </Link>
           </Button>
         </div>
-      </CardFooter>
+      </div>
+      <CardContent className="grid gap-3 border-t py-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3" aria-label="Course briefing">
+          <BriefingMetric
+            label="Strategy"
+            value={strategyReady ? "Ready" : "Needs prep"}
+            icon={Target}
+          />
+          <BriefingMetric
+            label="Course Twin"
+            value={twinGrade ? `Mapped · ${twinGrade}` : "Not mapped"}
+            icon={Cuboid}
+          />
+          <BriefingMetric
+            label="Last played"
+            value={lastPlayed ? shortDateFormatter.format(lastPlayed) : "No round yet"}
+            icon={CalendarDays}
+          />
+          {weatherLabel ? (
+            <BriefingMetric label="Course weather" value={weatherLabel} icon={CloudSun} />
+          ) : (
+            <BriefingMetric
+              label="Course layout"
+              value={
+                course.holeCount
+                  ? `${course.holeCount} ${course.holeCount === 1 ? "hole" : "holes"}`
+                  : "Unmapped"
+              }
+              icon={Gauge}
+            />
+          )}
+        </div>
+      </CardContent>
+
       {preview ? (
         <details className="border-t border-border">
           <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-primary">
@@ -425,13 +431,15 @@ function ActiveRoundMobile({ round }: { round: ActiveRound }) {
 
   return (
     <section className={styles.activeRound} data-active-round aria-label="Round in progress">
-      <p className="mobile-type-subheadline text-primary">Round in progress · Hole {currentHole}</p>
+      <CourseScenePhoto courseId={round.courseId} activeHole={currentHole}>
+        <div className={styles.courseHeading}>
+          <p>Round in progress · Hole {currentHole}</p>
+          <h2>{round.courseName ?? "Current round"}</h2>
+          <span>{round.teeName ?? "Tee not recorded"}</span>
+        </div>
+      </CourseScenePhoto>
       <p className="text-xs text-muted-foreground">
         Saved round · local pending edits are checked when you resume.
-      </p>
-      <h2 className="mobile-type-title1 break-words">{round.courseName ?? "Current round"}</h2>
-      <p className="mobile-type-callout text-muted-foreground">
-        {round.teeName ?? "Tee not recorded"}
       </p>
       <div className={styles.activeRoundMetrics}>
         <div>
@@ -895,7 +903,7 @@ function BriefingMetric({
         <Icon className="size-3.5" aria-hidden />
         {label}
       </p>
-      <p className="mt-1 truncate text-sm font-semibold">{value}</p>
+      <p className="mt-1 break-words text-sm font-semibold">{value}</p>
     </div>
   );
 }

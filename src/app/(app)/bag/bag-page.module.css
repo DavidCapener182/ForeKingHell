@@ -100,3 +100,70 @@
     text-align: left;
   }
 }
+
+.signalIcon,
+.signalArrow {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .signals {
+    gap: 0;
+    border-radius: var(--radius-2xl, 1.25rem);
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .signals > * {
+    min-width: 0;
+  }
+  .signals > * + * {
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .signals [data-bag-health-signal] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.95rem 0.875rem;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  .signalIcon {
+    display: grid;
+    place-items: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--ios-link, var(--primary));
+  }
+  .signalIcon svg {
+    width: 1.1875rem;
+  }
+  .signalArrow {
+    display: block;
+    width: 1rem;
+    color: var(--muted-foreground);
+  }
+  .signalDot {
+    display: none;
+  }
+  .signalCopy p:first-child {
+    letter-spacing: 0.025em;
+    text-transform: none;
+    font-size: 0.8125rem;
+  }
+  .signalCopy p + p {
+    margin-top: 0.1875rem;
+  }
+  .signalCopy p:nth-child(2) {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+  .signalCopy p:last-child {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+}

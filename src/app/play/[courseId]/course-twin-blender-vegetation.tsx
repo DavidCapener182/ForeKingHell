@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { coursePerspective } from "./course-twin-atmosphere";
 import { courseWindShader } from "./course-twin-wind";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { partitionScenery, type SceneryInstance } from "@/lib/course-twin-scenery";
@@ -49,7 +50,14 @@ async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): P
       if (!response.ok) throw new Error(`Scenery HTTP ${response.status}`);
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength > 6 * 1024 * 1024) throw new Error("Scenery exceeds runtime budget");
-      const gltf = await new GLTFLoader().parseAsync(bytes, "");
+      // Decode embedded GLB images through the browser's image pipeline.
+      // ImageBitmapLoader would fetch each local blob again as a connection.
+      const loader = new GLTFLoader();
+      loader.register((parser) => {
+        parser.textureLoader = new THREE.TextureLoader(loader.manager);
+        return { name: "CourseEmbeddedTextures" };
+      });
+      const gltf = await loader.parseAsync(bytes, "");
       scenes.push(gltf.scene);
       if (signal.aborted) throw new Error("Scenery load cancelled");
       gltf.scene.updateMatrixWorld(true);
@@ -79,12 +87,18 @@ async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): P
               material.side = THREE.DoubleSide;
               material.shadowSide = THREE.DoubleSide;
               material.roughness = 0.9;
+              // Preserve diffuse light in the textured oak canopy and sunlit grass.
+              if (!material.emissiveMap && asset !== "fescue")
+                material.emissive.setRGB(0.013, 0.028, 0.006);
             }
           }
         }
         let depth: THREE.MeshDepthMaterial | undefined;
         if (asset !== "parked_car" && object.material instanceof THREE.MeshStandardMaterial) {
-          object.material.onBeforeCompile = (shader) => courseWindShader(shader);
+          object.material.onBeforeCompile = (shader) => {
+            courseWindShader(shader);
+            coursePerspective(shader);
+          };
           object.material.customProgramCacheKey = () => "course-model-wind-v1";
           depth = new THREE.MeshDepthMaterial({
             depthPacking: THREE.RGBADepthPacking,
@@ -114,12 +128,14 @@ export function BlenderVegetation({
   instances,
   high,
   fallback,
+  detail,
 }: {
   asset:
     "fescue" | "park_oak" | "tree_small_02" | "shrub_04" | "rough_grass" | "palm" | "parked_car";
   instances: SceneryInstance[];
   high: boolean;
   fallback: (instances: SceneryInstance[]) => ReactNode;
+  detail?: (instances: SceneryInstance[]) => ReactNode;
 }) {
   const [library, setLibrary] = useState<Library | null>(null);
   const [partition, setPartition] = useState(() =>
@@ -210,6 +226,7 @@ export function BlenderVegetation({
           ))
         : null}
       {asset !== "fescue" && fallback(valid ? partition.far.map((i) => instances[i]) : instances)}
+      {valid && detail?.([...partition.near, ...partition.mid].map((i) => instances[i]))}
       {valid && asset !== "fescue"
         ? (["near", "mid"] as const).map((lod) =>
             library[lod].map((part, index) => (

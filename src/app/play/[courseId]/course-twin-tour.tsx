@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { PerspectiveCamera, Vector3 } from "three";
-import { Aperture, CirclePause, CirclePlay, Eye, RotateCcw, Sun, Sunset, X } from "lucide-react";
+import { Aperture, CirclePause, CirclePlay, RotateCcw, Sun, Sunset, X } from "lucide-react";
 import { buildHoleFlight } from "@/lib/course-twin-flight";
 import type { CourseTwinHole } from "@/lib/course-twin-contract";
 import type { CourseTwinTerrainSampler } from "@/lib/course-twin-terrain";
@@ -60,18 +60,12 @@ export function FlightCamera({
 
 export function CourseViewTools({
   canFly,
-  showScenery,
-  scenery,
-  onScenery,
   golden,
   onLight,
   launch,
   trigger,
 }: {
   canFly: boolean;
-  showScenery: boolean;
-  scenery: boolean;
-  onScenery: () => void;
   golden: boolean;
   onLight: () => void;
   launch: () => void;
@@ -80,7 +74,13 @@ export function CourseViewTools({
   return (
     <nav aria-label="Course appearance" className={styles.tools}>
       {canFly && (
-        <button ref={trigger} type="button" onClick={launch} className={styles.fly}>
+        <button
+          ref={trigger}
+          type="button"
+          aria-label="Flyover"
+          onClick={launch}
+          className={styles.fly}
+        >
           <Aperture aria-hidden size={17} />
           Flyover
         </button>
@@ -95,18 +95,6 @@ export function CourseViewTools({
         {golden ? <Sunset size={18} /> : <Sun size={18} />}
         <span>Golden hour</span>
       </button>
-      {showScenery && (
-        <button
-          type="button"
-          onClick={onScenery}
-          aria-pressed={scenery}
-          aria-label={scenery ? "Show analysis" : "Scenery view"}
-          title={scenery ? "Show analysis" : "Scenery view"}
-        >
-          <Eye size={18} />
-          <span>{scenery ? "Show analysis" : "Scenery view"}</span>
-        </button>
-      )}
     </nav>
   );
 }

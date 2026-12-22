@@ -4,7 +4,13 @@ import { resolve } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { prepareFlightPathFixture } from "./flight-path-fixture";
-import { authStorageState, expectPageReady, hasAuthenticatedE2e, skipWhenNoAuth } from "./helpers";
+import {
+  hasLocalAuthBypass,
+  authStorageState,
+  expectPageReady,
+  hasAuthenticatedE2e,
+  skipWhenNoAuth,
+} from "./helpers";
 
 test.describe("Course Twin", () => {
   test.skip(!hasAuthenticatedE2e, "Set PLAYWRIGHT_AUTH_STATE to run Course Twin checks.");
@@ -12,7 +18,7 @@ test.describe("Course Twin", () => {
   const localFixtures = new WeakMap<Page, (() => Promise<void>) & { sessionId?: string }>();
   test.beforeEach(async ({ page }, info) => {
     if (
-      /playable twin|persisted My Bag|manual putt|every mobile control|desktop Course Twin/.test(
+      /playable twin|persisted My Bag|manual putt|chip landing|every mobile control|desktop Course Twin/.test(
         info.title,
       )
     ) {
@@ -552,6 +558,29 @@ test.describe("Course Twin", () => {
         await expect(modeControl).toBeVisible();
       }
 
+      if (viewport.width === 320) {
+        // Scrubbing the tour must not advance the round or leave the shot HUD trapped.
+        const plan = modeDock.getByRole("radio", { name: "Plan", exact: true });
+        await plan.click();
+        const fly = page.getByRole("button", { name: "Flyover", exact: true });
+        await expect(fly).toBeVisible({ timeout: 30_000 });
+        await fly.click();
+        const tour = page.getByRole("region", { name: "Hole flyover" });
+        await expect(tour).toBeInViewport({ ratio: 1 });
+        const slider = tour.getByRole("slider", { name: "Flyover position" });
+        await slider.press("End");
+        await expect(slider).toHaveValue("1000");
+        await expect(tour.getByRole("button", { name: "Replay flyover" })).toBeVisible();
+        const light = tour.getByRole("button", { name: "Golden hour" });
+        const daylight = await light.getAttribute("aria-pressed");
+        await light.click();
+        await expect(light).toHaveAttribute("aria-pressed", daylight === "true" ? "false" : "true");
+        await light.click();
+        await tour.getByRole("button", { name: "Exit flyover" }).click();
+        await expect(fly).toBeFocused();
+        await expect(plan).toHaveAttribute("aria-checked", "true");
+      }
+
       const playMode = modeDock.getByRole("radio", { name: "Play", exact: true });
       await playMode.click();
       await expect(playMode).toHaveAttribute("aria-checked", "true");
@@ -736,7 +765,14 @@ test.describe("Course Twin", () => {
       .last()
       .click();
     await expect(page.getByText("Start My Bag test round")).toBeVisible();
-    await page.getByRole("button", { name: "Front 9" }).click();
+    const front = page.getByRole("button", { name: "Front 9" });
+    const back = page.getByRole("button", { name: "Back 9" });
+    await back.click();
+    await expect(back).toHaveAttribute("aria-pressed", "true");
+    await expect(front).toHaveAttribute("aria-pressed", "false");
+    await front.click();
+    await expect(front).toHaveAttribute("aria-pressed", "true");
+    await expect(back).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "8 mph" }).click();
     await page.getByRole("button", { name: "From W" }).click();
     await page.getByRole("button", { name: "Start 9-hole My Bag round" }).click();
@@ -815,6 +851,99 @@ test.describe("Course Twin", () => {
     ).resolves.toBeNull();
   });
 
+  for (const greenRule of ["manual_putts", "automatic_putts"] as const) {
+    test(`reviews a chip landing on mobile without scoring it twice (${greenRule})`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      test.skip(!hasLocalAuthBypass, "The synthetic approach requires an isolated local golfer.");
+      const courseId = "4de11156-16fd-4a36-84e0-fadda53456b0";
+      const manual = greenRule === "manual_putts";
+      const viewport = manual ? { width: 320, height: 568 } : { width: 568, height: 320 };
+      const round = await setUpGreenApproach(page, courseId, "fairway", greenRule);
+      const attempts: string[] = [];
+      if (!manual) {
+        // The server commits the hole but the response is lost on the phone.
+        // Retrying must reuse that save, without playing or scoring it again.
+        await page.route(`**/api/course-twins/rounds/${round.id}/events`, async (route) => {
+          const { event } = route.request().postDataJSON();
+          if (event.type === "hole.completed") {
+            attempts.push(event.clientEventId);
+            if (attempts.length === 1) {
+              const response = await route.fetch();
+              expect(response.ok()).toBe(true);
+              await route.fulfill({
+                status: 503,
+                json: { error: "Connection lost after saving." },
+              });
+              return;
+            }
+          }
+          await route.continue();
+        });
+      }
+      await page.setViewportSize(viewport);
+      await page.goto(
+        `/surface/companion?next=${encodeURIComponent(`/play/${courseId}?mode=play&quality=balanced`)}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      await expectPageReady(page, /Aintree Golf Centre/i);
+      const controls = page.locator("[data-course-twin-action-tray]");
+      await expect(controls.getByLabel("Shot type")).toHaveValue("chip", { timeout: 30000 });
+      await controls.getByRole("button", { name: "Play Pitching Wedge" }).click();
+      const watch = controls.getByRole("button", { name: /Watch landing/ });
+      await expect(watch).toBeVisible({ timeout: 30000 });
+      expectBoxInsideViewport(await readLocatorBox(watch), viewport);
+      await watch.click();
+      const pause = controls.getByRole("button", { name: /Pause/ });
+      await expect(controls.locator("[data-course-twin-shot-phase]")).toContainText("0.55×");
+      await expect(page.getByRole("button", { name: "Follow ball" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      if (manual) {
+        await pause.click();
+        await controls.getByRole("button", { name: /Resume/ }).click();
+        await controls.getByRole("button", { name: "Skip to finish" }).click();
+        await controls.getByRole("button", { name: "Line up putt" }).click();
+        await expect(controls.getByLabel("Putt aim")).toBeVisible();
+        await expect(controls.getByLabel("Putt pace")).toHaveValue("100");
+        await expect(controls.getByText(/Approx\..*cm|Approx\..*Level/)).toBeVisible();
+        await expect.poll(async () => (await readManualPutting(page))?.status).toBe("ready");
+      } else {
+        // Let the whole slow-motion replay finish, including the settling
+        // delay. The hole can advance only on completion, never mid-roll.
+        await expect(controls.locator("[data-course-twin-shot-phase]")).toContainText("Rolling", {
+          timeout: 10000,
+        });
+        expect((await readRoundLedger(page)).currentHole).toBe(1);
+        await controls.getByRole("button", { name: "Retry save" }).click({ timeout: 35000 });
+        await expect
+          .poll(async () => (await readRoundLedger(page))?.currentHole, { timeout: 35_000 })
+          .toBe(2);
+        expect(attempts).toHaveLength(2);
+        expect(attempts[0]).toEqual(attempts[1]);
+      }
+      const saved = await page.request.get(`/api/course-twins/rounds/${round.id}`);
+      expect(saved.status()).toBe(200);
+      const { summary } = await saved.json();
+      expect(summary.acceptedShots).toHaveLength(2);
+      const chip = summary.acceptedShots[1];
+      expect(chip).toMatchObject({
+        clubType: "Pitching Wedge",
+        shotNumber: 2,
+        result: { finalSurface: "green" },
+      });
+      expect(chip.metrics.totalYd).toBeGreaterThan(chip.metrics.carryYd);
+      expect(chip.metrics.totalYd).toBeCloseTo(
+        Math.hypot(chip.totalEnd[0] - chip.start[0], chip.totalEnd[2] - chip.start[2]) / 0.9144,
+        2,
+      );
+      expect(summary.scorecard).toHaveLength(manual ? 0 : 1);
+      if (!manual) expect(summary.scorecard[0].strokes).toBe(2 + summary.scorecard[0].putts);
+    });
+  }
+
   test("plays and persists an opt-in manual putt from the mapped Grade B green", async ({
     page,
   }) => {
@@ -839,81 +968,7 @@ test.describe("Course Twin", () => {
       expect([200, 201]).toContain(cleanup.status());
     }
 
-    const manifestResponse = await page.request.get(`/api/course-twins/${courseId}/manifest`);
-    expect(manifestResponse.status()).toBe(200);
-    const manifest = (await manifestResponse.json()) as {
-      holes: Array<{
-        holeNumber: number;
-        tee: [number, number, number];
-        green: [number, number, number];
-      }>;
-    };
-    const hole = manifest.holes.find((candidate) => candidate.holeNumber === 1);
-    expect(hole).toBeTruthy();
-
-    const strategyResponse = await page.request.get(
-      `/api/course-twins/${courseId}/strategy?holeNumber=1`,
-    );
-    expect(strategyResponse.status()).toBe(200);
-    const strategy = (await strategyResponse.json()) as {
-      recommended: { clubId: string; clubType: string };
-    };
-    expect(strategy.recommended?.clubId).toBeTruthy();
-
-    const createResponse = await page.request.post(`/api/course-twins/${courseId}/rounds`, {
-      data: {
-        mode: "play",
-        holeCount: 9,
-        startingHole: 1,
-        rules: {
-          windSpeedMph: 0,
-          windDirectionDeg: 0,
-          greenRule: "manual_putts",
-          mulligansAllowed: true,
-          competition: false,
-        },
-      },
-    });
-    expect(createResponse.status()).toBe(201);
-    const round = await createResponse.json();
-    const green = hole!.green;
-    const greenStart: [number, number, number] = [green[0] + 0.45, green[1], green[2]];
-    const shotResponse = await page.request.post(`/api/course-twins/rounds/${round.id}/events`, {
-      data: {
-        expectedVersion: round.version,
-        event: {
-          type: "shot.accepted",
-          clientEventId: crypto.randomUUID(),
-          payload: {
-            holeNumber: 1,
-            shotNumber: 1,
-            clubId: strategy.recommended.clubId,
-            clubType: strategy.recommended.clubType,
-            source: "modelled",
-            start: hole!.tee,
-            carryEnd: greenStart,
-            totalEnd: greenStart,
-            metrics: {
-              carryYd: 189,
-              totalYd: 189,
-              ballSpeedMph: 128,
-              clubSpeedMph: null,
-              launchAngleDeg: 16,
-              launchDirectionDeg: 0,
-              spinRate: 5100,
-              spinAxis: 0,
-            },
-            result: {
-              finalSurface: "green",
-              penalty: null,
-              bounceCount: 2,
-            },
-          },
-        },
-      },
-    });
-    expect(shotResponse.status()).toBe(201);
-
+    const round = await setUpGreenApproach(page, courseId, "green", "manual_putts");
     await page.goto(`/play/${courseId}?quality=balanced`, {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
@@ -961,6 +1016,101 @@ test.describe("Course Twin", () => {
     }
   });
 });
+
+/** Place the local golfer on the green for a short putt or just outside
+ * its edge for a chip. The app then plays and persists the actual stroke. */
+async function setUpGreenApproach(
+  page: Page,
+  courseId: string,
+  lie: "fairway" | "green",
+  greenRule: "automatic_putts" | "manual_putts",
+) {
+  const manifestResponse = await page.request.get(`/api/course-twins/${courseId}/manifest`);
+  expect(manifestResponse.status()).toBe(200);
+  const manifest = (await manifestResponse.json()) as {
+    holes: Array<{
+      holeNumber: number;
+      tee: [number, number, number];
+      green: [number, number, number];
+    }>;
+  };
+  const hole = manifest.holes.find((candidate) => candidate.holeNumber === 1);
+  expect(hole).toBeTruthy();
+
+  const strategyResponse = await page.request.get(
+    `/api/course-twins/${courseId}/strategy?holeNumber=1`,
+  );
+  expect(strategyResponse.status()).toBe(200);
+  const strategy = (await strategyResponse.json()) as {
+    recommended: { clubId: string; clubType: string };
+  };
+  expect(strategy.recommended?.clubId).toBeTruthy();
+
+  const createResponse = await page.request.post(`/api/course-twins/${courseId}/rounds`, {
+    data: {
+      mode: "play",
+      holeCount: 9,
+      startingHole: 1,
+      rules: {
+        windSpeedMph: 0,
+        windDirectionDeg: 0,
+        greenRule,
+        mulligansAllowed: true,
+        competition: false,
+      },
+    },
+  });
+  expect(createResponse.status()).toBe(201);
+  const round = await createResponse.json();
+  const green = hole!.green;
+  const distance = Math.hypot(hole!.tee[0] - green[0], hole!.tee[2] - green[2]);
+  const greenStart: [number, number, number] =
+    lie === "green"
+      ? [green[0] + 0.45, green[1], green[2]]
+      : [
+          green[0] + (21 * (hole!.tee[0] - green[0])) / distance,
+          green[1],
+          green[2] + (21 * (hole!.tee[2] - green[2])) / distance,
+        ];
+  const yards = Math.hypot(greenStart[0] - hole!.tee[0], greenStart[2] - hole!.tee[2]) / 0.9144;
+  const shotResponse = await page.request.post(`/api/course-twins/rounds/${round.id}/events`, {
+    data: {
+      expectedVersion: round.version,
+      event: {
+        type: "shot.accepted",
+        clientEventId: crypto.randomUUID(),
+        payload: {
+          holeNumber: 1,
+          shotNumber: 1,
+          clubId: strategy.recommended.clubId,
+          clubType: strategy.recommended.clubType,
+          source: "modelled",
+          start: hole!.tee,
+          carryEnd: greenStart,
+          totalEnd: greenStart,
+          metrics: {
+            carryYd: yards,
+            totalYd: yards,
+            ballSpeedMph: 128,
+            clubSpeedMph: null,
+            launchAngleDeg: 16,
+            launchDirectionDeg: 0,
+            spinRate: 5100,
+            spinAxis: 0,
+          },
+          result: {
+            finalSurface: lie,
+            penalty: null,
+            bounceCount: 2,
+          },
+        },
+      },
+    },
+  });
+  expect(shotResponse.status()).toBe(201);
+
+  return round;
+}
 
 async function readExplorationPosition(page: import("@playwright/test").Page) {
   return page.evaluate(() => {

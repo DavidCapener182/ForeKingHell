@@ -23,29 +23,38 @@ export function createCourseTwinSurfaceClassifier(
   manifest: Pick<CourseTwinManifest, "features">,
   holeNumber?: number | null,
 ) {
-  const playableFeatures = manifest.features.filter(
-    (feature) => feature.type !== "course_boundary",
-  );
-  const boundaries = manifest.features.filter(
-    (feature) =>
-      feature.type === "course_boundary" &&
-      (holeNumber == null || feature.holeNumber == null || feature.holeNumber === holeNumber),
-  );
-
-  return (x: number, z: number): CourseTwinSurface => {
-    for (const type of SURFACE_PRIORITY) {
-      if (
-        playableFeatures.some(
-          (feature) => feature.type === type && courseTwinFeatureContains(feature, x, z),
-        )
-      ) {
-        return type;
-      }
+  // Thousands of queries per shot, mostly in the same few metres. Reject
+  // distant rings by their bounds before testing polygon edges.
+  const index = (feature: CourseTwinFeature) => {
+    let minX = Infinity,
+      maxX = -Infinity,
+      minZ = Infinity,
+      maxZ = -Infinity;
+    for (const [x, , z] of feature.rings[0] ?? []) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
     }
-    if (
-      boundaries.length > 0 &&
-      !boundaries.some((feature) => courseTwinFeatureContains(feature, x, z))
-    ) {
+    return (x: number, z: number) =>
+      x >= minX && x <= maxX && z >= minZ && z <= maxZ && courseTwinFeatureContains(feature, x, z);
+  };
+  const groups = SURFACE_PRIORITY.map((type) => ({
+    type,
+    contains: manifest.features.filter((feature) => feature.type === type).map(index),
+  })).filter((group) => group.contains.length > 0);
+  const boundaries = manifest.features
+    .filter(
+      (feature) =>
+        feature.type === "course_boundary" &&
+        (holeNumber == null || feature.holeNumber == null || feature.holeNumber === holeNumber),
+    )
+    .map(index);
+  return (x: number, z: number): CourseTwinSurface => {
+    for (const { type, contains } of groups) {
+      for (const test of contains) if (test(x, z)) return type;
+    }
+    if (boundaries.length > 0 && !boundaries.some((test) => test(x, z))) {
       return "out_of_bounds";
     }
     return "rough";
@@ -54,7 +63,10 @@ export function createCourseTwinSurfaceClassifier(
 
 export function courseTwinFeatureContains(feature: CourseTwinFeature, x: number, z: number) {
   if (feature.rings.length === 0 || !pointInCourseTwinRing(feature.rings[0], x, z)) return false;
-  return !feature.rings.slice(1).some((ring) => pointInCourseTwinRing(ring, x, z));
+  for (let i = 1; i < feature.rings.length; i++) {
+    if (pointInCourseTwinRing(feature.rings[i], x, z)) return false;
+  }
+  return true;
 }
 
 export function pointInCourseTwinRing(ring: CourseTwinPoint[], x: number, z: number) {

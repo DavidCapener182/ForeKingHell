@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { CourseTwinTerrainAsset } from "./course-twin-contract";
-import { createCourseTwinRenderSampler } from "./course-twin-render-sampler";
+import { createCourseTwinRenderSampler, clipCourseTwinCut } from "./course-twin-render-sampler";
 import { courseTwinTerrainRenderGrid } from "./course-twin-terrain-lod";
 const asset = {
   width: 2,
@@ -8,6 +8,37 @@ const asset = {
   localBounds: { minX: 0, maxX: 1, minZ: 0, maxZ: 1 },
 } as CourseTwinTerrainAsset;
 describe("decorative terrain draping", () => {
+  it.each([true, false])(
+    "keeps every cut flush across a saddle, a ridge and the outer margin (high=%s)",
+    (high) => {
+      const terrain = {
+        ...asset,
+        width: 4,
+        height: 3,
+        localBounds: { minX: -1, maxX: 2, minZ: -1, maxZ: 1 },
+      };
+      const profile = Float32Array.from([1, 2, 1, 4, -1, 1.8, 3, 1.5, 1, 1, 4, 1]);
+      const h = createCourseTwinRenderSampler(terrain, profile, high);
+      const cut = clipCourseTwinCut(
+        terrain,
+        high,
+        [-1.25, 0, -0.8, -1.25, 0, 1.5, 2.1, 0, 1.5, 2.1, 0, -0.8],
+        [0, 1, 2, 0, 2, 3],
+      );
+      let area = 0;
+      for (let i = 0; i < cut.length; i += 9) {
+        const [x, , z, a, , b, c, , d] = cut.slice(i, i + 9);
+        const twice = (b - z) * (c - x) - (a - x) * (d - z);
+        expect(twice).toBeGreaterThanOrEqual(-0.000001);
+        area += twice * 0.5;
+        expect((h(x, z) + h(a, b) + h(c, d)) / 3).toBeCloseTo(
+          h((x + a + c) / 3, (z + b + d) / 3),
+          5,
+        );
+      }
+      expect(area).toBeCloseTo(3.35 * 2.3, 5);
+    },
+  );
   it.each([true, false])(
     "follows the rendered diagonal rather than a bilinear saddle (high=%s)",
     (high) => {

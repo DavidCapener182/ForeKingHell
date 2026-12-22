@@ -145,22 +145,22 @@ async function DesktopCoachWorkspace({
 }) {
   return (
     <>
-      <header className="flex justify-end">
-        <CoachToolsMenu />
-      </header>
-
       <PageHeader
+        mobileArtwork="review"
         title="Coach"
         description={
           progressRecommendation(coach.summary)?.title ??
           "Build a measured baseline for your next practice."
         }
         actions={
-          <Button asChild>
-            <Link href={progressRecommendation(coach.summary)?.href ?? "/import"}>
-              {topClub ? "Build focused practice" : "Import a session"}
-            </Link>
-          </Button>
+          <>
+            <Button asChild>
+              <Link href={progressRecommendation(coach.summary)?.href ?? "/import"}>
+                {topClub ? "Build focused practice" : "Import a session"}
+              </Link>
+            </Button>
+            <CoachToolsMenu />
+          </>
         }
       />
       <UrlTabs

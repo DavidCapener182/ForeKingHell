@@ -1,4 +1,4 @@
-import { AdminNav, formatDateTime, label } from "@/app/admin/admin-components";
+import { AdminMetrics, AdminNav, formatDateTime, label } from "@/app/admin/admin-components";
 import { AdminLifetimeGrant } from "@/app/admin/admin-lifetime-grant";
 import { AdminBillingLedger } from "@/app/admin/admin-billing-ledger";
 import { PageHeader, PageShell } from "@/components/premium";
@@ -29,7 +29,7 @@ export default async function AdminBillingPage({
         <p className="text-sm text-muted-foreground">
           Database snapshot: {formatDateTime(new Date())}. Counts below describe the loaded records.
         </p>
-        <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminMetrics columns={4}>
           {[
             ["Loaded subscriptions", data.subscriptions.length],
             ["Active / trialing in loaded list", active],
@@ -41,7 +41,7 @@ export default async function AdminBillingPage({
               <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
-        </dl>
+        </AdminMetrics>
         {actor.role === "owner" ? (
           <AdminLifetimeGrant />
         ) : (

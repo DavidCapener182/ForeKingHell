@@ -21,13 +21,13 @@ export function PublicDocument({
         <Link href="/" className={styles.brand}>
           <TourWordmark />
         </Link>
-        <Link href="/privacy" className="inline-flex min-h-11 items-center">
+        <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center">
           Privacy
         </Link>
-        <Link href="/terms" className="inline-flex min-h-11 items-center">
+        <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center">
           Terms
         </Link>
-        <Link href="/cookies" className="inline-flex min-h-11 items-center">
+        <Link href="/cookies" className="inline-flex min-h-11 min-w-11 items-center">
           Cookies
         </Link>
       </nav>
@@ -41,10 +41,10 @@ export function PublicDocument({
         {children}
       </div>
       <footer className="mt-6 flex flex-wrap gap-6 border-t border-[#092619]/20 pt-6 text-sm font-semibold">
-        <Link href="/" className="inline-flex min-h-11 items-center">
+        <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
           Back to home
         </Link>
-        <Link href="/login" className="inline-flex min-h-11 items-center">
+        <Link href="/login" className="inline-flex min-h-11 min-w-11 items-center">
           Sign in or join
         </Link>
       </footer>
