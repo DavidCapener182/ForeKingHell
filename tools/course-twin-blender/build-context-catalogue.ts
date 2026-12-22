@@ -41,22 +41,30 @@ for (const file of readdirSync("tools/course-twin-blender/.cache/context").filte
   }[] = [];
   const parking = [];
   const cars = [];
-  for (const e of data.elements) {
-    const ring = e.geometry.map((p: { lat: number; lon: number }) => {
+  const projectRing = (points: { lat: number; lon: number }[]) =>
+    points.map((p) => {
       const q = project(p.lat, p.lon);
       q[1] = sample(q[0], q[2]);
       return q;
     });
+  const validRing = (ring: ReturnType<typeof projectRing>) =>
+    !ring.some(
+      (p: number[]) =>
+        !p.every(Number.isFinite) ||
+        p[0] < hm.localBounds.minX ||
+        p[0] > hm.localBounds.maxX ||
+        p[2] < hm.localBounds.minZ ||
+        p[2] > hm.localBounds.maxZ,
+    );
+  const replacedWays = new Set<string>();
+  for (const e of data.elements) {
+    const ring = projectRing(e.geometry);
+    const isRelation = Array.isArray(e.relationMembers);
+    if (!validRing(ring) || ring.length > (isRelation ? 1600 : 300)) continue;
+    const inner = (e.holes ?? []).map(projectRing) as ReturnType<typeof projectRing>[];
     if (
-      ring.length > 300 ||
-      ring.some(
-        (p: number[]) =>
-          !p.every(Number.isFinite) ||
-          p[0] < hm.localBounds.minX ||
-          p[0] > hm.localBounds.maxX ||
-          p[2] < hm.localBounds.minZ ||
-          p[2] > hm.localBounds.maxZ,
-      )
+      inner.some((r) => !validRing(r)) ||
+      inner.reduce((n, r) => n + r.length, ring.length) > 1600
     )
       continue;
     const type =
@@ -157,15 +165,18 @@ for (const file of readdirSync("tools/course-twin-blender/.cache/context").filte
         }
       continue;
     }
-    if (["green", "bunker", "tee", "fairway", "rough", "water"].includes(type))
+    if (["green", "bunker", "tee", "fairway", "rough", "water"].includes(type)) {
+      if (isRelation) {
+        for (const id of e.relationMembers) replacedWays.add("context-osm-way-" + id);
+      }
       features.push({
-        id: `context-osm-way-${e.id}`,
+        id: `context-osm-${isRelation ? "relation" : "way"}-${e.id}`,
         type,
         source: "openstreetmap_context",
         holeNumber: null,
-        rings: [ring],
+        rings: [ring, ...inner],
       });
-    else if (e.tags.building && buildings.length < 2000) {
+    } else if (e.tags.building && buildings.length < 2000) {
       const height = Number(e.tags.height);
       const levels = Number(e.tags["building:levels"]);
       const tagged = Number.isFinite(height) && height >= 2 && height <= 60;
@@ -177,6 +188,11 @@ for (const file of readdirSync("tools/course-twin-blender/.cache/context").filte
         heightInferred: !tagged,
       });
     }
+  }
+  // Suppress independently tagged water outlines only when their complete
+  // replacement, including any islands, made it through terrain checks.
+  for (let i = features.length - 1; i >= 0; i--) {
+    if (features[i].type === "water" && replacedWays.has(features[i].id)) features.splice(i, 1);
   }
   const parkedCars = cars.filter(
     (car) =>

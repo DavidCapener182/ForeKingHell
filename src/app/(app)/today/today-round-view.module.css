@@ -194,9 +194,9 @@
   align-items: center;
   gap: 6px;
   color: var(--primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
-  min-height: 32px;
+  min-height: 44px;
 }
 .nines {
   display: grid;
@@ -418,5 +418,62 @@
   }
   .distribution {
     gap: 8px 12px;
+  }
+}
+
+.hero:has([data-course-photo]) {
+  align-items: stretch;
+  padding: 0;
+  border-top: 0;
+  gap: 0;
+}
+.hero [data-course-photo] .intro {
+  padding: 1rem 1.25rem 1.25rem;
+  background: linear-gradient(transparent, rgb(5 34 25 / 65%) 40%);
+  text-shadow: 0 1px 6px rgb(3 25 18 / 75%);
+}
+.hero [data-course-photo] :is(h2, .course, .secondaryLink, .eyebrow span) {
+  color: white;
+}
+.hero [data-course-photo] .eyebrow {
+  color: #e6ffae;
+}
+.hero [data-course-photo] .primaryLink {
+  text-shadow: none;
+  background: #f1ffd7;
+  color: #10372a;
+}
+.hero [data-course-photo] .actions {
+  gap: 0.25rem 1rem;
+}
+.hero [data-course-photo] .actions a {
+  font-size: 0.8125rem;
+  min-height: 2.75rem;
+}
+.hero [data-course-photo] + .result {
+  padding: 1rem 1.25rem;
+  align-self: center;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .hero:has([data-course-photo]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero [data-course-photo] + .result {
+    justify-content: space-between;
+    border: 0;
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 380px) {
+  .hero [data-course-photo] .intro,
+  .hero [data-course-photo] + .result {
+    padding: 0.875rem;
+  }
+  .hero [data-course-photo] .actions {
+    margin-top: 0.5rem;
+  }
+  .hero [data-course-photo] .actions a {
+    flex: 1 0 auto;
   }
 }

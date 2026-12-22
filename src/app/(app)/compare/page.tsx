@@ -194,28 +194,25 @@ async function ComparePage({ searchParams }: { searchParams: SearchParams }) {
             />
           }
         >
-          <div className="flex items-center justify-end gap-4">
-            <div className="flex gap-2">
-              <Button asChild variant="outline">
-                <Link href="/import" prefetch={false}>
-                  <Upload className="size-4" />
-                  Import data
-                </Link>
-              </Button>
-            </div>
-          </div>
-
           <PageHeader
             eyebrow={<StatusPill tone="green">Your progress comparisons</StatusPill>}
             title="Compare"
-            description="Start with your latest week against recent practice, then drill into club-vs-club and player comparisons."
+            description="Compare this week with past practice, or compare two clubs or players."
             actions={
-              <Button asChild size="lg" className="rounded-lg">
-                <Link href="/shots" prefetch={false}>
-                  <Crosshair className="size-4" />
-                  Open shots
-                </Link>
-              </Button>
+              <>
+                <Button asChild size="lg" className="rounded-lg">
+                  <Link href="/shots" prefetch={false}>
+                    <Crosshair className="size-4" />
+                    Open shots
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/import" prefetch={false}>
+                    <Upload className="size-4" aria-hidden />
+                    Import data
+                  </Link>
+                </Button>
+              </>
             }
           />
 

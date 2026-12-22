@@ -1,8 +1,9 @@
 import { Vector3 } from "three";
 
 /** One local daylight shadow, never a map stretched across the entire catalogue. */
-export const COURSE_SUN_DIRECTION = new Vector3(-260, 285, 170).normalize();
-export const LATE_SUN_DIRECTION = new Vector3(-260, 105, 170).normalize();
+// Matched compass bearing at midday and late afternoon keeps terrain and contact shadows aligned.
+export const COURSE_SUN_DIRECTION = new Vector3(0.91, 0.82, -0.415).normalize();
+export const LATE_SUN_DIRECTION = new Vector3(0.91, 0.27, -0.415).normalize();
 const right = new Vector3().crossVectors(new Vector3(0, 1, 0), COURSE_SUN_DIRECTION).normalize();
 const upDay = new Vector3().crossVectors(COURSE_SUN_DIRECTION, right).normalize();
 const upLate = new Vector3().crossVectors(LATE_SUN_DIRECTION, right).normalize();

@@ -59,7 +59,10 @@ test("P04 History UI and scoped shot detail", async ({ page }, info) => {
       const selectedUrl = page.url();
       await page.reload();
       await expect(page).toHaveURL(selectedUrl);
-      await expect(page.locator("[data-session-toolbar]")).toHaveAttribute("data-ready", "true");
+      await expect(page.getByRole("main").locator("[data-session-toolbar]")).toHaveAttribute(
+        "data-ready",
+        "true",
+      );
       await page.getByRole("button", { name: "Clear all", exact: true }).click();
       await expect(page).not.toHaveURL(/session=/);
       await page.screenshot({ path: info.outputPath(`P04-${surface}-${width}.png`) });

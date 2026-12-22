@@ -1,4 +1,5 @@
 "use client";
+import { formatUnlockDate, shortMonthNames, unlockDayKey } from "./unlock-date";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
@@ -51,6 +52,7 @@ type Props = {
   data: AchievementPageData;
   focusAchievementId: string | null;
   presentation: "companion" | "workbench";
+  compactCatalogue?: boolean;
 };
 
 const AchievementUnlockLedger = dynamic(
@@ -158,20 +160,6 @@ const monthNames = [
   "November",
   "December",
 ];
-const shortMonthNames = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -187,7 +175,7 @@ const calendarCellStyle = {
   width: "100%",
 } as const;
 const defaultCatalogueLimit = 72;
-const cataloguePageSize = 72;
+
 const defaultStatusFilter = "all";
 const defaultHideCompleted = true;
 type MobileAchievementTab = "next" | "cabinet" | "catalogue" | "calendar";
@@ -199,8 +187,14 @@ const mobileAchievementTabs: Array<{ id: MobileAchievementTab; label: string }> 
   { id: "calendar", label: "Calendar" },
 ];
 
-export function AchievementsClient({ data, focusAchievementId, presentation }: Props) {
+export function AchievementsClient({
+  data,
+  focusAchievementId,
+  presentation,
+  compactCatalogue = false,
+}: Props) {
   const isCompanion = presentation === "companion";
+  const cataloguePageSize = compactCatalogue || isCompanion ? 12 : defaultCatalogueLimit;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const initialCalendarDay = latestUnlockedDayFromAchievements(data.achievements);
@@ -213,13 +207,13 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
   const [mobileTab, setMobileTab] = useState<MobileAchievementTab>(() =>
     focusAchievementId ? "catalogue" : "next",
   );
-  const [catalogueLimit, setCatalogueLimit] = useState(defaultCatalogueLimit);
+  const [catalogueLimit, setCatalogueLimit] = useState(cataloguePageSize);
   const [dismissedFocusId, setDismissedFocusId] = useState<string | null>(null);
   const focusedAchievementId =
     focusAchievementId && dismissedFocusId !== focusAchievementId ? focusAchievementId : "";
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(initialCalendarDay);
   const [calendarMonth, setCalendarMonth] = useState(() =>
-    monthKeyFromDayKey(initialCalendarDay ?? dayKeyFromDate(new Date())),
+    monthKeyFromDayKey(initialCalendarDay ?? unlockDayKey(new Date())),
   );
 
   useEffect(() => {
@@ -383,7 +377,6 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
       .filter((achievement) => !achievement.unlocked)
       .sort((left, right) => (right.progressPercent ?? -1) - (left.progressPercent ?? -1))[0] ??
     null;
-  const mobileShownAchievements = shownAchievements.slice(0, 12);
 
   function clearFilters() {
     setDismissedFocusId(focusAchievementId);
@@ -393,39 +386,39 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
     setTierFilter("all");
     setHideCompleted(defaultHideCompleted);
     setQuery("");
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function updateQuery(value: string) {
     setQuery(value);
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function updateTypeFilter(value: string) {
     setTypeFilter(value);
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function updateClubFilter(value: string) {
     setClubFilter(value);
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function updateTierFilter(value: string) {
     setTierFilter(value);
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function showUnlockedAchievements() {
     setHideCompleted(false);
     setStatusFilter("unlocked");
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   function showAllAchievements() {
     setHideCompleted(false);
     setStatusFilter("all");
-    setCatalogueLimit(defaultCatalogueLimit);
+    setCatalogueLimit(cataloguePageSize);
   }
 
   return (
@@ -609,21 +602,23 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
       ) : null}
 
       {!isCompanion || mobileTab === "calendar" ? (
-        <AchievementUnlockCalendar
-          calendar={unlockCalendar}
-          monthKey={calendarMonth}
-          selectedDay={effectiveCalendarDay}
-          onMonthChange={setCalendarMonth}
-          onSelectedDayChange={setSelectedCalendarDay}
-        />
+        <div id="award-calendar" className="scroll-mt-24">
+          <AchievementUnlockCalendar
+            calendar={unlockCalendar}
+            monthKey={calendarMonth}
+            selectedDay={effectiveCalendarDay}
+            onMonthChange={setCalendarMonth}
+            onSelectedDayChange={setSelectedCalendarDay}
+          />
+        </div>
       ) : null}
 
       {!isCompanion || mobileTab === "catalogue" ? (
-        <Card className="premium-card">
+        <Card id="award-catalogue" className="premium-card scroll-mt-24">
           <CardHeader className="gap-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <CardTitle>Achievement catalog</CardTitle>
+                <CardTitle>Achievement catalogue</CardTitle>
                 <CardDescription>
                   Major badges plus generated club metric ladders from launch monitor and round
                   data.
@@ -695,7 +690,7 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
             ) : null}
 
             <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-              {(isCompanion ? mobileShownAchievements : shownAchievements).map((achievement) => (
+              {shownAchievements.map((achievement) => (
                 <AchievementCard
                   key={achievement.id}
                   achievement={achievement}
@@ -703,12 +698,6 @@ export function AchievementsClient({ data, focusAchievementId, presentation }: P
                 />
               ))}
             </div>
-
-            {isCompanion && shownAchievements.length > mobileShownAchievements.length ? (
-              <p className="mt-4 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-                Showing 12 first. Use filters to narrow the catalogue.
-              </p>
-            ) : null}
 
             {remainingFilteredAchievementCount > 0 ? (
               <div className="mt-4 flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/35 p-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -1100,7 +1089,7 @@ function CalendarUnlockItem({ achievement }: { achievement: AchievementView }) {
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span>{formatUnlockTime(achievement.unlockedAt)}</span>
+        <span>{formatUnlockDate(achievement.unlockedAt, true)}</span>
         {achievement.source?.href ? (
           <Link
             href={achievement.source.href}
@@ -1383,19 +1372,6 @@ function sourceLabel(kind: NonNullable<AchievementView["source"]>["kind"]) {
   return "Source data";
 }
 
-function formatUnlockDate(value: string | null) {
-  if (!value) {
-    return "--";
-  }
-
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
-
 function Metric({ label, value, dark = false }: { label: string; value: string; dark?: boolean }) {
   return (
     <div
@@ -1448,7 +1424,7 @@ function buildUnlockCalendar(achievements: AchievementView[]): UnlockCalendar {
       continue;
     }
 
-    const dayKey = dayKeyFromDate(unlockedDate);
+    const dayKey = unlockDayKey(unlockedDate);
     const dayAchievements = byDay.get(dayKey) ?? [];
     dayAchievements.push(achievement);
     byDay.set(dayKey, dayAchievements);
@@ -1503,7 +1479,7 @@ function latestUnlockedDayFromAchievements(achievements: AchievementView[]) {
 
     if (time > latestTime) {
       latestTime = time;
-      latestDay = dayKeyFromDate(unlockedDate);
+      latestDay = unlockDayKey(unlockedDate);
     }
   }
 
@@ -1560,13 +1536,4 @@ function formatSelectedDayLabel(dayKey: string) {
 function formatDayLabel(dayKey: string) {
   const date = parseDayKey(dayKey);
   return `${shortWeekdayNames[date.getDay()]}, ${String(date.getDate()).padStart(2, "0")} ${shortMonthNames[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-function formatUnlockTime(value: string | null) {
-  if (!value) {
-    return "--";
-  }
-
-  const date = new Date(value);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }

@@ -4239,7 +4239,7 @@ function categoryForClub(clubType: string): PracticePriorityItem["category"] {
 
 function priorityReason(club: PracticePlannerClub, roadmap: boolean, latestOpportunity: boolean) {
   if (roadmap && latestOpportunity) {
-    return `${club.label} is both a roadmap item and the latest opportunity.`;
+    return `Focus on ${club.label}. Your latest session and practice plan both point to it.`;
   }
 
   if (roadmap) {

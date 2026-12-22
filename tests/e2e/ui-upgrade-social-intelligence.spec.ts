@@ -115,6 +115,11 @@ test("Recaps retain saved evidence and reports use explicit named review on both
               .length,
           ).toBe(before);
           await page.getByRole("button", { name: "Report content", exact: true }).click();
+          // Reopening restores the draft and requires a new explicit review.
+          await expect(dialog.getByRole("textbox", { name: "Reason", exact: true })).toHaveValue(
+            `Synthetic check ${surface}-${width}`,
+          );
+          await dialog.getByRole("button", { name: "Review request", exact: true }).click();
           await dialog.getByRole("button", { name: "Edit details", exact: true }).click();
           await expect(
             dialog.getByRole("textbox", { name: "Content ID", exact: true }),

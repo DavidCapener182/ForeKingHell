@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { courseScenePreview } from "@/app/course-twins/scene-preview";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -180,7 +181,7 @@ export function CourseLibrary({
   return (
     <section className="grid gap-5" data-course-library data-course-library-hydrated={hydrated}>
       <div className="grid gap-3 rounded-xl border bg-card p-3 shadow-sm lg:grid-cols-[minmax(280px,1fr)_auto] lg:items-center">
-        <InputGroup className="h-11 bg-background lg:max-w-xl">
+        <InputGroup className="h-11 bg-background lg:max-w-xl max-lg:[&>input]:!bg-transparent max-lg:[&>input]:!pl-0">
           <InputGroupAddon>
             <Search className="size-4" aria-hidden />
           </InputGroupAddon>
@@ -204,8 +205,8 @@ export function CourseLibrary({
           ) : null}
         </InputGroup>
 
-        <div className="flex items-center justify-between gap-2 lg:justify-end">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+          <p className="text-sm text-muted-foreground max-[370px]:sr-only" aria-live="polite">
             <span className="font-semibold text-foreground">{filteredCourses.length}</span> of{" "}
             {courses.length} courses
           </p>
@@ -316,13 +317,13 @@ export function CourseLibrary({
             variant="outline"
             spacing={0}
             aria-label="Course library view"
-            className="hidden md:flex"
+            className="flex"
           >
-            <ToggleGroupItem value="grid" aria-label="Grid view" className="min-h-9 px-3">
+            <ToggleGroupItem value="grid" aria-label="Grid view" className="min-h-11 px-3">
               <Grid2X2 className="size-4" aria-hidden />
               <span className="hidden sm:inline">Grid</span>
             </ToggleGroupItem>
-            <ToggleGroupItem value="table" aria-label="Table view" className="min-h-9 px-3">
+            <ToggleGroupItem value="table" aria-label="Table view" className="min-h-11 px-3">
               <List className="size-4" aria-hidden />
               <span className="hidden sm:inline">Table</span>
             </ToggleGroupItem>
@@ -401,9 +402,15 @@ export function CourseLibrary({
       )}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-foreground">Courses</h2>
+          <h2 className="font-display text-xl font-semibold text-foreground max-lg:sr-only">
+            Courses
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {playedCount} played · {favourites.size} saved as favourite
+            <span className="min-[371px]:hidden">
+              {filteredCourses.length} of {courses.length} ·{" "}
+            </span>
+            {playedCount} played · {favourites.size}{" "}
+            {favourites.size === 1 ? "favourite" : "favourites"}
           </p>
         </div>
       </div>
@@ -438,7 +445,7 @@ export function CourseLibrary({
               favourite={favourites.has(course.id)}
               onFavourite={() => toggleFavourite(course.id)}
               favouritePending={pendingCourseIds.has(course.id)}
-              priority={index < 3}
+              priority={index === 0}
             />
           ))}
         </div>
@@ -452,18 +459,58 @@ export function CourseLibrary({
               onFavourite={toggleFavourite}
             />
           </div>
-          <div className="grid gap-4 md:hidden" data-course-grid>
-            {filteredCourses.map((course, index) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                favourite={favourites.has(course.id)}
-                onFavourite={() => toggleFavourite(course.id)}
-                favouritePending={pendingCourseIds.has(course.id)}
-                priority={index < 3}
-              />
-            ))}
-          </div>
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card md:hidden"
+            aria-label="Course list"
+          >
+            {filteredCourses.map((course) => {
+              const selected = favourites.has(course.id);
+              return (
+                <li key={course.id} className="flex items-center gap-1 px-3">
+                  <Link
+                    href={`/courses/${course.id}`}
+                    className="focus-aaa grid min-w-0 flex-1 gap-1 py-3"
+                  >
+                    <span className="break-words font-semibold tracking-tight">{course.name}</span>
+                    <span className="break-words text-sm text-muted-foreground">
+                      {course.location}
+                      {course.holeCount > 0 ? ` · ${course.holeCount} holes` : ""}
+                    </span>
+                    {(course.courseTwinReady || course.roundCount > 0) && (
+                      <span className="flex flex-wrap items-center gap-x-3 text-xs font-semibold text-primary">
+                        {course.courseTwinReady && (
+                          <span className="flex items-center gap-1">
+                            <Cuboid className="size-3.5" aria-hidden /> Course Twin
+                          </span>
+                        )}
+                        {course.roundCount > 0 && formatLastPlayed(course.lastPlayedAt)}
+                      </span>
+                    )}
+                  </Link>
+                  <Button
+                    aria-label={
+                      selected
+                        ? `Remove ${course.name} from favourites`
+                        : `Favourite ${course.name}`
+                    }
+                    variant="ghost"
+                    size="icon"
+                    disabled={pendingCourseIds.has(course.id)}
+                    aria-pressed={selected}
+                    onClick={() => toggleFavourite(course.id)}
+                  >
+                    <Heart
+                      className={cn(
+                        "size-5",
+                        selected ? "fill-current text-primary" : "text-muted-foreground",
+                      )}
+                      aria-hidden
+                    />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
         </>
       )}
     </section>
@@ -510,10 +557,15 @@ function CourseCard({
   priority: boolean;
 }) {
   return (
-    <Card className="group overflow-hidden py-0 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none">
+    <Card className="group overflow-hidden py-0 max-lg:gap-0 max-lg:rounded-2xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none">
       <div className="relative">
         <Link href={`/courses/${course.id}`} aria-label={`View ${course.name}`}>
-          <CoursePreview course={course} priority={priority} className="h-44" />
+          <CoursePreview
+            course={course}
+            priority={priority}
+            view="card"
+            className="aspect-[32/15] w-full"
+          />
         </Link>
         <button
           type="button"
@@ -714,6 +766,7 @@ function CompactStatus({ ready, label }: { ready: boolean; label: string }) {
 
 export function CoursePreview({
   course,
+  view = "thumb",
   className,
   priority = false,
 }: {
@@ -722,12 +775,17 @@ export function CoursePreview({
     "id" | "name" | "latitude" | "longitude" | "mapPreviewAvailable" | "previewImageUrl"
   >;
   className?: string;
+  view?: "thumb" | "card" | "profile";
   priority?: boolean;
 }) {
+  const preview = view === "thumb" ? null : courseScenePreview(course.id);
+  const [aerial, setAerial] = useState(false);
+  const [sceneFailed, setSceneFailed] = useState(false);
   const [aerialFailed, setAerialFailed] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const aerialSrc = course.previewImageUrl?.trim() || null;
   const hasAerial = Boolean(aerialSrc && !aerialFailed);
+  const scene = preview && !sceneFailed && (!aerial || !hasAerial) ? preview : null;
   const hasMap =
     !hasAerial &&
     course.mapPreviewAvailable &&
@@ -742,13 +800,26 @@ export function CoursePreview({
         className,
       )}
     >
-      {hasAerial ? (
+      {scene ? (
+        <Image
+          key={scene.src}
+          src={scene.src}
+          alt={`${course.name}, hole ${scene.hole} in Course Twin`}
+          fill
+          unoptimized
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          className="object-cover"
+          onError={() => setSceneFailed(true)}
+        />
+      ) : hasAerial ? (
         <Image
           src={aerialSrc!}
           alt={`Aerial view of ${course.name}`}
           fill
           unoptimized
-          priority={priority}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           sizes="(min-width: 1536px) 24vw, (min-width: 1280px) 32vw, (min-width: 768px) 48vw, 100vw"
           className="object-cover saturate-[0.92] contrast-[1.04]"
           onError={() => setAerialFailed(true)}
@@ -759,7 +830,8 @@ export function CoursePreview({
           alt={`Map preview of ${course.name}`}
           fill
           unoptimized
-          priority={priority}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           sizes="(min-width: 1536px) 24vw, (min-width: 1280px) 32vw, (min-width: 768px) 48vw, 100vw"
           className="object-cover saturate-[0.88]"
           onError={() => setMapFailed(true)}
@@ -772,7 +844,33 @@ export function CoursePreview({
           </div>
         </>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-white/5" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-white/5" />
+      {scene && (
+        <div className="absolute left-3 top-3 grid max-w-[calc(100%-5rem)] justify-items-start gap-1 rounded-lg bg-black/65 px-2 py-1.5 text-[10px] font-medium leading-tight text-white">
+          <span className="text-[11px] font-semibold">Course Twin · Hole {scene.hole}</span>
+          <span>© OpenStreetMap contributors</span>
+        </div>
+      )}
+      {view === "profile" && preview && !sceneFailed && hasAerial && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setAerial((current) => !current)}
+          className="absolute bottom-3 right-3 min-h-11 bg-card text-foreground shadow-sm"
+        >
+          {scene ? (
+            <>
+              <MapPinned aria-hidden />
+              Show aerial
+            </>
+          ) : (
+            <>
+              <Cuboid aria-hidden />
+              Show 3D view
+            </>
+          )}
+        </Button>
+      )}
     </div>
   );
 }

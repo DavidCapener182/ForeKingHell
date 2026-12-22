@@ -98,7 +98,7 @@ async function SessionComparePage({ searchParams }: { searchParams: SearchParams
     <PageShell>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="ghost" className="min-h-11 px-0">
-          <Link href="/analyse" prefetch={false}>
+          <Link href="/analyse" data-page-return prefetch={false}>
             <ArrowLeft className="size-4" />
             Analyse
           </Link>
@@ -111,6 +111,7 @@ async function SessionComparePage({ searchParams }: { searchParams: SearchParams
       </div>
 
       <PageHeader
+        mobileArtwork="range"
         title="Compare sessions"
         description="Choose two sessions to compare carry, accuracy and the number of readings behind each change."
         actions={
@@ -202,7 +203,7 @@ async function SessionComparePage({ searchParams }: { searchParams: SearchParams
             </Button>
           </div>
         </div>
-        <div className="mt-3 grid gap-3 lg:hidden">
+        <div className="mt-3 grid gap-3 min-[64rem]:hidden">
           {provenance.map((metric) => (
             <article key={metric.key} className="grid gap-3 rounded-xl border bg-card p-4">
               <h3 className="font-semibold">{metric.label}</h3>
@@ -236,7 +237,7 @@ async function SessionComparePage({ searchParams }: { searchParams: SearchParams
             </article>
           ))}
         </div>
-        <Card className="mt-3 hidden overflow-hidden py-0 shadow-sm lg:block">
+        <Card className="mt-3 hidden overflow-hidden py-0 shadow-sm min-[64rem]:block">
           <div
             role="region"
             aria-label="Comparison metric table"
@@ -294,9 +295,9 @@ async function SessionComparePage({ searchParams }: { searchParams: SearchParams
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border/70 py-3">
         <p className="text-sm text-muted-foreground">
-          Keep this exact evidence set, share it, or turn the result into a practice job.
+          Save this comparison, share it with your coach or plan your next practice.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 max-sm:grid max-sm:[&>*]:min-h-11 sm:w-auto">
           <SaveComparisonDialog
             filters={saveFilters}
             defaultName={`${data.focus.label} vs ${data.baseline.label}`}

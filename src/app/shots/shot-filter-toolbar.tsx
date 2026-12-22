@@ -1,5 +1,6 @@
 "use client";
 
+import { Search, SlidersHorizontal } from "lucide-react";
 import styles from "./shot-explorer.module.css";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -186,7 +187,7 @@ export function ShotFilterToolbar({
   }
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-xl border bg-card p-3"
+      className="grid min-w-0 gap-2 rounded-2xl border bg-card p-3 lg:gap-3"
       data-shot-filter-toolbar
       aria-busy={pending}
     >
@@ -195,7 +196,7 @@ export function ShotFilterToolbar({
           e.preventDefault();
           navigate(draft);
         }}
-        className="flex flex-wrap items-end gap-3"
+        className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2 lg:flex lg:flex-wrap lg:gap-3"
       >
         <UntitledTextField
           className="min-w-0 flex-1 basis-48"
@@ -207,8 +208,9 @@ export function ShotFilterToolbar({
           placeholder="Source file or course"
         />
         <div className={styles.quickFilters}>{fields(draft, setDraft, false)}</div>
-        <Button className="min-h-11" type="submit" disabled={pending}>
-          {pending ? "Applying…" : "Search / apply"}
+        <Button className="min-h-11 max-lg:w-11" type="submit" disabled={pending}>
+          <Search aria-hidden className="lg:hidden" />
+          <span className="max-lg:sr-only">{pending ? "Applying…" : "Search / apply"}</span>
         </Button>
         <Sheet
           open={open}
@@ -218,8 +220,15 @@ export function ShotFilterToolbar({
           }}
         >
           <SheetTrigger asChild>
-            <Button type="button" className="min-h-11" variant="outline">
-              Filters{active.length ? ` · ${active.length}` : ""}
+            <Button type="button" className="relative min-h-11 max-sm:w-11" variant="outline">
+              <SlidersHorizontal className="lg:hidden" aria-hidden />
+              <span className="max-sm:sr-only">Filters</span>
+              {active.length ? (
+                <span className="max-sm:absolute max-sm:-right-1 max-sm:-top-1 max-sm:rounded-full max-sm:bg-primary max-sm:px-1 max-sm:text-xs max-sm:text-primary-foreground">
+                  <span className="hidden sm:inline"> · </span>
+                  {active.length}
+                </span>
+              ) : null}
             </Button>
           </SheetTrigger>
           <SheetContent className="w-full sm:max-w-lg">

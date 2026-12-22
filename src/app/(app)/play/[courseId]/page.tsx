@@ -40,6 +40,7 @@ export default async function CourseTwinPage({
     return (
       <CourseTwinRoundPlan
         manifest={manifest}
+        initialHoleNumber={parseHoleNumber(query.hole)}
         pro={planHasFeature(plan, "course_twin_round_plan")}
         persistenceAvailable={trial.storageReady}
         trialEligible={trial.eligible && trial.configured}
@@ -71,9 +72,9 @@ export default async function CourseTwinPage({
       </Link>
       <div
         data-course-twin-desktop-nav
-        className={`${mobileStyles.desktopNav} absolute left-4 top-4 z-30 xl:bottom-3 xl:left-[200px] xl:top-auto 2xl:left-[216px]`}
+        className={`${mobileStyles.desktopNav} absolute bottom-4 left-4 z-30`}
       >
-        <Button asChild variant="secondary" className="shadow-lg">
+        <Button asChild variant="secondary" className="min-h-11 rounded-full shadow-lg">
           <Link href={`/courses/${courseId}/holes`} prefetch={false}>
             <ArrowLeft className="size-4" />
             Edit hole map
@@ -86,8 +87,8 @@ export default async function CourseTwinPage({
         tournamentId={query.tournamentId}
         tournamentRoundNumber={parseRoundNumber(query.roundNumber)}
         initialMode={
-          query.mode === "strategy"
-            ? "strategy"
+          query.mode === "strategy" || query.mode === "play"
+            ? query.mode
             : query.mode === "replay" || query.sessionId
               ? replay
                 ? "replay"

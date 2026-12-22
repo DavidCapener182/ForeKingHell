@@ -378,6 +378,7 @@ export async function getCourseTwinReplay({
       apexFt: shots.apexFt,
       ballSpeedMph: shots.ballSpeedMph,
       launchAngleDeg: shots.launchAngleDeg,
+      launchDirectionDeg: directionalMetricSql(shots.launchDirectionDeg),
       spinRate: shots.spinRate,
       spinAxis: shots.spinAxis,
       distanceRemainingYd: shots.distanceRemainingYd,

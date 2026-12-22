@@ -110,7 +110,7 @@ async function CourseShotPatternContent({ courseId }: { courseId: string }) {
       <DesktopWorkbenchLayout scope="course-shot-pattern">
         <div className="flex items-center justify-between gap-4">
           <Button asChild variant="ghost" className="px-0">
-            <Link href={`/courses/${courseId}/holes`} prefetch={false}>
+            <Link href={`/courses/${courseId}/holes`} data-page-return prefetch={false}>
               <ArrowLeft className="size-4" />
               Course
             </Link>

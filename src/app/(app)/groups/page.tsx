@@ -51,6 +51,7 @@ export default async function GroupsPage({ searchParams }: GroupsPageProps) {
       <div className="grid min-w-0 gap-6" data-groups-workspace>
         <PageHeader
           eyebrow="Your golf circle"
+          mobileArtwork="partners"
           title="Groups"
           description="Find your crew, review invitations and manage your memberships."
           actions={<GroupCreateSheet groupTypes={data.groupTypes} />}

@@ -1,11 +1,12 @@
 "use client";
+import { CourseScenePhoto } from "@/app/course-twins/course-scene-photo";
 import Link from "next/link";
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { useActionState, useState } from "react";
 import type { RoundCreationState } from "@/app/rounds/actions";
 import { useFormStatus } from "react-dom";
 import type { RoundCourseOption } from "./new-round-form";
-import { MobileLargeTitle, MobileMetric } from "@/components/app/mobile-screen";
+import { MobileLargeTitle } from "@/components/app/mobile-screen";
 import { Button } from "@/components/ui/button";
 import styles from "@/components/app/mobile-companion.module.css";
 export function MobileStartRound({
@@ -54,11 +55,11 @@ export function MobileStartRound({
       </div>
     );
   return (
-    <div className="grid min-w-0 gap-6" data-mobile-start-round>
-      <MobileLargeTitle title="Start round" detail="Choose your tee. Score as you play." />
+    <div className="grid min-w-0 gap-3" data-mobile-start-round>
+      <MobileLargeTitle title="Start round" />
       <form
         action={formAction}
-        className="grid min-w-0 gap-6"
+        className="grid min-w-0 gap-3"
         onReset={(event) => event.preventDefault()}
       >
         <input type="hidden" name="creationId" value={requestId} />
@@ -67,7 +68,9 @@ export function MobileStartRound({
         <input type="hidden" name="holeCount" value={tee?.holes.length ?? 0} />
         <fieldset disabled={pending} className={`${styles.setup} ${styles.roundSetup}`}>
           <label>
-            Search courses
+            <span>
+              Search<span className="sr-only"> courses</span>
+            </span>
             <input
               type="search"
               value={search}
@@ -126,21 +129,31 @@ export function MobileStartRound({
             />
           </label>
         </fieldset>
-        <p className="break-words text-sm text-muted-foreground">
-          {course?.name ?? "No course selected"} · {tee?.name ?? "Choose a tee"}
-        </p>
+        <section
+          className="overflow-hidden rounded-2xl border bg-card"
+          aria-label="Selected course"
+        >
+          <CourseScenePhoto courseId={course?.id}>
+            <div className="grid gap-1 p-4 [@media(max-height:680px)]:gap-0 [@media(max-height:680px)]:px-3 [@media(max-height:680px)]:py-2">
+              <h2 className="break-words text-xl font-bold tracking-tight [@media(max-height:680px)]:text-lg [@media(max-height:680px)]:leading-tight">
+                {course?.name ?? "No course selected"}
+              </h2>
+              <p className="text-sm">{tee?.name ?? "Choose a tee"}</p>
+              {tee?.holes.length ? (
+                <p className="mt-0.5 text-sm font-semibold tabular-nums">
+                  {tee.holes.length} holes · Par {tee.par}
+                  {tee.yards ? ` · ${tee.yards.toLocaleString("en-GB")} yd` : ""}
+                </p>
+              ) : null}
+            </div>
+          </CourseScenePhoto>
+        </section>
         {teeChanged && (
           <p role="status" className="text-sm text-muted-foreground">
             Course changed. Choose a tee for this course before starting.
           </p>
         )}
-        {tee?.holes.length ? (
-          <div className="mobile-metric-strip">
-            <MobileMetric value={tee.holes.length} label="holes" />
-            <MobileMetric value={tee.par} label="par" />
-            <MobileMetric value={tee.yards ?? "—"} unit="yd" label="course" />
-          </div>
-        ) : (
+        {!tee?.holes.length && (
           <div className="grid gap-2">
             <p className="text-sm text-muted-foreground">
               {tee

@@ -53,15 +53,15 @@ export default async function CourseDetailPage({
   const PrimaryIcon = primaryAction.icon;
 
   return (
-    <PageShell contentClassName="gap-5 lg:gap-6">
+    <PageShell contentClassName="gap-3 lg:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button asChild variant="ghost" className="w-fit px-0">
-          <Link href="/courses">
+          <Link href="/courses" data-page-return>
             <ArrowLeft className="size-4" aria-hidden />
             Course library
           </Link>
         </Button>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:[&>*]:grow">
           <CourseFavouriteButton
             courseId={courseId}
             courseName={data.course.name}
@@ -77,19 +77,19 @@ export default async function CourseDetailPage({
       </div>
 
       <header className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]">
-          <div className="flex flex-col justify-center p-5 sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]">
+          <div className="flex min-w-0 flex-col justify-center p-4 sm:p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary max-lg:sr-only">
               Course profile
             </p>
-            <h1 className="mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl">
+            <h1 className="lg:mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl">
               {data.course.name}
             </h1>
-            <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground sm:text-base">
+            <p className="mt-1.5 lg:mt-3 flex items-start gap-2 text-sm text-muted-foreground sm:text-base">
               <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
               {data.location}
             </p>
-            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border/70 pt-5 sm:grid-cols-4">
+            <dl className="mt-3 grid grid-cols-4 gap-x-2 gap-y-3 border-t border-border/70 pt-3 max-[359px]:grid-cols-2 sm:mt-6 sm:gap-x-6 sm:pt-5 lg:grid-cols-2 xl:grid-cols-4">
               <HeroMetric label="Holes" value={data.holeCount || "—"} />
               <HeroMetric label="Last played" value={formatShortDate(data.lastPlayedAt)} />
               <HeroMetric label="Rounds" value={data.rounds.length} />
@@ -105,8 +105,9 @@ export default async function CourseDetailPage({
               mapPreviewAvailable: data.mapPreviewAvailable,
               previewImageUrl: data.courseTwin?.previewImageUrl ?? null,
             }}
+            view="profile"
             priority
-            className="min-h-44 lg:min-h-full"
+            className="min-w-0 w-full max-lg:order-first max-lg:aspect-[32/15] lg:min-h-full"
           />
         </div>
       </header>
@@ -156,16 +157,16 @@ function CourseDetailNavigation({
   ];
 
   return (
-    <nav className="overflow-x-auto border-b" aria-label="Course detail">
-      <div className="flex min-w-max gap-1">
+    <nav className="overflow-x-auto sm:border-b" aria-label="Course detail">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1 sm:flex sm:min-w-max sm:bg-transparent sm:p-0">
         {tabs.map((tab) => (
           <Link
             key={tab.label}
             href={tab.href}
             className={cn(
-              "focus-aaa relative flex min-h-11 items-center gap-2 px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              "focus-aaa relative flex min-h-11 items-center justify-center gap-1 text-center text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:rounded-xl sm:gap-2 sm:px-3 sm:text-sm",
               tab.active &&
-                "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-primary",
+                "text-foreground max-sm:bg-card max-sm:font-semibold max-sm:shadow-sm sm:after:absolute sm:after:inset-x-3 sm:after:bottom-0 sm:after:h-0.5 sm:after:bg-primary",
             )}
             aria-current={tab.active ? "page" : undefined}
           >

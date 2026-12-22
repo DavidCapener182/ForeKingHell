@@ -64,26 +64,22 @@ export default async function ImportCompanionPage({
   const planQuery = validPlan ? `?practicePlanId=${encodeURIComponent(validPlan.id)}` : "";
   return (
     <PageShell>
-      <ImportAllowanceSummary />
       <MobileAppShell className="gap-4" data-import-companion-home>
         <UntitledPageHeader
           title="Import"
           description={
-            history.activeCount
-              ? `${history.activeCount} saved import files. Choose a source to add another session.`
-              : "Choose a source, then review your first session before saving."
+            validPlan
+              ? `Evidence for ${validPlan.title}`
+              : history.activeCount
+                ? `${history.activeCount} saved ${history.activeCount === 1 ? "file" : "files"} · Review shots before saving.`
+                : "Choose a source, then review your first session before saving."
           }
         />
         <CompanionSyncStatus accountId={userId} />
 
         <section className="grid gap-2.5">
-          <div className="px-1">
-            <h2 className="text-sm font-semibold">Import a session</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {validPlan ? `Evidence for ${validPlan.title}` : "Choose one measured source"}
-            </p>
-          </div>
           <ImportSourceChooser connected={connected} companion />
+          <ImportAllowanceSummary />
           <details className="rounded-2xl bg-card p-3">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">
               R-Cloud connection · {connected ? "Connected" : "Not connected"}

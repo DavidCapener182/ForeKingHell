@@ -18,9 +18,6 @@ export function GroupDirectoryTabs({
   const [pending, start] = useTransition();
   return (
     <section className="grid min-w-0 gap-3" aria-busy={pending}>
-      <p className="text-sm text-muted-foreground">
-        Swipe the section strip to find your groups, discover crews and review invitations.
-      </p>
       <UntitledTabs
         label="Group directory sections"
         selectedKey={activeTab}

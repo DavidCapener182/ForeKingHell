@@ -63,6 +63,7 @@ export function MobileShotPatternCharts({
   compact = false,
   defaultToAllClubs = false,
   defaultToAllShots = false,
+  chartFirst = false,
   layout = "mobile",
   details = [],
   correctionClubs = [],
@@ -72,6 +73,7 @@ export function MobileShotPatternCharts({
   compact?: boolean;
   defaultToAllClubs?: boolean;
   defaultToAllShots?: boolean;
+  chartFirst?: boolean;
   layout?: "mobile" | "desktop";
   details?: ShotMasterDetailRow[];
   correctionClubs?: Array<{ value: string; label: string }>;
@@ -81,7 +83,9 @@ export function MobileShotPatternCharts({
     () => buildDispersionScale(layout === "mobile" ? points.filter(hasLandingPoint) : points),
     [layout, points],
   );
-  const [mode, setMode] = useState<ChartMode>("both");
+  const [requestedMode, setMode] = useState<ChartMode>(() =>
+    chartFirst && points.some(hasFlightPoint) ? "flight" : "both",
+  );
   const [timeRange, setTimeRange] = useState(allShotTimes);
   const [course, setCourse] = useState(true);
   const [corridor, setCorridor] = useState(10);
@@ -127,6 +131,7 @@ export function MobileShotPatternCharts({
     [club, timedPoints],
   );
   const hasFlight = selected.some(hasFlightPoint);
+  const mode = requestedMode === "flight" && !hasFlight ? "dispersion" : requestedMode;
   const summary = useMemo(() => summarizeShotPattern(selected, corridor), [selected, corridor]);
 
   if (clubs.length === 0) {
@@ -143,6 +148,123 @@ export function MobileShotPatternCharts({
     );
   }
 
+  const clubOptions = clubs.map((item) => ({ value: item.type, label: item.label }));
+  if (clubs.length > 1 && (!compact || defaultToAllClubs)) {
+    const all = { value: "all", label: "All clubs" };
+    if (chartFirst) clubOptions.unshift(all);
+    else clubOptions.push(all);
+  }
+
+  const plotOptions = !compact && (
+    <div className="flex flex-wrap items-center gap-2">
+      <MobileSegmentedControl
+        value={course ? "course" : "analysis"}
+        onValueChange={(v) => setCourse(v === "course")}
+        ariaLabel="Plot background"
+        options={[
+          { value: "course", label: "Course" },
+          { value: "analysis", label: "Analysis" },
+        ]}
+      />
+      <label className="text-sm">
+        Target ±{" "}
+        <input
+          type="number"
+          min="1"
+          max={baseScale.maxSideYd}
+          value={corridor}
+          className="w-16 rounded border bg-background p-1"
+          onChange={(e) => {
+            const n = e.target.valueAsNumber;
+            if (n > 0 && n <= baseScale.maxSideYd) setCorridor(n);
+          }}
+        />{" "}
+        yd
+      </label>
+    </div>
+  );
+  const chart = (
+    <div
+      className={cn(
+        "grid items-start gap-3",
+        layout === "desktop" && mode === "both" && "lg:grid-cols-2",
+      )}
+    >
+      {mode !== "flight" || compact ? (
+        <div
+          className={cn(
+            "overflow-hidden rounded-xl bg-background",
+            layout === "desktop" && "border bg-slate-50/70 p-2 shadow-inner xl:p-4",
+          )}
+        >
+          {layout === "mobile" ? (
+            <MobileShotPatternVisual
+              points={selected}
+              trustedPoints={trustedSelection}
+              dispersionScale={dispersionScale}
+              mode="dispersion"
+              compact={compact}
+              course={course}
+              apexLimit={apexLimit}
+              selectedId={selectedShot?.id}
+              onSelect={inspect}
+            />
+          ) : (
+            <SharedShotPatternVisual
+              course={course}
+              apexScale={apexLimit}
+              selectedShotId={selectedShot?.id}
+              onSelectShot={(id) => {
+                const shot = selected.find((s) => s.id === id);
+                if (shot) inspect(shot);
+              }}
+              shots={selected}
+              mode="dispersion"
+              dispersionScale={dispersionScale}
+              dispersionLayout="portrait"
+            />
+          )}
+        </div>
+      ) : null}
+      {!compact && mode !== "dispersion" && hasFlight ? (
+        <div
+          className={cn(
+            "overflow-hidden rounded-xl bg-background",
+            layout === "desktop" && "border bg-slate-50/70 p-2 shadow-inner xl:p-4",
+          )}
+        >
+          {layout === "mobile" ? (
+            <MobileShotPatternVisual
+              points={selected}
+              trustedPoints={trustedSelection}
+              dispersionScale={dispersionScale}
+              mode="flight"
+              flightMode={flightMode}
+              course={course}
+              apexLimit={apexLimit}
+              selectedId={selectedShot?.id}
+              onSelect={inspect}
+            />
+          ) : (
+            <SharedShotPatternVisual
+              course={course}
+              apexScale={apexLimit}
+              selectedShotId={selectedShot?.id}
+              onSelectShot={(id) => {
+                const shot = selected.find((s) => s.id === id);
+                if (shot) inspect(shot);
+              }}
+              shots={selected}
+              dispersionScale={dispersionScale}
+              mode="trajectory"
+              trajectoryView={flightMode === "average" ? "averages" : "shots"}
+            />
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <section
       className={cn("grid min-w-0 overflow-hidden", layout === "desktop" ? "gap-4" : "gap-3")}
@@ -150,34 +272,7 @@ export function MobileShotPatternCharts({
       data-chart-layout={layout}
       data-mobile-shot-pattern-hydrated={hydrated ? "true" : "false"}
     >
-      {!compact && (
-        <div className="flex flex-wrap items-center gap-2">
-          <MobileSegmentedControl
-            value={course ? "course" : "analysis"}
-            onValueChange={(v) => setCourse(v === "course")}
-            ariaLabel="Plot background"
-            options={[
-              { value: "course", label: "Course" },
-              { value: "analysis", label: "Analysis" },
-            ]}
-          />
-          <label className="text-sm">
-            Target ±{" "}
-            <input
-              type="number"
-              min="1"
-              max={baseScale.maxSideYd}
-              value={corridor}
-              className="w-16 rounded border bg-background p-1"
-              onChange={(e) => {
-                const n = e.target.valueAsNumber;
-                if (n > 0 && n <= baseScale.maxSideYd) setCorridor(n);
-              }}
-            />{" "}
-            yd
-          </label>
-        </div>
-      )}
+      {chartFirst ? null : plotOptions}
       {!compact ? (
         <MobileSegmentedControl
           value={mode}
@@ -190,9 +285,20 @@ export function MobileShotPatternCharts({
           ]}
         />
       ) : null}
+      <MobileFilterChipGroup
+        value={club}
+        onValueChange={setClub}
+        ariaLabel="Chart club"
+        scrollable={!chartFirst || clubOptions.length > 4}
+        className={chartFirst ? "gap-1.5 [&>button]:px-2" : undefined}
+        options={clubOptions}
+      />
+
+      {chartFirst && chart}
+      {chartFirst && plotOptions}
       {!compact && !hasFlight ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
-          Flight is unavailable because this session has no measured apex data.
+          No measured apex data for these shots. Select another club or time range to see flights.
         </p>
       ) : null}
 
@@ -211,19 +317,6 @@ export function MobileShotPatternCharts({
       {!compact && points.some((p) => p.shotAt) && (
         <ShotTimeFilter range={timeRange} onChange={setTimeRange} />
       )}
-      <MobileFilterChipGroup
-        value={club}
-        onValueChange={setClub}
-        ariaLabel="Chart club"
-        scrollable
-        options={[
-          ...clubs.map((item) => ({ value: item.type, label: item.label })),
-          ...(clubs.length > 1 && (!compact || defaultToAllClubs)
-            ? [{ value: "all", label: "All clubs" }]
-            : []),
-        ]}
-      />
-
       {!compact ? (
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <p className="text-xs text-muted-foreground">
@@ -243,85 +336,7 @@ export function MobileShotPatternCharts({
         </div>
       ) : null}
 
-      <div
-        className={cn(
-          "grid items-start gap-3",
-          layout === "desktop" && mode === "both" && "lg:grid-cols-2",
-        )}
-      >
-        {mode !== "flight" || compact ? (
-          <div
-            className={cn(
-              "overflow-hidden rounded-xl bg-background",
-              layout === "desktop" && "border bg-slate-50/70 p-2 shadow-inner xl:p-4",
-            )}
-          >
-            {layout === "mobile" ? (
-              <MobileShotPatternVisual
-                points={selected}
-                trustedPoints={trustedSelection}
-                dispersionScale={dispersionScale}
-                mode="dispersion"
-                compact={compact}
-                course={course}
-                apexLimit={apexLimit}
-                selectedId={selectedShot?.id}
-                onSelect={inspect}
-              />
-            ) : (
-              <SharedShotPatternVisual
-                course={course}
-                apexScale={apexLimit}
-                selectedShotId={selectedShot?.id}
-                onSelectShot={(id) => {
-                  const shot = selected.find((s) => s.id === id);
-                  if (shot) inspect(shot);
-                }}
-                shots={selected}
-                mode="dispersion"
-                dispersionScale={dispersionScale}
-                dispersionLayout="portrait"
-              />
-            )}
-          </div>
-        ) : null}
-        {!compact && mode !== "dispersion" && hasFlight ? (
-          <div
-            className={cn(
-              "overflow-hidden rounded-xl bg-background",
-              layout === "desktop" && "border bg-slate-50/70 p-2 shadow-inner xl:p-4",
-            )}
-          >
-            {layout === "mobile" ? (
-              <MobileShotPatternVisual
-                points={selected}
-                trustedPoints={trustedSelection}
-                dispersionScale={dispersionScale}
-                mode="flight"
-                flightMode={flightMode}
-                course={course}
-                apexLimit={apexLimit}
-                selectedId={selectedShot?.id}
-                onSelect={inspect}
-              />
-            ) : (
-              <SharedShotPatternVisual
-                course={course}
-                apexScale={apexLimit}
-                selectedShotId={selectedShot?.id}
-                onSelectShot={(id) => {
-                  const shot = selected.find((s) => s.id === id);
-                  if (shot) inspect(shot);
-                }}
-                shots={selected}
-                dispersionScale={dispersionScale}
-                mode="trajectory"
-                trajectoryView={flightMode === "average" ? "averages" : "shots"}
-              />
-            )}
-          </div>
-        ) : null}
-      </div>
+      {!chartFirst && chart}
       {selected.some((s) => s.alignmentFlagged) && (
         <p className="text-xs">
           Alignment under review ·{" "}

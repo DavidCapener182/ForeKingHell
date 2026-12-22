@@ -105,6 +105,10 @@ test("Course records preserve scope navigation and exact category submission tar
           .getByRole("button", { name: "Clear category search", exact: true })
           .click();
         await categories.getByRole("button", { name: "Category A–Z", exact: true }).click();
+        // Wait for the URL-driven reorder before opening the first category.
+        await expect(
+          categories.getByRole("button", { name: "Category Z–A", exact: true }),
+        ).toBeVisible();
         if (width < 768) {
           const card = categories.getByRole("article").first();
           await card.locator("summary").click();

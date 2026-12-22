@@ -59,6 +59,12 @@ test("Challenges retain all status views rules and reviewed creation on both sur
       if (joined)
         await db`insert into fkh_challenge_entries(challenge_id,user_id,status) values(${id},${owner!},'joined')`;
     }
+    // Keep created entries active across viewports so they never enter the completed fixture.
+    const today = Date.now();
+    const utcDay = (offset: number) =>
+      new Date(today + offset * 86_400_000).toISOString().slice(0, 10);
+    const start = utcDay(-1);
+    const end = utcDay(29);
     for (const surface of ["workbench", "companion"])
       for (const [width, height] of [
         [1440, 900],
@@ -132,11 +138,11 @@ test("Challenges retain all status views rules and reviewed creation on both sur
         await form
           .getByLabel("Challenge name", { exact: true })
           .fill(marker + " created " + surface + width);
-        await form.getByLabel("Starts (UTC)", { exact: true }).fill("2026-09-07");
-        await form.getByLabel("Ends (UTC)", { exact: true }).fill("2026-09-06");
+        await form.getByLabel("Starts (UTC)", { exact: true }).fill(start);
+        await form.getByLabel("Ends (UTC)", { exact: true }).fill(utcDay(-2));
         await form.getByRole("button", { name: "Review challenge", exact: true }).click();
         await expect(form.getByRole("alert")).toContainText("End date");
-        await form.getByLabel("Ends (UTC)", { exact: true }).fill("2026-10-07");
+        await form.getByLabel("Ends (UTC)", { exact: true }).fill(end);
         await form.getByRole("button", { name: "Review challenge", exact: true }).click();
         await expect(form).toContainText("public");
         await form.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -156,8 +162,8 @@ test("Challenges retain all status views rules and reviewed creation on both sur
         const [created] =
           await db`select visibility,starts_at,ends_at,challenge_rules_json from fkh_challenges where id=${id} and creator_user_id=${owner!}`;
         expect(created.visibility).toBe("public");
-        expect(new Date(created.starts_at).toISOString().slice(0, 10)).toBe("2026-09-07");
-        expect(new Date(created.ends_at).toISOString().slice(0, 10)).toBe("2026-10-07");
+        expect(new Date(created.starts_at).toISOString().slice(0, 10)).toBe(start);
+        expect(new Date(created.ends_at).toISOString().slice(0, 10)).toBe(end);
         expect(created.challenge_rules_json).toEqual({ minShots: 3, clubTypes: ["driver"] });
         expect(
           await db`select id from fkh_challenge_invites where challenge_id=${id}`,

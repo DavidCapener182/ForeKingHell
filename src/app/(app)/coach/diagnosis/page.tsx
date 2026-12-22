@@ -13,6 +13,7 @@ export default async function CoachDiagnosisPage() {
   return (
     <PageShell>
       <PageHeader
+        mobileArtwork="fitting"
         title="Club improvement centre"
         description="Choose a club, practise its suggested drill, then compare the next measured session."
         actions={

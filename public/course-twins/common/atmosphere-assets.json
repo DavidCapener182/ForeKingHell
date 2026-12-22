@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "source": "Original assets generated with the built-in OpenAI ImageGen tool",
+  "decorativeOnly": true,
+  "assets": [
+    {
+      "file": "summer-sky.webp",
+      "description": "Panoramic sky for the 3D environment",
+      "prompt": "Create a photorealistic sky texture for a modern golf simulator. Ultra-wide panoramic aspect, seamless left-to-right cylindrical panorama of ONLY the sky on a bright warm English midsummer afternoon. Camera points slightly upward from a flat horizon. Bottom 6% of image is plain pale warm misty blue atmosphere, no land. Lower third has a few light, distant, horizontally compressed banks of sculptural fair-weather cumulus, fine wisps between them, ivory sunlit tops and subtly cool soft shaded undersides. Above these, open clear richly azure blue, wispy cirrus high up, gradually deeper natural blue at the top. Attractive contrast and luminous natural exposure like professional sports photography. Sun well out of frame to the left. Asymmetrical clouds, lots of blue breathing space. The left and right edges meet when wrapped. Full bleed sky only, no geometric patterns, no text, no visible sun or lens flare, no trees, birds, terrain, grass, buildings, water, ground, silhouettes, logos, equipment, golf balls or graphics."
+    },
+    {
+      "file": "oak-crown.webp",
+      "description": "Upper surface of distant deciduous foliage in the 3D environment",
+      "prompt": "A transparent RGBA game texture, top-down aerial photogrammetry cutout of a SINGLE beautiful lush mature full British oak tree crown seen vertically from a drone directly above, camera looking straight down. Sunlight rakes diagonally from upper left, dappled yellow-green highlights on the tops of irregular domed clusters of leaves, forest-green and cool emerald shadows in the gaps and underside edges. Highly detailed, photoreal, richly varied individual leafy clumps, imperfect lopsided natural canopy with small organic gaps between twigs, circular overall silhouette. The whole crown fills 92% of the square frame with ample air to all sides. Transparent outer background. Only the isolated canopy, with real alpha through tiny voids, no sky, no earth, no grass, no other trees, no cast shadow outside the tree, no trunk seen from side, no text, letters or logos."
+    },
+    {
+      "file": "palm-crown.webp",
+      "description": "Caribbean palm canopy for tropical 3D scenery",
+      "prompt": "An original photorealistic transparent RGBA texture for a high-end 3D golf simulator. One isolated lush green mature Caribbean coconut palm CROWN ONLY, viewed from the side slightly above, no trunk. A natural, full, airy crown with 26 long, intricately feathered arching fronds, each with many thin individual leaflets, emerging from a single common stem at centre and spreading out to both sides. Light emerald and golden green on the upper sunlit fronds and deep, rich olive leaf shadows beneath, glowing summer sunlight from upper left. A small number of older drooping umber fronds toward the lower centre, a few coconut clusters at the heart. The tips of fronds curve downward. Overall natural silhouette about twice as wide as high, irregular sides, photographically convincing, like an extracted photograph in natural daylight. All fronds including their tips fully contained in the frame and nothing clipped. Use a landscape aspect ratio. No trunk below the crown, no ground, no other trees, no gradient, sky, background or cast shadow, no text, no padding beyond a small transparent margin. True cutout with transparent gaps among leaves. No borders or white halos. Single crown, no sprite sheet."
+    },
+    {
+      "file": "low-sun.webp",
+      "description": "Low sun, illuminated clouds and the distant horizon for the forward hemisphere",
+      "prompt": "Create a breathtaking original, extremely photorealistic professional golf landscape photograph to be used as a panoramic skybox texture for a photoreal golf simulator. VERY WIDE 3:1 panoramic landscape. The subject is the SKY at the edge of golden hour on a fine late-summer afternoon, with the extremely distant rural skyline along the bottom 7% of the image. The sky is 93% of the image. Gorgeous rich azure blue above to pale warm peach and cream near the horizon. Varied wind-swept high wisps of cirrus and beautiful, intricately billowing small and medium cumulus clouds catching golden rim light on their edges, luminous creamy tops and subtle lilac-grey shadows. Light glowing warmly in between them, opalescent orange-gold haze near the horizon. The low warm sun peeks from behind a small cloud about a QUARTER of the way across from the left and about a FIFTH of the way UP from the bottom, producing soft atmospheric shafts. No large starbursts or lens flare artifacts. It still feels like blue sky daylight and richly sunlit play, no dark orange sunset, not a storm. Tiny distant horizon along only the bottom strip, hazy layered low rolling hedgerows with mixed deciduous trees, pale atmospheric depth. The horizon must be flat, low and even in height across the picture. No mountains, water, buildings, roads, equipment, people, towers, trees in foreground, birds or text. This is an empty skyscape. Natural fine grain, honest high dynamic range, incredible airiness, cinematic professional sports broadcast quality, 85mm stitched panorama. Full bleed, no border."
+    }
+  ]
+}

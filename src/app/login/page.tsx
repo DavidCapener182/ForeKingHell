@@ -73,7 +73,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           className={`${styles.panel} min-w-0 rounded-3xl bg-[var(--ios-grouped-surface)] p-5 text-[var(--ios-label)] sm:p-7 lg:bg-white lg:text-slate-950 lg:shadow-2xl`}
           aria-label="Sign in options"
         >
-          <div className="mb-5">
+          <div className={`${styles.welcome} mb-5`}>
             <h1 className="text-[2.125rem] font-bold leading-tight tracking-[-0.035em]">
               {joining ? "Join the beta" : "Sign in or join"}
             </h1>

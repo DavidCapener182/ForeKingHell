@@ -2907,6 +2907,7 @@
 
 .footer nav a {
   display: inline-flex;
+  min-inline-size: 2.75rem;
   align-items: center;
   min-height: 2.75rem;
   color: inherit;

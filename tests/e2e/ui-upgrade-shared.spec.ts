@@ -47,7 +47,7 @@ test.describe("UI upgrade shared components", () => {
       // summary is a separate, still-unfinished route task, not covered here.
       await page.goto("/surface/workbench?next=%2Fgoals");
       await expect(page).not.toHaveURL(/\/login/);
-      const header = page.locator("[data-ui-page-header]");
+      const header = page.getByRole("main").locator("[data-ui-page-header]");
       await expect(header).toBeVisible();
       await expect(header.getByRole("heading", { level: 1 })).toHaveCount(1);
       await expect(header.getByRole("button", { name: "Add goal", exact: true })).toBeVisible();

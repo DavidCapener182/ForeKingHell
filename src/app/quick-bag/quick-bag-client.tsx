@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { quickBagMissLabel } from "./quick-bag-miss-label";
 import Link from "next/link";
 import { yardsToDisplay, distanceUnitLabel, type DistanceUnitPreference } from "@/lib/units";
-import { ChevronRight, Search } from "lucide-react";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { ChevronRight, Search, X } from "lucide-react";
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { MobileSegmentedControl } from "@/components/app/mobile-controls";
@@ -50,9 +50,11 @@ const QuickBagClubDrawer = dynamic(() =>
 
 export function QuickBagClient({
   clubs,
+  heading,
   preferredUnits = "yards",
 }: {
   clubs: QuickBagClub[];
+  heading?: ReactNode;
   accountId: string;
   preferredUnits?: DistanceUnitPreference;
 }) {
@@ -101,32 +103,41 @@ export function QuickBagClient({
 
   if (clubs.length === 0)
     return (
-      <AppEmptyState
-        title={<h2>Build your on-course reference</h2>}
-        description="Add clubs to your Bag and import measured full swings. Quick Bag will show observed carry ranges when there is enough evidence."
-        primaryAction={
-          <Button asChild>
-            <Link href="/bag">Open Bag</Link>
-          </Button>
-        }
-        secondaryAction={
-          <Button asChild variant="outline">
-            <Link href="/import">Import a session</Link>
-          </Button>
-        }
-      />
+      <>
+        {heading}
+        <AppEmptyState
+          title={<h2>Build your on-course reference</h2>}
+          description="Add clubs to your Bag and import measured full swings. Quick Bag will show observed carry ranges when there is enough evidence."
+          primaryAction={
+            <Button asChild>
+              <Link href="/bag">Open Bag</Link>
+            </Button>
+          }
+          secondaryAction={
+            <Button asChild variant="outline">
+              <Link href="/import">Import a session</Link>
+            </Button>
+          }
+        />
+      </>
     );
   return (
     <div
-      className="grid gap-4"
+      className="grid min-w-0 gap-3 sm:gap-4"
       aria-label="Quick Bag"
       data-quick-bag-hydrated={hydrated ? "true" : "false"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {searchResults.length} clubs · target{" "}
-          {hasTarget ? `${Number(targetDistance)} ${unit}` : "not set"}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-[9rem] flex-1">
+          {heading}
+          <p
+            className={`${mode === "target" ? "sr-only lg:not-sr-only" : ""} text-sm text-muted-foreground`}
+          >
+            {mode === "target" ? clubs.length : searchResults.length}{" "}
+            {(mode === "target" ? clubs.length : searchResults.length) === 1 ? "club" : "clubs"}
+            {hasTarget ? ` · Target ${Number(targetDistance)} ${unit}` : ""}
+          </p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -153,16 +164,13 @@ export function QuickBagClient({
       {mode === "target" ? (
         <>
           <section className="grid gap-2" aria-labelledby="target-distance-label">
-            <label
-              id="target-distance-label"
-              htmlFor="quick-bag-target"
-              className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground"
-            >
+            <label id="target-distance-label" htmlFor="quick-bag-target" className="sr-only">
               Target distance
             </label>
             <div className="relative">
               <Input
                 id="quick-bag-target"
+                data-mobile-metric-input
                 value={targetDistance}
                 onChange={(event) => {
                   const nextValue = event.target.value;
@@ -177,7 +185,7 @@ export function QuickBagClient({
                 inputMode="decimal"
                 enterKeyHint="done"
                 autoComplete="off"
-                placeholder="150"
+                placeholder="Distance"
                 aria-label="Target distance"
                 aria-invalid={Boolean(targetDistance.trim()) && !hasTarget}
                 aria-describedby={
@@ -185,11 +193,30 @@ export function QuickBagClient({
                     ? "quick-bag-target-help quick-bag-target-error"
                     : "quick-bag-target-help"
                 }
-                className="h-[4.75rem] rounded-2xl border-primary/25 bg-card pl-5 pr-16 font-heading text-[2.75rem] font-bold tracking-[-0.04em] shadow-sm focus-visible:border-primary focus-visible:ring-primary/20"
+                className="h-[clamp(3.5rem,9svh,4.75rem)] rounded-2xl border-primary/25 bg-card pl-5 pr-16 text-center font-heading text-[2.75rem] placeholder:text-lg placeholder:font-medium placeholder:tracking-normal font-bold tracking-[-0.04em] shadow-sm focus-visible:border-primary focus-visible:ring-primary/20"
               />
-              <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-base font-semibold text-muted-foreground">
+              <span
+                className={`pointer-events-none absolute inset-y-0 ${targetDistance ? "right-14" : "right-5"} grid place-items-center text-lg font-semibold text-muted-foreground`}
+              >
                 {unit}
               </span>
+              {targetDistance || clubSearch ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label="Clear target and search"
+                  className="absolute inset-y-0 right-1 my-auto size-11 rounded-full p-0 text-muted-foreground"
+                  onClick={() => {
+                    setTargetDistance("");
+                    setTargetYd(null);
+                    setClubSearch("");
+                    setSelectedClubId(null);
+                    setDetailOpen(false);
+                  }}
+                >
+                  <X className="size-5" aria-hidden />
+                </Button>
+              ) : null}
             </div>
             <p id="quick-bag-target-help" className="sr-only">
               Enter a distance from {(40 * factor).toFixed(1)} to {(350 * factor).toFixed(1)} {unit}
@@ -217,21 +244,6 @@ export function QuickBagClient({
             </div>
           </section>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 w-fit"
-            onClick={() => {
-              setTargetDistance("");
-              setTargetYd(null);
-              setClubSearch("");
-              setSelectedClubId(null);
-              setDetailOpen(false);
-            }}
-          >
-            Clear target and search
-          </Button>
-
           {targetDistance && !hasTarget ? (
             <p id="quick-bag-target-error" role="status" className="text-sm text-muted-foreground">
               Enter a target between {(40 * factor).toFixed(1)} and {(350 * factor).toFixed(1)}{" "}
@@ -239,6 +251,7 @@ export function QuickBagClient({
             </p>
           ) : null}
           <BestMatchCard
+            clubs={clubs}
             club={bestMatch}
             target={hasTarget ? target : null}
             onOpen={openClub}
@@ -338,28 +351,27 @@ export function QuickBagClient({
 }
 
 function BestMatchCard({
+  clubs,
   club,
   target,
   onOpen,
   units,
 }: {
   units: DistanceUnitPreference;
+  clubs: QuickBagClub[];
   club: QuickBagClub | null;
   target: number | null;
   onOpen: (club: QuickBagClub) => void;
 }) {
   if (!club || target === null) {
     return (
-      <Card
-        className="min-h-40 justify-center border-dashed bg-card/70 py-5"
-        data-quick-bag-best-match
-      >
-        <CardContent className="grid gap-2 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Best match</p>
-          <p className="font-heading text-xl font-bold">Enter the target to get your club</p>
-          <p className="text-sm text-muted-foreground">
-            Your measured play number decides the match.
-          </p>
+      <Card className="justify-center border bg-card py-4" data-quick-bag-best-match>
+        <CardContent className="grid gap-2 px-4 text-center">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-left text-base font-semibold tracking-tight">Your play numbers</h2>
+            <span className="text-sm text-muted-foreground">{distanceUnitLabel(units)}</span>
+          </div>
+          <ClubDistanceGuide clubs={clubs} onOpen={onOpen} units={units} />
         </CardContent>
       </Card>
     );
@@ -372,9 +384,9 @@ function BestMatchCard({
       data-quick-bag-answer
       style={{ background: "var(--primary)", color: "var(--primary-foreground)" }}
     >
-      <CardContent className="grid gap-4 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/75">
+      <CardContent className="grid min-w-0 gap-3 p-4 max-[360px]:gap-2 max-[360px]:p-3 sm:gap-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-primary-foreground">
             Nearest measured option for {yardValue(target, units)}
           </p>
           <span className="rounded-full bg-primary-foreground/12 px-2.5 py-1 text-xs font-bold">
@@ -382,12 +394,12 @@ function BestMatchCard({
           </span>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 border-b border-primary-foreground/15 pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-primary-foreground/15 pb-4">
           <div className="min-w-0">
             <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-primary-foreground/65">
               Club
             </p>
-            <h2 className="mt-1 font-heading text-[2.6rem] font-bold leading-none tracking-[-0.045em]">
+            <h2 className="mt-1 break-words font-heading text-[2rem] font-bold leading-none tracking-[-0.045em] sm:text-[2.6rem]">
               {club.label}
             </h2>
             <p className="mt-1.5 text-sm text-primary-foreground/75">{club.model}</p>
@@ -407,6 +419,9 @@ function BestMatchCard({
           </div>
         </div>
 
+        {club.playNumberYd !== null ? (
+          <TargetRange club={club} target={target} units={units} />
+        ) : null}
         <div className="grid grid-cols-2 gap-x-5 gap-y-3">
           <ResultMetric label="Trusted carry" value={yardValue(club.trustedCarryYd, units)} />
           <ResultMetric label="Measured range" value={rangeLabel(club, units)} />
@@ -532,4 +547,123 @@ function rangeLabel(club: QuickBagClub, units: DistanceUnitPreference) {
 
 function confidenceLabel(club: QuickBagClub) {
   return club.sampleSize === 0 ? "No sample" : `${club.confidence}% confidence`;
+}
+
+function ClubDistanceGuide({
+  clubs,
+  units,
+  onOpen,
+}: {
+  clubs: QuickBagClub[];
+  units: DistanceUnitPreference;
+  onOpen: (club: QuickBagClub) => void;
+}) {
+  const measured = clubs
+    .filter(
+      (club): club is QuickBagClub & { playNumberYd: number } =>
+        club.playNumberYd !== null && Number.isFinite(club.playNumberYd) && club.playNumberYd > 0,
+    )
+    .sort((a, b) => b.playNumberYd - a.playNumberYd);
+  const longest = measured[0]?.playNumberYd;
+  if (!longest)
+    return (
+      <p className="py-2 text-left text-sm text-muted-foreground">
+        Save measured shots to build your play numbers.
+      </p>
+    );
+  return (
+    <ul className="divide-y divide-border">
+      {measured.map((club) => (
+        <li key={club.id}>
+          <button
+            type="button"
+            onClick={() => onOpen(club)}
+            aria-label={`Open ${club.label} evidence, play number ${yardValue(club.playNumberYd, units)}`}
+            className="focus-aaa grid w-full min-h-14 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 rounded-md py-2 text-left active:bg-muted"
+          >
+            <span className="text-[15px] font-medium [overflow-wrap:anywhere]">{club.label}</span>
+            <span className="text-lg font-bold tabular-nums">
+              {Math.round(yardsToDisplay(club.playNumberYd, units))}
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            <span
+              aria-hidden
+              className="col-span-full block h-1.5 overflow-hidden rounded-full bg-muted"
+            >
+              <span
+                className="block h-full rounded-full bg-[var(--ios-link,var(--primary))]"
+                style={{ width: `${(100 * club.playNumberYd) / longest}%` }}
+              />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TargetRange({
+  club,
+  target,
+  units,
+}: {
+  club: QuickBagClub;
+  target: number;
+  units: DistanceUnitPreference;
+}) {
+  const play = club.playNumberYd;
+  if (play === null) return null;
+  const difference = yardsToDisplay(play - target, units);
+  const gap = Math.round(Math.abs(difference) * 10) / 10;
+  const low = club.lowYd,
+    high = club.highYd;
+  const bounds = [play, target, ...(low === null || high === null ? [] : [low, high])];
+  const min = Math.min(...bounds),
+    max = Math.max(...bounds);
+  const pad = Math.max(2, (max - min) * 0.125);
+  const position = (yards: number) => (100 * (yards - min + pad)) / (max - min + 2 * pad);
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm font-semibold">
+        {gap === 0
+          ? "Play number matches target"
+          : `${gap} ${distanceUnitLabel(units)} ${difference > 0 ? "past target" : "short of target"}`}
+      </p>
+      {low !== null && high !== null ? (
+        <div className="grid gap-1.5">
+          <div aria-hidden className="relative my-1.5 h-2 rounded-full bg-primary-foreground/20">
+            <span
+              className="absolute inset-y-0 min-w-px rounded-full bg-primary-foreground/60"
+              style={{
+                left: `${position(Math.min(low, high))}%`,
+                width: `${Math.abs(position(high) - position(low))}%`,
+              }}
+            />
+            <span
+              className="absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-primary-foreground"
+              style={{ left: `${position(target)}%` }}
+            />
+            <span
+              className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary-foreground bg-primary"
+              style={{ left: `${position(play)}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+            <span className="flex items-center gap-1.5">
+              <i className="h-3 w-0.5 bg-current" aria-hidden />
+              Target
+            </span>
+            <span className="flex items-center gap-1.5">
+              <i className="size-2 rounded-full border-[1.5px] border-current" aria-hidden />
+              Play number
+            </span>
+            <span className="flex items-center gap-1.5">
+              <i className="h-1.5 w-3 rounded-full bg-current opacity-65" aria-hidden />
+              Range
+            </span>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }

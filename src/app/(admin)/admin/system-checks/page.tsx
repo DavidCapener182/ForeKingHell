@@ -1,5 +1,5 @@
 import { AdminCheckHistoryPages } from "@/app/admin/admin-check-history-pages";
-import { AdminNav, formatDateTime } from "@/app/admin/admin-components";
+import { AdminMetrics, AdminNav, formatDateTime } from "@/app/admin/admin-components";
 import { AdminRetryButton } from "@/app/admin/admin-retry-button";
 import { AdminSystemRegister } from "@/app/admin/admin-system-register";
 import {
@@ -68,7 +68,7 @@ export default async function AdminSystemChecksPage({
           Snapshot loaded: {formatDateTime(new Date())}. This timestamp describes the database
           snapshot, not a live provider check.
         </p>
-        <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
+        <AdminMetrics columns={3}>
           <div>
             <dt>Checks with recorded failures</dt>
             <dd className="text-2xl font-semibold">{failures.length}</dd>
@@ -83,7 +83,7 @@ export default async function AdminSystemChecksPage({
               {failures.length ? "Recorded failures need review" : "Live health remains unverified"}
             </dd>
           </div>
-        </dl>
+        </AdminMetrics>
         <AdminRetryButton />
         <section className="grid gap-3 rounded-xl border p-4" aria-label="Read-only live probes">
           <h2 className="text-xl font-semibold">Read-only live probes</h2>

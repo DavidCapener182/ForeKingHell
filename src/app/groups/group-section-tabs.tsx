@@ -29,8 +29,7 @@ export function GroupSectionTabs({
   return (
     <section className="grid min-w-0 gap-3">
       <p className="text-sm text-muted-foreground">
-        Swipe for Overview, Activity and Members. Draft posts stay on this page when you switch
-        sections.
+        Draft posts stay on this page when you change sections.
       </p>
       <UntitledTabs
         label="Group sections"

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildTodayClubTrends } from "./today-club-trends";
+import { buildTodayClubTrends, clubFamily } from "./today-club-trends";
 import type { TodayPracticeShot } from "./today-session-data";
+it.each([
+  ["Driver", "driver", "Driver"],
+  ["3 Fairway Wood", "3w", "Woods"],
+  ["4 Hybrid", "4h", "Hybrids"],
+  [" 7 Iron ", "7i", "Irons"],
+  ["Pitching Wedge", "pw", "Wedges"],
+])("groups %s with the saved %s code", (label, code, family) => {
+  expect(clubFamily(label)).toBe(family);
+  expect(clubFamily(code)).toBe(family);
+});
+
 const shot = (
   sessionId: string,
   carryYd: number | null,

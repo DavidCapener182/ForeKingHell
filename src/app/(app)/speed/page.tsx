@@ -182,8 +182,9 @@ export default async function SpeedCentrePage({ searchParams }: PageProps) {
       <DesktopWorkbenchLayout scope="speed">
         <PageHeader
           eyebrow={<StatusPill tone="sky">Speed Centre</StatusPill>}
+          mobileArtwork="speed"
           title="Speed"
-          description="Compare training speed, ball speed and carry. No-ball training stays separate from driver performance."
+          description="No-ball training stays separate from driver performance."
           metrics={[
             {
               label: "Playing speed",

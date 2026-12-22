@@ -164,7 +164,7 @@ export default async function CourseHoleEditorPage({ params, searchParams }: Pag
         ) : null}
         <div className="flex items-center justify-between gap-4">
           <Button asChild variant="ghost" className="px-0">
-            <Link href="/courses" prefetch={false}>
+            <Link href="/courses" data-page-return prefetch={false}>
               <ArrowLeft className="size-4" />
               Courses
             </Link>

@@ -95,7 +95,7 @@ export function TournamentIndexControls({
           ? (courses.find((c) => c.courseId === courseId)?.courseName ??
             "Selected course unavailable")
           : "All available courses"}
-        . Swipe the status strip for all event views.
+        .
       </p>
       <UntitledTabs
         label="Tournament status"

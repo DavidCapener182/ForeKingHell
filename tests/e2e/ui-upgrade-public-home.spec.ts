@@ -30,7 +30,11 @@ test("Public home keeps all sections, complete pricing and example controls usab
     const hero = page.locator('section[aria-labelledby="hero-title"]');
     await expect(hero.getByRole("link", { name: /Join the beta/ })).toBeVisible();
     await expect(hero.locator("h1 span").last()).toHaveCSS("opacity", "1");
-    await expect(hero.locator("h1 + div + div")).toHaveCSS("opacity", "1");
+    await expect(hero.locator("[data-mobile-cta-origin]")).toHaveCSS("opacity", "1");
+    await expect(hero.getByRole("link", { name: "See the system" })).toHaveAttribute(
+      "href",
+      "#how-it-works",
+    );
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll('section[aria-labelledby="hero-title"] img')).every(
         (node) => (node as HTMLImageElement).complete,

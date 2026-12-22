@@ -90,6 +90,24 @@ it("retains Bootle's mapped ponds across the fifth and fourteenth approaches", (
     ).toBe(true);
   }
 });
+it("keeps the mapped dry islands inside the Sawgrass lake on the seventeenth", () => {
+  const context = JSON.parse(
+    readFileSync(
+      "public/course-twins/common/context-v1/tpc-sawgrass-players-stadium-course-v1.json",
+      "utf8",
+    ),
+  );
+  const lake: CourseTwinFeature = context.features.find(
+    (feature: CourseTwinFeature) => feature.id === "context-osm-relation-17360491-0",
+  );
+  expect(lake.type).toBe("water");
+  expect(lake.rings).toHaveLength(2);
+  // The approach crosses the lake. The pin, tee and interior dry island do not.
+  expect(courseTwinFeatureContains(lake, 196, 375)).toBe(true);
+  expect(courseTwinFeatureContains(lake, 163, 325)).toBe(false);
+  expect(courseTwinFeatureContains(lake, 229, 432)).toBe(false);
+  expect(courseTwinFeatureContains(lake, 213, 339)).toBe(false);
+});
 it("links the albedo impostors and linear AO bake to reproducible source hashes", () => {
   const root = "public/course-twins/common/blender-v1/";
   const impostors = JSON.parse(readFileSync(root + "impostors.json", "utf8"));

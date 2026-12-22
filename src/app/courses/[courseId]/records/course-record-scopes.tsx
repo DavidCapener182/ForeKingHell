@@ -24,8 +24,7 @@ export function CourseRecordScopes({
   return (
     <section className="grid gap-2">
       <p className="text-sm text-muted-foreground">
-        Current scope: {items.find((item) => item.id === active)?.label}. Swipe the scope strip for
-        more.
+        Current scope · {items.find((item) => item.id === active)?.label}
       </p>
       <UntitledTabs
         label="Course record scopes"

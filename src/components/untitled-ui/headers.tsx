@@ -17,6 +17,21 @@ export type PageHeaderProps = {
   metrics?: HeaderMetric[];
   visual?: ReactNode;
   visualSize?: "compact" | "wide";
+  /** Optional background for a compact phone heading. All measurements and controls stay in the DOM. */
+  compactMobileSummary?: boolean;
+  mobileArtwork?:
+    | "bag"
+    | "speed"
+    | "scorecard"
+    | "green"
+    | "links"
+    | "range"
+    | "locker"
+    | "walk"
+    | "putting"
+    | "fitting"
+    | "partners"
+    | "review";
   className?: string;
 };
 
@@ -32,10 +47,17 @@ export function UntitledPageHeader({
   metrics,
   visual,
   visualSize = "compact",
+  mobileArtwork,
+  compactMobileSummary,
   className,
 }: PageHeaderProps) {
   return (
-    <header data-ui-page-header className={cn(styles.header, className)}>
+    <header
+      data-ui-page-header
+      data-mobile-art={mobileArtwork}
+      data-compact-summary={compactMobileSummary || undefined}
+      className={cn(styles.header, className)}
+    >
       <div className={styles.row}>
         <div className={styles.copy}>
           {eyebrow ? <div className="mb-2">{eyebrow}</div> : null}

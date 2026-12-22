@@ -138,11 +138,17 @@ test("History searches every saved session and pages without duplicates on both 
           await check(page.locator("[data-session-toolbar]")).toHaveAttribute("data-ready", "true");
           await check(rows).toHaveCount(1);
           await expect(search).toHaveValue("Needle beyond");
+          // A preserved scroll offset can settle before the page entry motion.
+          // Require the row itself to return to its original location as well.
           await expect
             .poll(() =>
-              page.evaluate(() =>
-                Math.abs(scrollY - JSON.parse(sessionStorage.getItem("p04-departure-scroll")!).y),
-              ),
+              page.evaluate(() => {
+                const before = JSON.parse(sessionStorage.getItem("p04-departure-scroll")!);
+                const top = document
+                  .querySelector("[data-session-id]")!
+                  .getBoundingClientRect().top;
+                return Math.max(Math.abs(scrollY - before.y), Math.abs(top - before.top));
+              }),
             )
             .toBeLessThanOrEqual(3);
           const position = await page.evaluate(() => {

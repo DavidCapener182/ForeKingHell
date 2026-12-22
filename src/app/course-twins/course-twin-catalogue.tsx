@@ -3,14 +3,16 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Cuboid, Flag, Mountain, ArrowUpRight, MapPin, Info } from "lucide-react";
+import { ChevronDown, Cuboid, Flag, Map, Mountain, Route } from "lucide-react";
+import { courseScenePreview } from "./scene-preview";
+import styles from "./course-twin-catalogue.module.css";
 
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { DataToolbar } from "@/components/app/data-toolbar";
 import { EntityCombobox } from "@/components/app/entity-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type CourseTwinCatalogueItem = {
@@ -28,7 +30,14 @@ const decimalFormatter = new Intl.NumberFormat("en-GB", { maximumFractionDigits:
 
 export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[] }) {
   const [query, setQuery] = useState("");
-  const [courseId, setCourseId] = useState("all");
+  const [holeCount, setHoleCount] = useState("all");
+  const layouts = useMemo(
+    () =>
+      Array.from(
+        new Set(twins.flatMap((t) => (t.mappedHoles == null ? [] : [t.mappedHoles]))),
+      ).sort((a, b) => a - b),
+    [twins],
+  );
   const [grade, setGrade] = useState("all");
   const visibleTwins = useMemo(() => {
     const cleanQuery = query
@@ -42,11 +51,11 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
         `${twin.name} ${twin.country ?? ""} ${twin.grade} ${twin.mappedHoles ?? ""} holes`
           .toLowerCase()
           .includes(cleanQuery);
-      const matchesCourse = courseId === "all" || twin.courseId === courseId;
+      const matchesLayout = holeCount === "all" || String(twin.mappedHoles) === holeCount;
       const matchesGrade = grade === "all" || twin.grade === grade;
-      return matchesQuery && matchesCourse && matchesGrade;
+      return matchesQuery && matchesLayout && matchesGrade;
     });
-  }, [courseId, grade, query, twins]);
+  }, [holeCount, grade, query, twins]);
 
   if (!twins.length)
     return (
@@ -62,34 +71,33 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
     );
 
   return (
-    <div
-      className="grid gap-3 [&_[data-data-toolbar]_button]:min-h-11 [&_[data-data-toolbar]_button]:min-w-11 [&_[data-data-toolbar]_input]:min-h-11"
-      data-course-twin-filtered-catalogue
-    >
+    <div className={styles.catalogue} data-course-twin-filtered-catalogue>
       <DataToolbar
-        className="[&_[data-slot=input-group]]:h-11 [&_[data-slot=input-group]]:overflow-visible"
+        className={styles.toolbar}
         query={query}
         onQueryChange={setQuery}
         searchLabel="Search Course Twins"
-        resultLabel={`${visibleTwins.length} of ${twins.length} courses`}
+        resultLabel={
+          <span role="status">
+            {visibleTwins.length} of {twins.length} courses
+          </span>
+        }
         filters={
           <>
-            <EntityCombobox
-              value={courseId}
-              onValueChange={setCourseId}
-              label="Course"
-              placeholder="All courses"
-              searchPlaceholder="Find a course…"
-              className="w-full sm:w-56"
-              options={[
-                { value: "all", label: "All courses" },
-                ...twins.map((twin) => ({
-                  value: twin.courseId,
-                  label: twin.name,
-                  description: twin.country ?? `Grade ${twin.grade}`,
-                })),
-              ]}
-            />
+            {layouts.length > 1 && (
+              <EntityCombobox
+                value={holeCount}
+                onValueChange={setHoleCount}
+                label="Filter by mapped holes"
+                placeholder="All holes"
+                searchPlaceholder="Find a layout…"
+                className={styles.layoutFilter}
+                options={[
+                  { value: "all", label: "All holes" },
+                  ...layouts.map((count) => ({ value: String(count), label: count + " holes" })),
+                ]}
+              />
+            )}
             <ToggleGroup
               type="single"
               variant="outline"
@@ -97,7 +105,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
               value={grade}
               onValueChange={(value) => value && setGrade(value)}
               aria-label="Course Twin grade"
-              className="flex-wrap"
+              className={styles.grades}
             >
               <ToggleGroupItem value="all" className="min-h-11">
                 All grades
@@ -112,102 +120,88 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
             </ToggleGroup>
           </>
         }
-        activeFilters={[
-          ...(courseId !== "all"
-            ? [
-                {
-                  id: "course",
-                  label: twins.find((twin) => twin.courseId === courseId)?.name ?? "Course",
-                  onRemove: () => setCourseId("all"),
-                },
-              ]
-            : []),
-          ...(grade !== "all"
-            ? [{ id: "grade", label: `Grade ${grade}`, onRemove: () => setGrade("all") }]
-            : []),
-        ]}
-        onClearFilters={() => {
-          setQuery("");
-          setCourseId("all");
-          setGrade("all");
-        }}
       />
 
       {visibleTwins.length ? (
-        <>
-          <p className="text-sm text-muted-foreground">
-            Open a course to fly over each hole. Planning a round with club suggestions from your
-            bag requires Pro.
-          </p>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {visibleTwins.map((twin) => (
-              <Card
-                key={twin.courseId}
-                data-course-twin={twin.courseId}
-                className="group flex min-w-0 flex-col gap-4 overflow-hidden pt-0 motion-safe:transition-shadow hover:shadow-lg"
-              >
-                <div className="relative">
-                  <TwinPreview key={twin.previewImageUrl} twin={twin} />
-                  <Badge className="absolute right-3 top-3 border-white/20 bg-[#082c24]/90 text-white">
+        <div className={styles.courses}>
+          {visibleTwins.map((twin, index) => (
+            <Card key={twin.courseId} data-course-twin={twin.courseId} className={styles.course}>
+              <div className={styles.media}>
+                <TwinPreview key={twin.previewImageUrl} twin={twin} priority={index === 0} />
+                <Link
+                  href={`/play/${twin.courseId}?quality=2d`}
+                  prefetch={false}
+                  className={styles.mapLink}
+                >
+                  <Map aria-hidden />
+                  2D map
+                </Link>
+              </div>
+              <div className={styles.copy}>
+                <div className={styles.location}>
+                  <span>{twin.country || "Mapped course"}</span>
+                  <Badge variant={twin.grade === "A" ? "default" : "secondary"}>
                     Grade {twin.grade}
                   </Badge>
                 </div>
-                <CardContent className="grid gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <MapPin size={14} aria-hidden />
-                    {twin.country ?? "Mapped course"}
-                  </div>
-                  <CardTitle className="break-words text-xl leading-tight">{twin.name}</CardTitle>
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
-                    <span className="inline-flex items-center gap-2">
-                      <Flag className="size-4" aria-hidden />
-                      {twin.mappedHoles ? twin.mappedHoles + " holes" : "Hole count unavailable"}
-                    </span>
-                    <span className="inline-flex items-center gap-2">
-                      <Mountain className="size-4" aria-hidden />
-                      {twin.terrainResolutionM === null
-                        ? "Resolution unavailable"
-                        : decimalFormatter.format(twin.terrainResolutionM) + " m terrain grid"}
-                    </span>
-                  </div>
-                  {twin.warning && (
-                    <p className="flex gap-2 rounded-lg bg-muted p-3 text-sm leading-5">
-                      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      {twin.warning}
-                    </p>
-                  )}
-                </CardContent>
-                <CardFooter className="mt-auto flex-wrap gap-2">
-                  <Button asChild className="min-h-11 w-full">
-                    <Link href={`/play/${twin.courseId}`} prefetch={false}>
-                      <Cuboid className="size-4" aria-hidden /> Open Course Twin
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="min-h-11 w-full">
-                    <Link href={`/play/${twin.courseId}?mode=plan`} prefetch={false}>
-                      Plan this round · Pro <ArrowUpRight className="size-4" aria-hidden />
-                    </Link>
-                  </Button>
-
-                  <details className="w-full text-sm">
-                    <summary className="min-h-11 cursor-pointer content-center font-medium">
-                      Course details and 2D fallback
-                    </summary>
-                    <p className="mb-2 text-muted-foreground">
-                      If 3D cannot run on this device, inspect the same course’s mapped holes and
-                      coordinates.
-                    </p>
-                    <Button asChild variant="outline" className="min-h-11">
-                      <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
-                        View mapped holes
-                      </Link>
-                    </Button>
-                  </details>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        </>
+                <h2>{twin.name}</h2>
+                {twin.warning && <p className={styles.warning}>{twin.warning}</p>}
+              </div>
+              <div className={styles.actions}>
+                <Button asChild>
+                  <Link href={`/play/${twin.courseId}`} prefetch={false} className={styles.open}>
+                    <Cuboid aria-hidden /> Open Course Twin
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/play/${twin.courseId}?mode=plan`}
+                    aria-label="Plan this round"
+                    prefetch={false}
+                  >
+                    <Route aria-hidden />
+                    Round plan
+                  </Link>
+                </Button>
+              </div>
+              <details className={styles.facts}>
+                <summary>
+                  <span>
+                    <Flag aria-hidden />
+                    {twin.mappedHoles === null ? (
+                      <span>Not recorded</span>
+                    ) : (
+                      `${twin.mappedHoles} holes`
+                    )}
+                  </span>
+                  <span>
+                    <Mountain aria-hidden />
+                    {twin.terrainResolutionM == null ? (
+                      <span>Not recorded</span>
+                    ) : (
+                      `${decimalFormatter.format(twin.terrainResolutionM)} m terrain`
+                    )}
+                  </span>
+                  <span className="sr-only">Course details and 2D fallback</span>
+                  <ChevronDown aria-hidden />
+                </summary>
+                <p>
+                  Compare clubs using measured shots from your bag. Plan hole 1 for free or the full
+                  round with Pro.
+                </p>
+                {courseScenePreview(twin.courseId) && (
+                  <p>
+                    3D course preview · Hole {courseScenePreview(twin.courseId)?.hole}. Scenery is
+                    illustrative. Check hazards and green conditions before playing.
+                  </p>
+                )}
+                <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
+                  View mapped holes
+                </Link>
+              </details>
+            </Card>
+          ))}
+        </div>
       ) : (
         <AppEmptyState
           title="No Course Twins match"
@@ -218,7 +212,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
               variant="outline"
               onClick={() => {
                 setQuery("");
-                setCourseId("all");
+                setHoleCount("all");
                 setGrade("all");
               }}
             >
@@ -231,46 +225,51 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
   );
 }
 
-function TwinPreview({ twin }: { twin: CourseTwinCatalogueItem }) {
+function TwinPreview({ twin, priority }: { twin: CourseTwinCatalogueItem; priority: boolean }) {
+  const preview = courseScenePreview(twin.courseId);
+  const [useAerial, setUseAerial] = useState(!preview);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const src = useAerial || !preview ? twin.previewImageUrl : preview.src;
+  if (!src || failed)
+    return (
+      <div className={styles.noImage}>
+        <Mountain aria-hidden />
+        <p>{failed ? "Preview could not load" : "No preview image available"}</p>
+      </div>
+    );
   return (
-    <div
-      className="relative aspect-[16/7] overflow-hidden bg-muted"
-      aria-label={`${twin.name} preview`}
-    >
-      {twin.previewImageUrl && !failed ? (
-        <>
-          {!loaded && (
-            <p
-              role="status"
-              className="absolute inset-0 grid place-items-center text-sm text-muted-foreground"
-            >
-              Loading course preview…
-            </p>
-          )}
-          <Image
-            src={twin.previewImageUrl}
-            alt={`${twin.name} mapped terrain preview`}
-            fill
-            unoptimized
-            sizes="(max-width: 767px) 100vw, 50vw"
-            className="object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-          />
-        </>
-      ) : (
-        <div className="grid h-full place-content-center gap-1 p-4 text-center text-sm text-muted-foreground">
-          <MapPreviewIcon />
-          <p>{failed ? "Preview could not load" : "No preview image available"}</p>
-          <p>Course facts and mapped holes are available below.</p>
-        </div>
+    <>
+      {!loaded && (
+        <span className={styles.noImage} role="status">
+          Loading course preview…
+        </span>
       )}
-    </div>
+      <Image
+        key={src}
+        src={src}
+        fill
+        alt={
+          useAerial || !preview
+            ? `${twin.name} mapped terrain preview`
+            : `${twin.name}, hole ${preview.hole} in Course Twin`
+        }
+        unoptimized={!useAerial || !src.startsWith("/course-twins/")}
+        sizes="(max-width: 680px) 100vw, (max-width: 1200px) 50vw, 33vw"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        className="object-contain"
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          if (!useAerial && twin.previewImageUrl) setUseAerial(true);
+          else setFailed(true);
+        }}
+      />
+      {loaded && (
+        <span className={styles.hole}>
+          {useAerial || !preview ? "Aerial view" : `Hole ${preview.hole}`}
+        </span>
+      )}
+    </>
   );
-}
-
-function MapPreviewIcon() {
-  return <Mountain className="mx-auto size-6" aria-hidden />;
 }

@@ -12,13 +12,19 @@ export default async function QuickBagPage() {
   ]);
   return (
     <PageShell>
-      <section className="grid gap-5" data-quick-bag>
-        <PageHeader
-          title="Quick Bag"
-          eyebrow="On-course reference"
-          description={`Enter your target distance to find a measured carry range. ${clubs.length} clubs in your bag.`}
-        />
+      <section className="grid min-w-0 gap-3 sm:gap-5" data-quick-bag>
         <QuickBagClient
+          heading={
+            <PageHeader
+              title="Quick Bag"
+              description={
+                <span className="hidden lg:block">
+                  Find the closest measured carry range among {clubs.length}{" "}
+                  {clubs.length === 1 ? "club" : "clubs"}.
+                </span>
+              }
+            />
+          }
           clubs={clubs}
           accountId={userId}
           preferredUnits={preferences.preferredUnits}

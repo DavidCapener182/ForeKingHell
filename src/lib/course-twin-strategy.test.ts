@@ -263,6 +263,26 @@ it("nudges initial, reset and explicit aim exactly two degrees without doubling 
   }
 });
 
+it("saves nine rows on declared nine-hole courses and withholds unsupported hazard odds", () => {
+  const nine = {
+    ...manifest,
+    quality: { ...manifest.quality, expectedHoles: 9 },
+    features: manifest.features.map((feature) => ({ ...feature, source: "estimated_centerline" })),
+  };
+  const plan = assembleRoundPlan(nine, bag, "normal");
+  expect(plan).toHaveLength(9);
+  expect(plan[0]).toMatchObject({ status: "ready", hazardChance: null });
+  expect(plan[0].disclosure).toContain("Estimated outline");
+  expect(plan[8]).toMatchObject({ holeNumber: 9, status: "unavailable", hazardChance: null });
+  expect(
+    assembleRoundPlan(
+      { ...nine, quality: { ...nine.quality, expectedHoles: 18, mappedHoles: 9 } },
+      bag,
+      "normal",
+    ),
+  ).toHaveLength(18);
+});
+
 it("assembles exactly eighteen deterministic rows without fabricating missing holes or intent options", () => {
   const normal = assembleRoundPlan(manifest, bag, "normal");
   expect(normal).toHaveLength(18);

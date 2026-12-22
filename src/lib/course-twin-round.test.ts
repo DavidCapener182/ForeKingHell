@@ -351,6 +351,36 @@ describe("Course Twin round contract", () => {
         gir: true,
       },
     });
+
+    const hole = { holeNumber: 1, par: 3, yards: 190, green: [0, 0, 187] as const };
+    expect(
+      buildCourseTwinAutomaticGreenCompletion({ summary, hole, manualPutting: true }),
+    ).toBeNull();
+    const shot = summary.acceptedShots[0];
+    const holedShot = { ...shot, result: { ...shot.result, holed: true as const } };
+    const captured = { ...summary, acceptedShots: [holedShot] };
+    for (const manualPutting of [false, true]) {
+      expect(
+        buildCourseTwinAutomaticGreenCompletion({ summary: captured, hole, manualPutting }),
+      ).toMatchObject({
+        triggerShotClientEventId: shotEventId,
+        payload: { strokes: 1, putts: 0 },
+      });
+    }
+    const input = { type: "shot.accepted", clientEventId: shotEventId, payload: holedShot };
+    expect(parseCourseTwinRoundEventInput(input)).toMatchObject({
+      payload: { result: { holed: true } },
+    });
+    expect(
+      parseCourseTwinRoundEventInput({ ...input, payload: { ...holedShot, source: "measured" } }),
+    ).toBeNull();
+    expect(
+      buildCourseTwinAutomaticGreenCompletion({
+        summary: captured,
+        hole: { ...hole, green: [0, 0, 188] },
+        manualPutting: true,
+      }),
+    ).toBeNull();
   });
 
   it("does not auto-complete an off-green lie or an already-scored hole", () => {

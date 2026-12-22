@@ -1,46 +1,74 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
 export function ProgressSnapshot({ score, cleanShots }: { score: number; cleanShots: number }) {
+  const hasEvidence = cleanShots > 0;
+  const displayScore = Object.is(score, -0) ? 0 : score;
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-5"
+      className="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
       aria-label="Current composite snapshot"
       data-progress-snapshot
     >
-      <h2 className="text-xl font-semibold">
-        {cleanShots ? "Current snapshot" : "Build your first baseline"}
-      </h2>
-      {cleanShots > 0 ? (
-        <p className="text-3xl font-semibold tabular-nums">
-          {Object.is(score, -0) ? 0 : score}{" "}
-          <span className="text-sm text-muted-foreground">/ 100</span>
+      <div className="flex items-center gap-4">
+        {hasEvidence ? (
+          <div className="relative grid size-24 shrink-0 place-items-center">
+            <svg
+              aria-hidden
+              className="absolute inset-0 size-full -rotate-90"
+              viewBox="0 0 100 100"
+              fill="none"
+              strokeWidth="7"
+            >
+              <circle cx="50" cy="50" r="45" className="stroke-primary/10" />
+              <circle
+                cx="50"
+                cy="50"
+                r="45"
+                className="stroke-primary"
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${Math.min(100, Math.max(0, score))} 100`}
+              />
+            </svg>
+            <p className="text-center text-[2rem] font-bold leading-none tracking-tight tabular-nums">
+              {displayScore}{" "}
+              <span className="mt-0.5 block text-xs font-medium text-muted-foreground">/ 100</span>
+            </p>
+          </div>
+        ) : null}
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold leading-tight tracking-tight sm:text-xl">
+            {hasEvidence ? "Current snapshot" : "Build your first baseline"}
+          </h2>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            {hasEvidence
+              ? `${cleanShots.toLocaleString("en-GB")} clean ${cleanShots === 1 ? "shot" : "shots"}`
+              : "Add a measured session to see your first score."}
+          </p>
+          <Link
+            href={hasEvidence ? "/sessions" : "/import"}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold leading-tight text-primary"
+          >
+            {hasEvidence ? "Review sessions" : "Import your first session"}
+            <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+          </Link>
+        </div>
+      </div>
+      <details className="border-t border-border text-sm">
+        <summary className="min-h-11 cursor-pointer content-center py-2 font-medium">
+          How the score works
+        </summary>
+        <p className="leading-6 text-muted-foreground">
+          This score combines trust in your club numbers, playability, sample size and measured
+          changes in club performance. It uses the eligible shots in your current club history.
         </p>
-      ) : null}
-      <p className="text-sm leading-6 text-muted-foreground">
-        The composite combines club trust, playability, sample depth and measured club movement. It
-        is not a handicap or a pure distance score.
-      </p>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Calculation window</dt>
-          <dd>Current eligible club evidence</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Source count</dt>
-          <dd>{cleanShots} clean shots</dd>
-        </div>
-      </dl>
-      <p className="text-sm leading-6">
-        {cleanShots
-          ? "Historical composite scores are not stored. A dated baseline is needed before a change in this score can be shown. Measured club comparisons below remain available."
-          : "Add a measured session to begin. Missing evidence is not a zero performance score."}
-      </p>
-      <Link
-        href={cleanShots ? "/sessions" : "/import"}
-        className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
-      >
-        {cleanShots ? "Review source sessions" : "Import your first session"}
-      </Link>
+        <p className="mt-2 leading-6">
+          {hasEvidence
+            ? "Historical composite scores are not stored. You can compare individual club measurements below."
+            : "A score appears once you have enough usable measurements."}
+        </p>
+      </details>
     </section>
   );
 }

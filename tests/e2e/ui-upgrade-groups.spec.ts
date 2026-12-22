@@ -119,6 +119,16 @@ test("Group directory preserves invitations and reviewed creation on both surfac
           .fill("Synthetic retained group description");
         await dialog.getByRole("button", { name: "Review group", exact: true }).click();
         await expect(dialog).toContainText("No other members will be invited.");
+        if (width === 1023) {
+          await page.setViewportSize({ width: 1024, height });
+          await expect(page.locator('[data-responsive-detail-panel="sheet"]')).toContainText(
+            "Synthetic retained group description",
+          );
+          await page.setViewportSize({ width, height });
+          await expect(page.locator('[data-responsive-detail-panel="drawer"]')).toContainText(
+            "No other members will be invited.",
+          );
+        }
         await dialog.getByRole("button", { name: "Edit details", exact: true }).click();
         await expect(dialog.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
           `Created ${slug}`,
@@ -128,6 +138,7 @@ test("Group directory preserves invitations and reviewed creation on both surfac
         expect((await db`select id from fkh_groups where owner_user_id=${actor}`).length).toBe(0);
         await page.getByRole("button", { name: "Create group", exact: true }).click();
         await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(`Created ${slug}`);
+        await expect(dialog.getByLabel("Description", { exact: true })).toHaveValue("");
         await dialog.getByLabel("Visibility", { exact: true }).selectOption("public");
         await dialog.getByRole("button", { name: "Review group", exact: true }).click();
         await expect(dialog).toContainText("This group is public");

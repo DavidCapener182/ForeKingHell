@@ -13,14 +13,22 @@ export function RoundTrainingEffort({ sessions }: { sessions: TrainingSessionLis
   if (!rounds.length) return null;
   return (
     <section className="w-full rounded-xl border bg-card p-5" aria-label="Round training effort">
-      <h2 className="text-xl font-semibold">Your rounds count too</h2>
+      <h2 className="text-xl font-semibold">Round effort</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Completed real rounds are added automatically. Load uses minutes × overall effort × 0.5
-        round weighting. Missing values use an estimate: 4 hours per 18 holes and effort 3/10. The
-        weighting is provisional so rounds and swing-based practice sit on a more balanced scale;
-        score does not change the load.
+        Completed course rounds count automatically. Adjust the time or effort for a more accurate
+        estimate.
       </p>
-      <div className="mt-4 divide-y">
+      <details>
+        <summary className="min-h-11 cursor-pointer content-center py-2 text-sm font-semibold text-primary">
+          How rounds affect load
+        </summary>
+        <p className="mb-3 text-sm text-muted-foreground">
+          We multiply duration in minutes by effort and a provisional weighting of 0.5 to compare
+          rounds with practice. Missing values default to four hours per 18 holes and an effort of 3
+          out of 10. Your score has no effect.
+        </p>
+      </details>
+      <div className="divide-y border-t">
         {rounds.map((session) => (
           <RoundEffortRow key={session.id} session={session} />
         ))}
@@ -34,7 +42,7 @@ function RoundEffortRow({ session }: { session: TrainingSessionListItem }) {
   const router = useRouter();
   return (
     <details className="py-3">
-      <summary className="cursor-pointer text-sm">
+      <summary className="min-h-11 cursor-pointer text-sm">
         <span className="font-semibold">{session.title}</span> · {session.sessionDate} ·{" "}
         {session.sessionLoad.toLocaleString("en-GB")} load{" "}
         <span className="text-muted-foreground">— {roundLoadExplanation(session)} Edit effort</span>

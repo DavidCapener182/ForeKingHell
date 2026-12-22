@@ -10,6 +10,7 @@ import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
 export type CourseTwinVirtualShotKind = "full" | "half" | "chip" | "pitch" | "bunker-splash";
 
 export type CourseTwinVirtualShot = {
+  clubId: string;
   shot: CourseTwinReplayShot;
   sampled: {
     carryYd: number;
@@ -215,6 +216,7 @@ export function buildCourseTwinVirtualShot({
   const totalEnd = shotEnd(start, direction, totalYd, sideYd);
 
   return {
+    clubId: club.clubId,
     shot: {
       id: `virtual-${hole.holeNumber}-${shotNumber}-${club.clubId}`,
       holeNumber: hole.holeNumber,
@@ -321,21 +323,21 @@ function sampleShortGameShot({
     remainingYd * 0.72,
     remainingYd * 1.18,
   );
-  const carryRatio =
+  // Pick a landing spot for the stroke. A chip runs out for much of the
+  // distance. A lofted pitch or splash typically releases just a few yards.
+  // These are aim assumptions. The impact model determines the finish.
+  const releaseYd =
     shotKind === "bunker-splash"
-      ? 0.86
+      ? 1.1
       : shotKind === "half"
-        ? lieSurface === "rough" || lieSurface === "trees"
-          ? 0.88
-          : 0.92
+        ? clamp(8 - idealTotalYd * 0.08, 2, 5)
         : shotKind === "pitch"
-          ? lieSurface === "rough" || lieSurface === "trees"
-            ? 0.8
-            : 0.74
-          : lieSurface === "rough" || lieSurface === "trees"
-            ? 0.6
-            : 0.48;
-  const carryYd = clamp(idealTotalYd * carryRatio, 2, idealTotalYd);
+          ? clamp(6.1 - idealTotalYd * 0.075, 2.2, 4.6)
+          : idealTotalYd * (lieSurface === "rough" || lieSurface === "trees" ? 0.49 : 0.52);
+  const carryYd = Math.max(
+    idealTotalYd * (shotKind === "chip" ? 0.4 : shotKind === "bunker-splash" ? 0.84 : 0.68),
+    idealTotalYd - releaseYd,
+  );
   const dispersionScale = clamp(
     remainingYd / Math.max(1, club.shotModel.carryMedianYd),
     0.05,
@@ -356,27 +358,19 @@ function sampleShortGameShot({
         : shotKind === "pitch"
           ? clamp(34 + gaussian(random) * 2.5, 27, 42)
           : clamp(21 + gaussian(random) * 2, 15, 28);
-  const ballSpeedMph = clamp(
-    8 +
-      carryYd *
-        (shotKind === "half"
-          ? 0.82
-          : shotKind === "chip"
-            ? 1.15
-            : shotKind === "pitch"
-              ? 1.42
-              : 1.55),
-    10,
-    shotKind === "half" ? 92 : 68,
+  // Estimate speed from carry and loft, with a small drag allowance.
+  // Spin must fall with strike speed on delicate shots. A constant full
+  // wedge spin on a five-yard bunker splash would zip back past the player.
+  const speedMps = Math.sqrt(
+    (carryYd * 0.9144 * 9.80665) / Math.sin((launchAngleDeg * Math.PI) / 90),
   );
-  const spinRateRpm =
-    shotKind === "bunker-splash"
-      ? clamp(7_200 + gaussian(random) * 550, 5_500, 9_000)
-      : shotKind === "half"
-        ? clamp(6_300 + gaussian(random) * 550, 4_500, 8_500)
-        : shotKind === "pitch"
-          ? clamp(5_600 + gaussian(random) * 500, 4_000, 7_500)
-          : clamp(3_200 + gaussian(random) * 420, 2_000, 5_000);
+  const ballSpeedMph = clamp((speedMps * (1 + carryYd * 0.0018)) / 0.44704, 9, 100);
+  const spinScale = shotKind === "bunker-splash" ? 700 : shotKind === "pitch" ? 740 : 800;
+  const normalSpin =
+    shotKind === "chip"
+      ? Math.min(3250, 1220 + carryYd * 116)
+      : Math.min(7900, Math.sqrt(carryYd) * spinScale);
+  const spinRateRpm = Math.round(normalSpin * clamp(1 + gaussian(random) * 0.09, 0.75, 1.25));
   const apexFt =
     shotKind === "bunker-splash"
       ? clamp(carryYd * 0.9, 7, 32)

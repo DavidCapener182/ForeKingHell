@@ -87,12 +87,13 @@ export default async function CoachWorkspacePage({
     <PageShell>
       <div className="grid gap-4">
         <Button asChild variant="ghost" className="w-fit px-0">
-          <Link href="/coach">
+          <Link href="/coach" data-page-return>
             <ArrowLeft className="size-4" aria-hidden />
             Coach
           </Link>
         </Button>
         <PageHeader
+          mobileArtwork="review"
           title="Coach workspace"
           description="Review an assigned player’s sessions. Only you can see coach notes. The player can see assignments, feedback and requests."
           actions={

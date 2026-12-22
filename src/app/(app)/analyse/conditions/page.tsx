@@ -81,13 +81,13 @@ async function ConditionsAnalysisPage({
   return (
     <PageShell>
       <Button asChild variant="ghost" className="min-h-11 w-fit px-0">
-        <Link href="/analyse">
+        <Link href="/analyse" data-page-return>
           <ArrowLeft className="size-4" aria-hidden />
           Analyse
         </Link>
       </Button>
       <PageHeader
-        eyebrow={<StatusPill tone="sky">Conditions analysis</StatusPill>}
+        mobileArtwork="links"
         title="Conditions analysis"
         description="Compare shots by location, weather, surface or ball. Shots with missing conditions are labelled separately."
       />

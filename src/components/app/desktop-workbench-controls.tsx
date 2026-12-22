@@ -401,7 +401,9 @@ export function DesktopWorkbenchControls({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-[1_1_26rem] flex-wrap items-center gap-2">
+        <div
+          className={cn("flex min-w-0 flex-[1_1_26rem] flex-wrap items-center gap-2", styles.tools)}
+        >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -413,10 +415,16 @@ export function DesktopWorkbenchControls({
                 disabled={!hydrated}
               >
                 <Save className="size-4" />
-                Saved views
+                <span>
+                  Saved<span className="max-sm:sr-only"> views</span>
+                </span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuContent
+              align="end"
+              collisionPadding={8}
+              className="w-80 max-w-[calc(100vw-1rem)]"
+            >
               <DropdownMenuLabel>Current workspace</DropdownMenuLabel>
               <DropdownMenuItem onSelect={openSaveCurrentViewDialog}>
                 <Save className="size-4" />

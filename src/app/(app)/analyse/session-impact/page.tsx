@@ -24,12 +24,13 @@ async function SessionImpactPage({ searchParams }: { searchParams: SearchParams 
   return (
     <PageShell>
       <Button asChild variant="ghost" className="w-fit px-0">
-        <Link href="/analyse">
+        <Link href="/analyse" data-page-return>
           <ArrowLeft className="size-4" aria-hidden />
           Analyse
         </Link>
       </Button>
       <PageHeader
+        mobileArtwork="scorecard"
         eyebrow={<StatusPill tone="sky">Reversible analysis</StatusPill>}
         title="Session impact"
         description="Compare the session before and after filtering shots. Your saved readings stay intact."

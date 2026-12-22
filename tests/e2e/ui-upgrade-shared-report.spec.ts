@@ -117,7 +117,7 @@ test("Frozen shared report preserves password retry and all selected evidence", 
         await expect(page.getByRole("heading", { name: "Golfer notes", exact: true })).toHaveCount(
           0,
         );
-        await expect(page.getByText(/Later account changes do not update/)).toBeVisible();
+        await expect(page.getByText(/Figures reflect the report date\./)).toBeVisible();
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         ).toBe(true);

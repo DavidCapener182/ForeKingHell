@@ -10,7 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 
-import { DataTableFrame, PageShell, StatusPill } from "@/components/premium";
+import { DataTableFrame, PageHeader, PageShell, StatusPill } from "@/components/premium";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -138,29 +138,23 @@ export default async function ProvidersPage({ searchParams }: ProvidersPageProps
   return (
     <PageShell>
       <DesktopWorkbenchLayout scope="providers">
-        <header className="premium-hero p-3 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <StatusPill tone="sky">Import expansion</StatusPill>
-              <h1 className="mt-2 text-lg font-semibold leading-tight tracking-normal sm:mt-3 sm:text-3xl">
-                Launch monitor providers
-              </h1>
-              <p className="mt-1 max-w-3xl text-sm leading-5 text-muted-foreground sm:mt-2 sm:leading-6">
-                Manage supported connections and inspect recorded imports. Historical sessions
-                remain available after disconnecting; adapter availability does not mean an account
-                is connected.
-              </p>
-            </div>
-            <div data-primary-action className="shrink-0">
-              <Button asChild size="sm" className="rounded-lg">
-                <Link href="/import" prefetch={false}>
-                  <Upload className="size-4" />
-                  Import file
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </header>
+        <PageHeader
+          mobileArtwork="range"
+          title="Launch monitor providers"
+          description="Manage connections and review past imports."
+          actions={
+            <Button asChild data-primary-action>
+              <Link href="/import" prefetch={false}>
+                <Upload className="size-4" aria-hidden />
+                Import file
+              </Link>
+            </Button>
+          }
+        />
+        <p className="text-sm leading-5 text-muted-foreground">
+          Your sessions stay available after disconnecting. An adapter can be ready to use, but
+          adapter availability does not mean an account is connected.
+        </p>
 
         <UrlTabs
           defaultTabKey={activeTab}

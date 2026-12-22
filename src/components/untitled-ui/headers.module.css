@@ -118,131 +118,347 @@
   }
 }
 
-/* Let the header size itself around its content, including long club names. */
-.header[data-ui-page-header] {
-  --header-inset: clamp(1rem, 1.6vw, 1.5rem);
-  border-radius: 1.125rem;
-  color: var(--foreground);
-  border: 1px solid var(--border);
-  background-color: var(--card);
-  box-shadow: var(--surface-shadow-soft);
-}
-.header[data-ui-page-header] > .row {
-  align-items: center;
-  padding: var(--header-inset);
-  border-radius: inherit;
-}
-.header[data-ui-page-header] .title {
-  text-wrap: balance;
-}
-.header[data-ui-page-header] .description {
-  text-wrap: pretty;
-}
-.header[data-ui-page-header] .metrics {
-  margin: 0;
-  padding: 1rem var(--header-inset);
-  gap: 1rem 1.25rem;
-}
-.metric dt {
-  font-weight: 600;
-}
-.value {
-  letter-spacing: -0.036em;
-}
-.visual {
-  margin: 0 var(--header-inset) var(--header-inset);
-}
-/* Keep header copy and controls on an opaque reading surface. */
-.header[data-ui-page-header] > .row {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: var(--card);
-}
-.header[data-ui-page-header] > .row::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--course-art, var(--tour-green-contours, none)) right 48% / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent 32%, rgb(0 0 0 / 13%) 56%, rgb(0 0 0 / 60%) 100%);
-}
-.header[data-ui-page-header] .title {
-  font-family: var(--font-display-source), sans-serif;
-  font-size: clamp(2rem, 4.4cqi, 3.25rem);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.012em;
-  line-height: 1.02;
-}
-.header[data-ui-page-header] .copy {
-  flex: 1 1 20rem;
-  max-width: 100%;
-}
-.header[data-ui-page-header] .actions {
-  margin-left: auto;
-  padding: 0.25rem;
-  background: var(--card);
-  border-radius: 0.9rem;
-}
-.header[data-ui-page-header]:has(.visual) .row::before,
-:global([data-golf-area="dashboard"]) .header[data-ui-page-header] .row::before,
-:global([data-golf-area="today"]) .header[data-ui-page-header] .row::before {
-  display: none;
-}
-:global([data-golf-area="dashboard"]) .header[data-ui-page-header],
-:global([data-golf-area="today"]) .header[data-ui-page-header] {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-:global([data-golf-area="dashboard"]) .header[data-ui-page-header] .row,
-:global([data-golf-area="today"]) .header[data-ui-page-header] .row {
-  background: transparent;
-  border-radius: 0;
-  overflow: visible;
-  padding: 0;
-}
-@container (min-width: 48rem) {
-  .header[data-ui-page-header] .copy {
-    max-width: 68%;
+@media (min-width: 1024px) {
+  /* Let the header size itself around its content, including long club names. */
+  .header[data-ui-page-header] {
+    --header-inset: clamp(1rem, 1.6vw, 1.5rem);
+    border-radius: 1.125rem;
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    box-shadow: var(--surface-shadow-soft);
   }
-}
-@container (max-width: 48rem) {
-  .header[data-ui-page-header] .row::before {
-    opacity: 0.3;
+  .header[data-ui-page-header] > .row {
+    align-items: center;
+    padding: var(--header-inset);
+    border-radius: inherit;
+  }
+  .header[data-ui-page-header] .title {
+    text-wrap: balance;
+  }
+  .header[data-ui-page-header] .description {
+    text-wrap: pretty;
+  }
+  .header[data-ui-page-header] .metrics {
+    margin: 0;
+    padding: 1rem var(--header-inset);
+    gap: 1rem 1.25rem;
+  }
+  .metric dt {
+    font-weight: 600;
+  }
+  .value {
+    letter-spacing: -0.036em;
+  }
+  .visual {
+    margin: 0 var(--header-inset) var(--header-inset);
+  }
+  /* Keep header copy and controls on an opaque reading surface. */
+  .header[data-ui-page-header] > .row {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--card);
+  }
+  .header[data-ui-page-header] > .row::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--course-art, var(--tour-green-contours, none)) right 48% / cover no-repeat;
+    mask-image: linear-gradient(
+      90deg,
+      transparent 32%,
+      rgb(0 0 0 / 13%) 56%,
+      rgb(0 0 0 / 60%) 100%
+    );
+  }
+  .header[data-ui-page-header] .title {
+    font-family: var(--font-display-source), sans-serif;
+    font-size: clamp(2rem, 4.4cqi, 3.25rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.012em;
+    line-height: 1.02;
+  }
+  .header[data-ui-page-header] .copy {
+    flex: 1 1 20rem;
+    max-width: 100%;
   }
   .header[data-ui-page-header] .actions {
-    margin-left: 0;
+    margin-left: auto;
+    padding: 0.25rem;
+    background: var(--card);
+    border-radius: 0.9rem;
+  }
+  .header[data-ui-page-header]:has(.visual) .row::before,
+  :global([data-golf-area="dashboard"]) .header[data-ui-page-header] .row::before,
+  :global([data-golf-area="today"]) .header[data-ui-page-header] .row::before {
+    display: none;
+  }
+  :global([data-golf-area="dashboard"]) .header[data-ui-page-header],
+  :global([data-golf-area="today"]) .header[data-ui-page-header] {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :global([data-golf-area="dashboard"]) .header[data-ui-page-header] .row,
+  :global([data-golf-area="today"]) .header[data-ui-page-header] .row {
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  @container (min-width: 48rem) {
+    .header[data-ui-page-header] .copy {
+      max-width: 68%;
+    }
+  }
+  @container (max-width: 48rem) {
+    .header[data-ui-page-header] .row::before {
+      opacity: 0.3;
+    }
+    .header[data-ui-page-header] .actions {
+      margin-left: 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .header[data-ui-page-header] > .row::before {
+      animation: reveal-course 950ms ease-out backwards;
+    }
+  }
+  @keyframes reveal-course {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+  }
+  @container (max-width: 35rem) {
+    .header[data-ui-page-header] > .row {
+      gap: 0.875rem;
+    }
+    .header[data-ui-page-header] .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .metric:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .description {
+      font-size: 0.875rem;
+    }
+  }
+  @container (max-width: 16rem) {
+    .header[data-ui-page-header] .metrics {
+      grid-template-columns: 1fr;
+    }
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .header[data-ui-page-header] > .row::before {
-    animation: reveal-course 950ms ease-out backwards;
+@media (max-width: 1023px) {
+  :global([data-app-surface="companion"]) .header[data-ui-page-header] {
+    font-family: inherit;
   }
-}
-@keyframes reveal-course {
-  from {
-    opacity: 0;
-    transform: scale(1.06);
+  :global([data-app-surface="companion"]) .header[data-ui-page-header] .row {
+    gap: 0.75rem;
+    align-items: center;
   }
-}
-@container (max-width: 35rem) {
-  .header[data-ui-page-header] > .row {
-    gap: 0.875rem;
-  }
-  .header[data-ui-page-header] .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .metric:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  :global([data-app-surface="companion"]) .title:not(.sectionTitle) {
+    font-size: 1.875rem;
+    line-height: 1.13;
+    letter-spacing: -0.042em;
+    font-weight: 700;
+    text-wrap: balance;
   }
   .description {
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .metrics {
+    gap: 0;
+    display: flex;
+    flex-wrap: wrap;
+    border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+    border-radius: 1.15rem;
+    background: var(--card);
+    overflow: hidden;
+    padding: 0;
+    margin-top: 0.875rem;
+  }
+  .metric {
+    flex: 1 1 50%;
+    min-width: 0;
+    padding: 0.8125rem;
+    box-shadow:
+      1px 0 var(--border),
+      0 1px var(--border);
+  }
+  .metric dt {
+    font-weight: 520;
+    line-height: 1.32;
+  }
+  .value {
+    font-size: 1.3125rem;
+    font-weight: 680;
+    letter-spacing: -0.035em;
+    line-height: 1.16;
+    text-wrap: pretty;
+  }
+  .detail {
+    line-height: 1.32;
+    text-wrap: pretty;
+  }
+  @container (min-width: 29rem) {
+    .metric {
+      flex-basis: 25%;
+    }
+  }
+
+  .header[data-mobile-art="bag"] {
+    --photo: var(--mobile-art-bag, none);
+    --anchor: 69% 53%;
+  }
+  .header[data-mobile-art="speed"] {
+    --photo: var(--mobile-art-practice, none);
+    --anchor: 75% 46%;
+  }
+  .header[data-mobile-art="scorecard"] {
+    --photo: var(--mobile-art-scorecard, none);
+    --anchor: 78% 46%;
+  }
+  .header[data-mobile-art="green"] {
+    --photo: var(--mobile-art-green, none);
+    --anchor: 82% 47%;
+  }
+  .header[data-mobile-art="links"] {
+    --photo: var(--mobile-art-links, none);
+    --anchor: 60% 55%;
+  }
+  .header:is([data-mobile-art="range"], [data-mobile-art="links"], [data-mobile-art="putting"]) {
+    --photo-filter: linear-gradient(to bottom, rgb(1 23 15 / 27%), transparent);
+  }
+  .header[data-mobile-art="range"] {
+    --photo: var(--mobile-art-range, none);
+    --anchor: 44% 50%;
+  }
+  .header[data-mobile-art="partners"] {
+    --photo: var(--mobile-art-partners, none);
+    --anchor: 88% 61%;
+  }
+  .header[data-mobile-art="putting"] .description {
+    width: min(65%, 25rem);
+  }
+  .header[data-mobile-art="partners"] .description {
+    width: min(65%, 26rem);
+  }
+  .header[data-mobile-art="review"] {
+    --photo: var(--mobile-art-review, none);
+    --anchor: 75% 46%;
+  }
+  .header[data-mobile-art="walk"] {
+    --photo: var(--mobile-art-walk, none);
+    --anchor: 73% 46%;
+  }
+  .header[data-mobile-art="fitting"] {
+    --photo: var(--mobile-art-fitting, none);
+    --anchor: 75% 46%;
+  }
+  .header[data-mobile-art="putting"] {
+    --photo: var(--mobile-art-putting, none);
+    --anchor: 67% 55%;
+  }
+  .header[data-mobile-art="locker"] {
+    --photo: var(--mobile-art-locker, none);
+    --anchor: 71% 42%;
+  }
+
+  .header[data-mobile-art] .row {
+    border-radius: 1.375rem;
+    color: white;
+    background:
+      var(--mobile-photo-overlay),
+      var(--photo-filter, linear-gradient(transparent, transparent)),
+      var(--photo) var(--anchor, center) / cover,
+      var(--mobile-photo-shade);
+    overflow-wrap: anywhere;
+    padding: 1.125rem;
+    align-content: end;
+    min-height: 8.5rem;
+    isolation: isolate;
+  }
+  .header[data-mobile-art] .row .copy {
+    flex-basis: 100%;
+  }
+  .header[data-mobile-art] .description {
     font-size: 0.875rem;
+    color: var(--mobile-photo-copy);
+    max-inline-size: 78%;
+    text-shadow: 0 1px 4px color-mix(in srgb, var(--mobile-photo-shade) 48%, transparent);
+  }
+  .header[data-mobile-art] .title {
+    color: var(--mobile-photo-title);
+    text-shadow: 0 1px 8px color-mix(in srgb, var(--mobile-photo-shade) 40%, transparent);
+  }
+  .header[data-mobile-art] .copy :global([data-slot="badge"]) {
+    color: var(--mobile-photo-highlight) !important;
+    background: color-mix(in srgb, var(--mobile-photo-shade) 88%, transparent) !important;
+    border-color: color-mix(in srgb, var(--mobile-photo-highlight) 37%, transparent);
+  }
+  :global([data-app-surface="companion"]) .actions:has(> [data-page-return]:only-child) {
+    display: none;
+  }
+  .header[data-mobile-art] .actions :is(a, button):not([aria-expanded="true"]) {
+    color: var(--mobile-photo-shade);
+    background: var(--mobile-photo-action);
+    font-weight: 630;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .header[data-compact-summary] .row {
+    min-height: 6.5rem;
+    align-content: center;
+  }
+  .header[data-compact-summary] .row .copy {
+    flex: 1 1 7rem;
+  }
+  .header[data-compact-summary] .description {
+    max-inline-size: 100%;
+  }
+  .header[data-compact-summary] .metrics {
+    margin-top: 0.625rem;
+  }
+  .header[data-compact-summary] .metric {
+    flex: 1 1 0;
+    padding: 0.75rem;
+  }
+  .header[data-compact-summary] .metric dt {
+    font-size: 0.75rem;
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .header[data-mobile-art] .row {
+      min-height: 6rem;
+      padding-block: 0.9375rem;
+    }
+    .header[data-mobile-art] .row .copy {
+      flex: 1 1 14rem;
+    }
+    .header[data-mobile-art] .description {
+      max-inline-size: 100%;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .header[data-mobile-art] .row {
+      background: var(--mobile-photo-shade);
+    }
+    .metrics {
+      border-color: var(--foreground);
+    }
   }
 }
-@container (max-width: 16rem) {
-  .header[data-ui-page-header] .metrics {
-    grid-template-columns: 1fr;
+
+@media (max-width: 1023px) {
+  /* The category is already the page title on these two screens. */
+  :is(.header[data-mobile-art="bag"], .header[data-mobile-art="speed"])
+    .copy
+    > div:first-child:has(+ h1) {
+    display: none;
   }
 }

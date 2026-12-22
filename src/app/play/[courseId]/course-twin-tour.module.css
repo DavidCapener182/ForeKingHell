@@ -16,7 +16,7 @@
 }
 .tools {
   top: 5rem;
-  right: 1rem;
+  right: 4.5rem;
 }
 .tools button,
 .transport button {
@@ -81,8 +81,11 @@
 }
 @media (max-width: 1023px) {
   .tools {
-    top: calc(env(safe-area-inset-top) + 4.25rem);
-    right: 0.65rem;
+    top: calc(var(--safe-top) + 7.5rem);
+    left: var(--safe-left);
+    right: auto;
+    padding: 0;
+    background: var(--surface, rgb(5 30 24 / 88%));
   }
   .tools span {
     display: none;
@@ -99,9 +102,17 @@
     margin: 0 2px;
   }
 }
-@media (max-height: 480px) {
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .tools {
-    top: 4rem;
+    top: calc(var(--safe-top) + 6.5rem);
+  }
+}
+@media (max-width: 365px) {
+  .title small {
+    display: none;
+  }
+  .title {
+    font-size: 0.8125rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

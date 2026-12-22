@@ -89,7 +89,7 @@ export default async function NotificationSettingsPage() {
           description="Choose how notifications reach you and which ones appear in the app."
           actions={
             <Button asChild variant="outline">
-              <Link href="/settings?section=notifications" prefetch={false}>
+              <Link href="/settings?section=notifications" data-page-return prefetch={false}>
                 Back to Settings
               </Link>
             </Button>

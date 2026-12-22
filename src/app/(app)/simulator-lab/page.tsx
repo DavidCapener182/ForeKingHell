@@ -154,15 +154,11 @@ export default async function SimulatorLabPage({ searchParams }: PageProps<"/sim
     <PageShell contentClassName="pb-5">
       <DesktopWorkbenchLayout scope="simulator-lab">
         <PageHeader
-          eyebrow={
-            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Performance Lab
-            </span>
-          }
+          mobileArtwork="bag"
           title="Performance Lab"
-          description="See the gaps between clubs, compare indoor sessions and track your range-handicap estimate."
+          description="Check distance gaps and compare indoor sessions from your launch monitor."
           actions={
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <Link href="/import?source=csv#csv-import" prefetch={false}>
                   <Upload className="size-4" />

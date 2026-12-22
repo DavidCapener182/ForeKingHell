@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Cloud, MoreHorizontal } from "lucide-react";
+import { Cloud, Eye, EyeOff, MoreHorizontal } from "lucide-react";
 
 import {
   disconnectRapsodoAction,
@@ -89,6 +89,7 @@ export function RapsodoCompanionClient({
   const [preview, setPreview] = useState<RapsodoSessionPreview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState<"sessions" | "preview" | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [pending, startReactTransition] = useTransition();
   const busy = useRef(false);
@@ -136,6 +137,7 @@ export function RapsodoCompanionClient({
   }, [loadSessions]);
 
   function connect(formData: FormData) {
+    setShowPassword(false);
     const email = String(formData.get("email") ?? "");
     const password = String(formData.get("password") ?? "");
     setMessage(null);
@@ -179,33 +181,29 @@ export function RapsodoCompanionClient({
   if (!status.connected) {
     return (
       <Card>
-        <CardHeader>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              Rapsodo R-Cloud
-            </p>
-            <CardTitle className="mt-1 text-2xl">Connect your account</CardTitle>
-            <p className="mt-2 text-sm leading-5 text-muted-foreground">
-              Credentials are sent directly to R-Cloud to establish the encrypted provider session.
-            </p>
+        <CardHeader className="min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary">
+              <Cloud className="size-4" aria-hidden />
+              Not connected
+            </Badge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="R-Cloud options">
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href="/import?source=csv">Use a CSV instead</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <CardAction>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">Not connected</Badge>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label="R-Cloud options">
-                    <MoreHorizontal className="size-4" aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild>
-                    <Link href="/import?source=csv">Use a CSV instead</Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </CardAction>
+          <CardTitle className="text-xl">Connect your account</CardTitle>
+          <p className="text-sm leading-5 text-muted-foreground">
+            Credentials are sent directly to R-Cloud to establish the encrypted provider session.
+          </p>
         </CardHeader>
         <CardContent>
           <form
@@ -224,11 +222,11 @@ export function RapsodoCompanionClient({
               />
               Use beta R-Cloud
             </label>
-            <p className="text-xs text-muted-foreground">
-              {beta
-                ? "Connect to beta-rcloud.rapsodo.com with your usual Rapsodo email and password."
-                : "Use the usual R-Cloud workflow."}
-            </p>
+            {beta && (
+              <p className="-mt-2 text-sm text-muted-foreground">
+                Connect to beta-rcloud.rapsodo.com with your usual Rapsodo email and password.
+              </p>
+            )}
             <div className="grid gap-1.5">
               <Label htmlFor="rapsodo-email">Email</Label>
               <Input
@@ -242,14 +240,28 @@ export function RapsodoCompanionClient({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rapsodo-password">Password</Label>
-              <Input
-                id="rapsodo-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                className="min-h-11"
-              />
+              <div className="relative">
+                <Input
+                  id="rapsodo-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  className="min-h-12 pr-12"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  className="absolute inset-y-0 right-0 m-auto size-11"
+                  aria-controls="rapsodo-password"
+                  aria-label="Show password"
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                >
+                  {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                </Button>
+              </div>
             </div>
             <Button type="submit" className="min-h-12 rounded-xl" disabled={pending || !hydrated}>
               Connect R-Cloud
@@ -310,7 +322,7 @@ export function RapsodoCompanionClient({
             </div>
             <CardAction>
               <div className="flex items-center gap-2">
-                <Badge>Connected</Badge>
+                <Badge className="max-sm:sr-only">Connected</Badge>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button

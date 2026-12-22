@@ -1,4 +1,5 @@
 "use client";
+import { formatUnlockDate } from "./unlock-date";
 
 import { useState } from "react";
 import { LeaderboardDetailCards } from "@/app/leaderboard/leaderboard-detail-cards";
@@ -84,7 +85,7 @@ export function AchievementUnlockLedger({ achievements }: { achievements: Achiev
   const resultLabel = `${visibleAchievements.length.toLocaleString("en-GB")} of ${achievements.length.toLocaleString("en-GB")} unlocks`;
 
   return (
-    <Card className="overflow-hidden shadow-sm">
+    <Card id="award-ledger" className="scroll-mt-24 overflow-hidden shadow-sm">
       <Accordion type="single" collapsible>
         <AccordionItem value="achievement-ledger" className="border-0">
           <AccordionTrigger className="px-4 py-3 text-left no-underline hover:no-underline sm:px-5">
@@ -283,15 +284,4 @@ function sourceLabel(kind: NonNullable<AchievementView["source"]>["kind"]) {
   if (kind === "progress") return "Progress source";
   if (kind === "speed") return "Speed session";
   return "Source data";
-}
-
-function formatUnlockDate(value: string | null) {
-  if (!value) return "--";
-
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
 }

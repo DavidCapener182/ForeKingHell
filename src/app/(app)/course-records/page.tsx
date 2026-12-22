@@ -9,8 +9,9 @@ export default async function CourseRecordsPage() {
   return (
     <PageShell>
       <PageHeader
+        mobileArtwork="locker"
         title="Course records"
-        description="Choose a course and category to see the verified leader, the qualifying period and the proof required."
+        description="Find verified leaders by course, category and period."
         actions={
           <Button asChild variant="outline">
             <Link href="/courses">All courses</Link>
@@ -18,8 +19,10 @@ export default async function CourseRecordsPage() {
         }
       />
       <p className="text-sm text-muted-foreground">
-        {data.totalRecords} visible boards · {data.verifiedChampions} courses with a verified
-        leader. This view loads up to 80 accessible courses before matching duplicate course names.
+        <strong className="text-foreground">{data.totalRecords} visible boards</strong> ·{" "}
+        {data.verifiedChampions} {data.verifiedChampions === 1 ? "course" : "courses"} with a
+        verified leader.
+        <span className="block mt-1 text-xs">Up to 80 accessible courses, grouped by name.</span>
       </p>
       <CourseRecordBoard
         courses={data.courses.map((course) => ({
@@ -54,7 +57,7 @@ export default async function CourseRecordsPage() {
         </h2>
         <p className="text-sm text-muted-foreground">
           Open the exact board to check its course, tee, category, period and required evidence.
-          These are requirements, not completed checks for your account.
+          Pending and manual attempts are listed separately from verified leaders.
         </p>
         <ul className="grid gap-3 text-sm">
           <li>

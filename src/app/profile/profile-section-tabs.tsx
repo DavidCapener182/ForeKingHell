@@ -32,9 +32,6 @@ export function ProfileSectionTabs({
   }, []);
   return (
     <section className="grid min-w-0 gap-3">
-      <p className="text-sm text-muted-foreground">
-        All four sections are available below. Scroll the tabs to reach Sharing.
-      </p>
       <UntitledTabs
         label="Profile sections"
         selectedKey={active}

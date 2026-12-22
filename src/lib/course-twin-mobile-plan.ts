@@ -1,3 +1,4 @@
+import { holeHasTerrainCoverage } from "./course-twin-coverage";
 import type { CourseTwinManifest } from "./course-twin-contract";
 import type { CourseTwinStrategyClub, CourseTwinStrategyDocument } from "./course-twin-strategy";
 
@@ -70,9 +71,13 @@ export function mobilePlanFeatures(
 
 /** Estimated corridors cannot substantiate hazard-avoidance recommendations. */
 export function mobilePlanHasMappedSurfaces(
-  manifest: Pick<CourseTwinManifest, "features">,
+  manifest: Pick<CourseTwinManifest, "features"> &
+    Partial<Pick<CourseTwinManifest, "holes" | "terrain">>,
   holeNumber: number,
 ) {
+  const tile = manifest.terrain?.heightmap;
+  const hole = manifest.holes?.find((h) => h.holeNumber === holeNumber);
+  if (hole && tile && !holeHasTerrainCoverage(hole, tile.localBounds)) return false;
   const features = mobilePlanFeatures(manifest, holeNumber);
   return (
     features.some((feature) => feature.type !== "course_boundary") &&

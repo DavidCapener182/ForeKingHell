@@ -70,15 +70,9 @@ export function MobileAutomaticReview({
   return (
     <div className="grid gap-5" data-mobile-automatic-review>
       <PageHeader
+        mobileArtwork="review"
         title="Review shots"
-        description={
-          "Open a suggestion to see why the shot was flagged and decide whether to keep it."
-        }
-        actions={
-          <Button asChild variant="outline">
-            <Link href="/shots">All shots</Link>
-          </Button>
-        }
+        description="Check the evidence. Keep what represents your game."
         metrics={[
           { label: "Suggestions in this batch", value: rows.length },
           { label: "Shots scanned", value: scanned },

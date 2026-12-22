@@ -71,12 +71,13 @@ async function AnalysisWorkspacePage() {
   return (
     <PageShell>
       <Button asChild variant="ghost" className="min-h-11 w-fit px-0">
-        <Link href="/analyse">
+        <Link href="/analyse" data-page-return>
           <ArrowLeft className="size-4" aria-hidden />
           Analyse
         </Link>
       </Button>
       <PageHeader
+        mobileArtwork="review"
         eyebrow={<StatusPill tone="sky">Evidence operations</StatusPill>}
         title="Analysis workspace"
         description="Review flagged readings, record a change or save a dated comparison."

@@ -1,4 +1,5 @@
 """Bounded, sequential OSM downloads for existing local courses; cached and reproducible."""
+from water_polygons import water_relations
 import pathlib,json,math,subprocess,xml.etree.ElementTree as E,hashlib,time,sys
 root=pathlib.Path.cwd();cache=root/'tools/course-twin-blender/.cache/context';cache.mkdir(exist_ok=True,parents=True)
 report=[];total=0
@@ -31,6 +32,7 @@ for path in sorted((root/'src/generated/course-twins').glob('*.json')):
   if kind not in ['green','bunker','tee','fairway','rough'] and 'building' not in tags and not is_road and tags.get('amenity')!='parking' and tags.get('natural')!='water' and tags.get('landuse')!='reservoir':continue
   if tags.get('building') in ['no','construction']:continue
   elements.append({'id':w.get('id'),'tags':tags,'geometry':[nodes[n] for n in refs]})
+ elements.extend(water_relations(doc,nodes))
  output={'courseId':m['course']['id'],'sourceUrl':url,'sourceSha256':hashlib.sha256(file.read_bytes()).hexdigest(),'retrievedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(file.stat().st_mtime)),'elements':elements}
  (cache/f'{path.stem}-context.json').write_text(json.dumps(output))
  report.append({'course':path.stem,'status':'downloaded','features':len(elements),'bytes':file.stat().st_size});print(path.stem,len(elements),'features',flush=True)

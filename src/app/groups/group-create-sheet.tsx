@@ -16,40 +16,6 @@ const privacy = {
 };
 export function GroupCreateSheet({ groupTypes }: { groupTypes: readonly string[] }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const ready = useClientReady();
-  return (
-    <>
-      <Button disabled={!ready} onClick={() => setOpen(true)}>
-        <Plus className="size-4" />
-        Create group
-      </Button>
-      <ResponsiveDetailPanel
-        open={open}
-        onOpenChange={(next) => {
-          if (!busy) setOpen(next);
-        }}
-        title="Create a group"
-        description="Choose who can access your group. No members are invited automatically."
-      >
-        <GroupCreateForm
-          groupTypes={groupTypes}
-          onCancel={() => setOpen(false)}
-          onBusyChange={setBusy}
-        />
-      </ResponsiveDetailPanel>
-    </>
-  );
-}
-export function GroupCreateForm({
-  groupTypes,
-  onCancel,
-  onBusyChange,
-}: {
-  groupTypes: readonly string[];
-  onCancel?: () => void;
-  onBusyChange?: (busy: boolean) => void;
-}) {
   const router = useRouter();
   const ready = useClientReady();
   const [pending, start] = useTransition();
@@ -60,7 +26,18 @@ export function GroupCreateForm({
   const [visibility, setVisibility] = useState<keyof typeof privacy>("private");
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string>();
-  return (
+  // A rotation can switch the panel between a bottom drawer and a side sheet.
+  // Keep the draft and submission lock above both, until the next explicit start.
+  function beginGroup() {
+    setName("");
+    setDescription("");
+    setGroupType(groupTypes[0] ?? "friends");
+    setVisibility("private");
+    setReview(false);
+    setError(undefined);
+    setOpen(true);
+  }
+  const form = (
     <form
       className="grid gap-4"
       aria-busy={pending}
@@ -77,7 +54,6 @@ export function GroupCreateForm({
         }
         if (lock.current) return;
         lock.current = true;
-        onBusyChange?.(true);
         setError(undefined);
         start(async () => {
           try {
@@ -97,7 +73,6 @@ export function GroupCreateForm({
             setError("Could not create the group. Try again.");
           } finally {
             lock.current = false;
-            onBusyChange?.(false);
           }
         });
       }}
@@ -173,11 +148,9 @@ export function GroupCreateForm({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 border-t pt-4">
-        {onCancel ? (
-          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
-            Cancel
-          </Button>
-        ) : null}
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
         {review ? (
           <Button
             type="button"
@@ -193,6 +166,24 @@ export function GroupCreateForm({
         </Button>
       </div>
     </form>
+  );
+  return (
+    <>
+      <Button disabled={!ready || pending} onClick={beginGroup}>
+        <Plus className="size-4" />
+        Create group
+      </Button>
+      <ResponsiveDetailPanel
+        open={open}
+        onOpenChange={(next) => {
+          if (!pending && !lock.current) setOpen(next);
+        }}
+        title="Create a group"
+        description="Choose who can access your group. No members are invited automatically."
+      >
+        {form}
+      </ResponsiveDetailPanel>
+    </>
   );
 }
 function titleCase(value: string) {

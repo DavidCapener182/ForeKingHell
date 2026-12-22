@@ -117,7 +117,7 @@ test("Play preserves setup, complete planning details and active round priority"
           .click();
         if (surface === "companion") {
           await page.locator("summary").filter({ hasText: "Your preparation checklist" }).click();
-          await page.locator("summary").filter({ hasText: "Longest mapped decisions" }).click();
+          await page.locator("summary").filter({ hasText: "Longest mapped holes" }).click();
           await page.locator("summary").filter({ hasText: "Trusted clubs" }).click();
           await expect(
             page.getByText("No qualified hole recommendations yet.", { exact: true }),

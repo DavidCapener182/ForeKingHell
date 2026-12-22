@@ -20,6 +20,7 @@ export type CourseTwinReplaySourceShot = {
   apexFt: number | null;
   ballSpeedMph: number | null;
   launchAngleDeg: number | null;
+  launchDirectionDeg?: number | null;
   spinRate: number | null;
   spinAxis: number | null;
   distanceRemainingYd: number | null;
@@ -60,7 +61,13 @@ export function buildCourseTwinReplay({
       0,
       holeYards,
     );
-    const carryProgress = clamp(previousProgress + (carryYd ?? totalYd ?? 0), 0, totalProgress);
+    // A spinning approach can pitch beyond its recorded finish. Preserve
+    // that signed difference even when a remaining-distance fix anchors it.
+    const checkYd = carryYd !== null && totalYd !== null ? Math.max(0, carryYd - totalYd) : 0;
+    const carryProgress =
+      checkYd > 0
+        ? Math.min(holeYards, totalProgress + checkYd)
+        : clamp(previousProgress + (carryYd ?? totalYd ?? 0), 0, totalProgress);
     const previousBase = pointAlongCenterline(hole, previousProgress);
     const start = endByHole.get(hole.holeNumber) ?? previousBase;
     const carryBase = pointAlongCenterline(hole, carryProgress);
@@ -92,13 +99,14 @@ export function buildCourseTwinReplay({
         apexFt: evidence(apexFt),
         ballSpeedMph: evidence(finiteOrNull(source.ballSpeedMph)),
         launchAngleDeg: evidence(finiteOrNull(source.launchAngleDeg)),
+        launchDirectionDeg: evidence(finiteOrNull(source.launchDirectionDeg ?? null)),
         spinRate: evidence(finiteOrNull(source.spinRate)),
         spinAxis: evidence(finiteOrNull(source.spinAxis)),
       },
       placementProvenance: "derived",
       trajectoryProvenance: "reconstructed",
       rollProvenance:
-        source.totalYd !== null && carryYd !== null && source.totalYd > carryYd
+        carryYd !== null && totalYd !== null && totalYd !== carryYd
           ? "reconstructed"
           : "unavailable",
     });

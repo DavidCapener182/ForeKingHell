@@ -43,6 +43,7 @@ import {
 
 export type RoundsWorkspaceRound = {
   id: string;
+  courseId?: string | null;
   courseName: string | null;
   fileName: string | null;
   teeName: string | null;

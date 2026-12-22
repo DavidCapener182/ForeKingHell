@@ -2,7 +2,13 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ShieldCheck, Target, Trophy } from "lucide-react";
 import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 
-import { DataPanel, DataTableFrame, PageShell, SectionHeader } from "@/components/premium";
+import {
+  DataPanel,
+  DataTableFrame,
+  PageHeader,
+  PageShell,
+  SectionHeader,
+} from "@/components/premium";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -232,15 +238,6 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   return (
     <PageShell>
       <div className="grid min-w-0 gap-4" data-leaderboard-workspace>
-        <div className="flex justify-end">
-          <Button asChild variant="outline">
-            <Link href="/profile" prefetch={false}>
-              <ShieldCheck className="size-4" />
-              Leaderboard privacy
-            </Link>
-          </Button>
-        </div>
-
         <>
           <LeaderboardCompetitionHeader
             activeTab={activeTab}
@@ -1263,47 +1260,32 @@ function LeaderboardCompetitionHeader({
   monthStart: Date;
   playerCount: number;
 }) {
-  const scopeLabel = leaderboardScopeLabel(activeTab);
-
+  const showsPlayers = activeTab === "friends" || activeTab === "public";
+  const periodLabel = period === "monthly" ? formatMonth(monthStart) : "All time";
   return (
-    <section className="relative overflow-hidden rounded-2xl border bg-card p-4 sm:p-5">
-      <div className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            <Trophy className="size-4 text-primary" aria-hidden />
-            Competition board
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Leaderboards</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Ranked golf results with visible participation and proof. Movement is shown only when
-            ranking history exists.
-          </p>
-        </div>
-        <dl className="grid grid-cols-3 gap-4 text-left sm:text-right">
-          <div>
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Period
-            </dt>
-            <dd className="mt-1 text-sm font-semibold">
-              {period === "monthly" ? formatMonth(monthStart) : "All time"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Scope
-            </dt>
-            <dd className="mt-1 text-sm font-semibold">{scopeLabel}</dd>
-          </div>
-          <div>
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Field
-            </dt>
-            <dd className="mt-1 text-sm font-semibold">{playerCount}</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
+    <PageHeader
+      mobileArtwork="green"
+      eyebrow={
+        <span className="inline-flex items-center gap-2 text-sm font-semibold">
+          <Trophy className="size-4" aria-hidden />
+          {leaderboardScopeLabel(activeTab)} {showsPlayers ? `· ${periodLabel}` : "boards"}
+        </span>
+      }
+      title="Leaderboards"
+      description={
+        showsPlayers
+          ? `${playerCount} ${playerCount === 1 ? "player" : "players"} · Rank changes appear when a previous ranking is available.`
+          : undefined
+      }
+      actions={
+        <Button asChild variant="outline">
+          <Link href="/profile" prefetch={false}>
+            <ShieldCheck className="size-4" />
+            Leaderboard privacy
+          </Link>
+        </Button>
+      }
+    />
   );
 }
 

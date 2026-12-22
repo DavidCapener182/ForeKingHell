@@ -18,9 +18,6 @@ export function FriendsTabs({
   const [pending, start] = useTransition();
   return (
     <section className="grid min-w-0 gap-3" aria-busy={pending}>
-      <p className="text-sm text-muted-foreground">
-        Swipe the section strip for requests, discovery and blocked golfers.
-      </p>
       <UntitledTabs
         label="Friend sections"
         selectedKey={activeTab}

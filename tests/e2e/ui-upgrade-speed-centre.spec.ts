@@ -45,9 +45,11 @@ test("Speed Centre saves exact readings and retains validation drafts on both su
         path: "/",
       },
     ]);
-    await db`update fkh_shots set club_speed_mph=80 where user_id=${owner!}`;
     await db`insert into fkh_shots(user_id,session_id,club_id,club_type,shot_number,carry_yd,total_yd,side_carry_yd,club_speed_mph,quality_tag,shot_category,review_status,shot_at,source_raw_json) select user_id,session_id,club_id,club_type,shot_number+3,carry_yd,total_yd,side_carry_yd,80,quality_tag,shot_category,review_status,shot_at,source_raw_json from fkh_shots where user_id=${owner!}`;
     await db`insert into fkh_speed_training_sessions(user_id,club_id,session_date,title,implement_label,avg_speed_mph,min_speed_mph,max_speed_mph,swing_count) values(${owner!},${club.id},'2026-08-25','Synthetic previous speed','7i',80,79,81,3)`;
+    // Give each swing independent, measured launch-monitor evidence for the projection.
+    await db`update fkh_shots set club_speed_mph=80, club_data_est_type='measured',
+      shot_at=shot_at + shot_number * interval '20 seconds' where user_id=${owner!}`;
     original =
       await db`select id,carry_yd,total_yd,side_carry_yd,review_status from fkh_shots where user_id=${owner!} order by id`;
     await db`insert into fkh_stock_yardages(user_id,club_id,sample_size,carry_median_yd,recommended_play_number_yd,confidence_score) values(${owner!},${club.id},6,155,155,70)`;

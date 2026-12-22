@@ -86,7 +86,10 @@ test("Operations console exposes full mobile queues and audit detail only to an 
         }
         await page.locator("summary").filter({ hasText: "Synthetic Ui Inspection" }).click();
         await expect(page.getByText("UI-ADMIN-TARGET", { exact: true })).toBeVisible();
-        await expect(page.getByText("Outcome", { exact: true })).toBeVisible();
+        const inspection = page.locator("details").filter({
+          has: page.getByText("UI-ADMIN-TARGET", { exact: true }),
+        });
+        await expect(inspection.getByText("Outcome", { exact: true })).toBeVisible();
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         ).toBe(true);

@@ -81,7 +81,8 @@ test("Import history tools recover from a failed chunk with keyboard focus", asy
           `/surface/${surface}?next=${encodeURIComponent("/import#import-library")}`,
           { waitUntil: "domcontentloaded" },
         );
-        const tools = page.locator("[data-import-history-tools]");
+        const tools = page.locator("[data-import-history-tools]:visible");
+        await expect(tools).toBeVisible();
         await tools.scrollIntoViewIfNeeded();
         await expect(tools.getByRole("status")).toContainText("Loading saved views");
         release();

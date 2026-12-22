@@ -52,8 +52,9 @@ export default async function GoalsPage() {
     <PageShell>
       <div className="grid min-w-0 gap-5" data-goals-ui>
         <PageHeader
+          mobileArtwork="links"
           title="Goals"
-          description="Track this week’s practice and your progress towards each season target."
+          description="Set your season targets. Saved values and verified evidence remain distinct."
           actions={<GoalCreateDialog label="Add goal" />}
         />
         <section

@@ -34,10 +34,11 @@ export default async function SessionsCompanionPage({
   return (
     <PageShell>
       <PageHeader
+        mobileArtwork="scorecard"
         title="Activity"
         description={
           total === result.savedTotal
-            ? `${result.savedTotal.toLocaleString("en-GB")} saved activities`
+            ? `${result.savedTotal.toLocaleString("en-GB")} saved ${result.savedTotal === 1 ? "activity" : "activities"}`
             : `${total.toLocaleString("en-GB")} of ${result.savedTotal.toLocaleString("en-GB")} activities match your filters`
         }
       />

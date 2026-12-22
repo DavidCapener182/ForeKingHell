@@ -359,7 +359,7 @@ export function DataChatPanel({
             >
               <div
                 className={cn(
-                  "mx-auto grid min-h-full w-full gap-6 px-3 py-5 sm:px-6 xl:px-10",
+                  "mx-auto grid min-h-full w-full gap-6 px-3 py-3 sm:px-6 sm:py-5 xl:px-10",
                   turns.length ? "content-start" : "content-center",
                 )}
               >
@@ -401,7 +401,7 @@ export function DataChatPanel({
               </div>
             </ScrollArea>
 
-            <div className="relative z-10 border-t bg-card/95 px-3 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8">
+            <div className="relative z-10 border-t bg-card/95 px-3 py-2 lg:pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8">
               {loadedQuestion && turns.length === 0 ? (
                 <div
                   className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary/7 px-3 py-2 text-xs text-foreground"
@@ -441,13 +441,13 @@ export function DataChatPanel({
                 <label className="sr-only" htmlFor={inputId}>
                   Ask about your golf data
                 </label>
-                <InputGroup className="min-h-32 items-stretch rounded-xl border-border bg-background shadow-sm focus-within:border-primary/45">
+                <InputGroup className="min-h-24 sm:min-h-32 items-stretch rounded-xl border-border bg-background shadow-sm focus-within:border-primary/45">
                   <InputGroupTextarea
                     id={inputId}
                     value={question}
                     onChange={(event) => setQuestion(event.target.value)}
                     placeholder="e.g. Which club misses the target most often?"
-                    className="min-h-20 resize-none px-4 pt-4 text-[0.95rem] leading-6"
+                    className="min-h-14 sm:min-h-20 max-h-[22dvh] resize-none px-3 pt-3 text-base sm:px-4 sm:pt-4 leading-6"
                     maxLength={800}
                     disabled={!isReady}
                     data-page-search
@@ -462,7 +462,7 @@ export function DataChatPanel({
                     <Button
                       type="submit"
                       size="lg"
-                      className="rounded-lg px-4"
+                      className="min-h-11 rounded-lg px-3 sm:px-4"
                       disabled={!isReady || isPending || !question.trim()}
                     >
                       <span
@@ -556,7 +556,7 @@ function DataChatHeader({
 }) {
   const Heading = embedded ? "h3" : "h1";
   return (
-    <header className="flex min-h-16 items-center justify-between gap-4 border-b px-5 py-3 xl:px-6">
+    <header className="flex min-h-14 items-center justify-between gap-1.5 border-b px-3 py-1.5 sm:min-h-16 sm:gap-4 sm:px-5 sm:py-3 xl:px-6">
       <div className="min-w-0">
         <div className="flex items-center gap-3">
           <Heading id="data-chat-heading" className="text-lg font-semibold tracking-tight">
@@ -604,19 +604,19 @@ function DataChatEmptyState({
 }) {
   return (
     <div
-      className="mx-auto grid w-full content-center items-center gap-x-10 py-4 @3xl/chat:grid-cols-2"
+      className="mx-auto grid w-full content-center items-center gap-x-10 py-1 sm:py-4 @3xl/chat:grid-cols-2"
       data-data-chat-empty
     >
-      <div className="mb-8">
-        <span className="mb-5 grid size-10 place-items-center rounded-full border bg-card text-primary shadow-sm">
+      <div className="mb-4 sm:mb-8">
+        <span className="mb-3 sm:mb-5 grid size-10 place-items-center rounded-full border bg-card text-primary shadow-sm">
           <Sparkles className="size-[1.125rem]" aria-hidden />
         </span>
-        <h2 className="text-3xl font-semibold tracking-[-0.035em] text-balance">
+        <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.035em] text-balance">
           What do you want to understand?
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          Ask for a diagnosis, a change over time, or the next practice decision. The answer will
-          separate what the data supports from what it cannot prove yet.
+        <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
+          Ask about your shots, progress or next practice. See the evidence behind each answer and
+          where it falls short.
         </p>
       </div>
 

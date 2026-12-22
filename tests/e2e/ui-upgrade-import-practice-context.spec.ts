@@ -49,8 +49,16 @@ test("Import preserves owned practice context through both surfaces and source c
       },
     ]);
     await page.route("**/import?**", async (route) => {
-      if (route.request().method() === "POST" && route.request().headers()["next-action"]) {
-        requests.push(route.request().postData() ?? "");
+      // Account entitlements are also loaded by POST actions on this route.
+      // Intercept the CSV submission only, leaving read-only checks intact.
+      const request = route.request();
+      const body = request.postData() ?? "";
+      if (
+        request.method() === "POST" &&
+        request.headers()["next-action"] &&
+        body.includes("rawCsvText")
+      ) {
+        requests.push(body);
         await route.fulfill({
           status: 503,
           contentType: "text/plain",
@@ -78,7 +86,7 @@ test("Import preserves owned practice context through both surfaces and source c
         const form = page.locator('[data-import-ready="true"]');
         await check(form).toBeVisible();
         if (surface === "workbench") {
-          const chooser = page.locator("[data-import-source-card]");
+          const chooser = page.locator("[data-import-source-card]:visible");
           await chooser.getByText("Try sample data", { exact: true }).click();
           await check(chooser.getByRole("radio", { name: /Try sample data/ })).toBeChecked();
           await chooser.getByRole("link", { name: "Preview sample", exact: true }).click();

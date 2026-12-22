@@ -18,6 +18,16 @@ export function AdminNav({ active }: { active: string }) {
   return <AdminNavigation active={active} />;
 }
 
+export function AdminMetrics({ children, columns }: { children: ReactNode; columns: 3 | 4 }) {
+  return (
+    <dl
+      className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border [&>div]:relative [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:justify-between [&>div]:gap-1 [&>div]:bg-card [&>div]:p-3 sm:[&>div]:p-4 [&_dt]:break-words [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:tracking-tight ${columns === 3 ? "max-sm:[&>div:last-child]:col-span-2 sm:grid-cols-3" : "xl:grid-cols-4"}`}
+    >
+      {children}
+    </dl>
+  );
+}
+
 export function AdminNotice({ status, error }: { status?: string; error?: string }) {
   if (!status && !error) {
     return null;

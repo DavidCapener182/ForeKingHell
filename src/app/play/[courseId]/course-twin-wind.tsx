@@ -2,7 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import type { WebGLProgramParametersWithUniforms } from "three";
 
-const windTime = { value: 0 };
+export const windTime = { value: 0 };
 /** Shared world-space direction and phase for colour and shadow passes. */
 export function courseWindShader(shader: WebGLProgramParametersWithUniforms, billboard = false) {
   shader.uniforms.courseWindTime = windTime;
@@ -21,7 +21,7 @@ export function courseWindShader(shader: WebGLProgramParametersWithUniforms, bil
 }
 export function CourseTwinWind() {
   useFrame(({ clock, scene }) => {
-    windTime.value = scene.userData.freezeWind ? 0 : clock.elapsedTime;
+    windTime.value = scene.userData.courseTimeS ?? clock.elapsedTime;
   });
   return null;
 }

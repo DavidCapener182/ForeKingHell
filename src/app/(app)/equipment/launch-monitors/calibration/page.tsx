@@ -142,12 +142,14 @@ export default async function CalibrationPage({
     <PageShell>
       <Link
         href="/equipment"
+        data-page-return
         className="inline-flex items-center gap-2 text-sm text-muted-foreground"
       >
         <ArrowLeft className="size-4" />
         Equipment
       </Link>
       <PageHeader
+        mobileArtwork="range"
         eyebrow={<StatusPill tone="sky">Launch monitors</StatusPill>}
         title="Calibration"
         description="Check how two devices measured the same shots and whether the conditions matched."

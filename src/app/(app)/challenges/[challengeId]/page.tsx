@@ -213,7 +213,9 @@ export default async function ChallengePage({
         description={`${c.templateName} · ${c.status} · ${c.visibility} · ${c.scoringDirection === "asc" ? "Lower" : "Higher"} result wins`}
         actions={
           <Button asChild variant="outline">
-            <Link href="/challenges">Back to Challenges</Link>
+            <Link href="/challenges" data-page-return>
+              Back to Challenges
+            </Link>
           </Button>
         }
       />

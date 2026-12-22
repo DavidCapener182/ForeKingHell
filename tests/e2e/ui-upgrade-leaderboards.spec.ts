@@ -104,7 +104,7 @@ test("Leaderboards keep full scope filters and player details on both surfaces",
         await expect(controls.getByRole("status")).toContainText("0 golfers");
         await expect(page).toHaveURL(/q=nonexistent-synthetic-player/);
         await controls.getByRole("button", { name: "Clear all", exact: true }).click();
-        await expect(controls.getByRole("status")).toContainText("1 golfers");
+        await expect(controls.getByRole("status")).toContainText("1 golfer ·");
         for (const [name, title] of [
           ["Challenges", "Challenge leaderboards"],
           ["Course champions", "Course champions"],
@@ -117,7 +117,7 @@ test("Leaderboards keep full scope filters and player details on both surfaces",
           ).toBe(true);
         }
         await navigation.getByRole("link", { name: "Friends", exact: true }).click();
-        await expect(controls.getByRole("status")).toContainText("1 golfers");
+        await expect(controls.getByRole("status")).toContainText("1 golfer ·");
         await page.screenshot({
           path: info.outputPath(`P62-${surface}-${width}.png`),
           animations: "disabled",

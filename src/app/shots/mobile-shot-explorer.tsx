@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { csvCell } from "@/lib/csv";
 import { useState, useRef } from "react";
@@ -54,16 +55,19 @@ export function MobileShotExplorer({
   const visibleSelection = visibleShotSelection(selectedIds, shots);
   const selected = shots.find((shot) => shot.id === selectedId);
   return (
-    <section className="grid min-w-0 gap-5" data-mobile-shot-explorer>
-      <div className="flex items-center justify-between gap-3">
+    <section className="grid min-w-0 gap-2" data-mobile-shot-explorer>
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
         <Link
           className="flex min-h-11 items-center text-sm font-semibold text-primary"
+          aria-label="Review suggestions"
           href="/shots/review"
         >
-          Review suggestions
+          Review<span className="max-[360px]:hidden">&nbsp;suggestions</span>
         </Link>
         <Button
-          variant="ghost"
+          variant={reviewing ? "secondary" : "ghost"}
+          className="px-2"
+          aria-pressed={reviewing}
           onClick={() => {
             setReviewing(!reviewing);
             setSelectedIds([]);
@@ -71,17 +75,10 @@ export function MobileShotExplorer({
         >
           {reviewing ? "Done" : "Select shots"}
         </Button>
-      </div>
-      {reviewing && visibleSelection.length > 0 ? (
-        <ShotBulkReviewButton
-          companion
-          shotIds={visibleSelection}
-          onComplete={() => setSelectedIds([])}
-        />
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Button
           variant="outline"
+          className="px-2"
+          aria-label={`Export ${shots.length} shots on this page`}
           disabled={!shots.length}
           onClick={() => {
             const rows = [
@@ -126,10 +123,47 @@ export function MobileShotExplorer({
             URL.revokeObjectURL(url);
           }}
         >
-          Export {shots.length} shots on this page
+          <Download aria-hidden /> <span className="hidden min-[430px]:inline">Export</span>{" "}
+          {shots.length}
         </Button>
-        <span>Sort applies to all {total} matching shots.</span>
       </div>
+      {reviewing && visibleSelection.length > 0 ? (
+        <ShotBulkReviewButton
+          companion
+          shotIds={visibleSelection}
+          onComplete={() => setSelectedIds([])}
+        />
+      ) : null}
+
+      {pages > 1 && (
+        <nav
+          aria-label="Jump to another shot page"
+          className="flex items-center justify-between gap-2 py-1"
+        >
+          <div className="grid gap-0.5">
+            <p className="text-sm font-semibold tabular-nums">
+              Shots {(page - 1) * 50 + 1}–{Math.min(page * 50, total)} of {total}
+            </p>
+            <p className="text-xs text-muted-foreground">Sorted across all matches</p>
+          </div>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button asChild variant="outline" size="icon">
+                <Link href={previousHref} aria-label={`Go to shot page ${page - 1}`}>
+                  <ChevronLeft aria-hidden />
+                </Link>
+              </Button>
+            )}
+            {page < pages && (
+              <Button asChild variant="outline" size="icon">
+                <Link href={nextHref} aria-label={`Go to shot page ${page + 1}`}>
+                  <ChevronRight aria-hidden />
+                </Link>
+              </Button>
+            )}
+          </div>
+        </nav>
+      )}
       {shots.length ? (
         <MobileGroupedList label="Measured shots">
           {shots.map((shot) => (

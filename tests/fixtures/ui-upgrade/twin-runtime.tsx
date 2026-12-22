@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { CourseTwinRuntime } from "@/app/play/[courseId]/course-twin-runtime";
 import { CourseTwinComms } from "@/app/play/[courseId]/course-twin-comms";
 import { CourseTwinViewOptions } from "@/app/play/[courseId]/course-twin-view-options";
+import type { CourseTwinCameraView } from "@/lib/course-twin-camera";
 import type { CourseTwinManifest } from "@/lib/course-twin-contract";
 const manifest: CourseTwinManifest = {
   schemaVersion: 1,
@@ -54,7 +55,7 @@ history.replaceState = (data, unused, url) => {
 };
 function Fixture() {
   const [hole, setHole] = useState(1);
-  const [camera, setCamera] = useState<"aerial" | "golfer">("aerial");
+  const [camera, setCamera] = useState<CourseTwinCameraView>("aerial");
   return (
     <main>
       <CourseTwinRuntime

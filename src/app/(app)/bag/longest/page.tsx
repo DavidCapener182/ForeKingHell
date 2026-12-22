@@ -95,7 +95,7 @@ export default async function LongestShotsPage() {
         <div className="flex w-full max-w-none flex-col gap-6">
           <div className="flex items-center justify-between gap-4">
             <Button asChild variant="ghost" className="px-0">
-              <Link href="/bag">
+              <Link href="/bag" data-page-return>
                 <ArrowLeft className="size-4" />
                 Bag map
               </Link>

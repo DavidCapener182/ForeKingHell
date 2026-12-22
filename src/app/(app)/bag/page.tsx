@@ -13,6 +13,8 @@ import {
   AlertTriangle,
   CalendarClock,
   ChevronDown,
+  ChevronRight,
+  Ruler,
   CircleDot,
   Database,
   Gauge,
@@ -1403,6 +1405,7 @@ function BagHealthHero({
   return (
     <section id="bag-health" className="grid gap-3 scroll-mt-28" data-bag-health-card>
       <PageHeader
+        mobileArtwork="bag"
         title="Bag"
         description={healthAnswer}
         actions={
@@ -1421,8 +1424,9 @@ function BagHealthHero({
           { label: "Measured shots", value: shots.toLocaleString("en-GB") },
         ]}
       />
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 md:grid-cols-3 ${styles.signals}`}>
         <BagHealthSignal
+          icon={Ruler}
           label="Largest gap"
           value={currentGapRisk.value}
           detail={currentGapRisk.detail}
@@ -1430,6 +1434,7 @@ function BagHealthHero({
           href={currentGapRisk.href}
         />
         <BagHealthSignal
+          icon={ShieldCheck}
           label="Weakest confidence"
           value={weakestClub ? formatClubType(weakestClub.type) : "Building"}
           detail={
@@ -1441,6 +1446,7 @@ function BagHealthHero({
           href={weakestClub ? `/bag/${weakestClub.id}` : undefined}
         />
         <BagHealthSignal
+          icon={Wrench}
           label="Next bag action"
           value={
             biggestOpportunity?.title ??
@@ -1474,12 +1480,14 @@ function BagHealthHero({
 }
 
 function BagHealthSignal({
+  icon: Icon,
   label,
   value,
   detail,
   tone,
   href,
 }: {
+  icon: typeof Ruler;
   label: string;
   value: string;
   detail: string;
@@ -1491,7 +1499,10 @@ function BagHealthSignal({
       className="grid h-full content-between gap-3 rounded-lg border border-border bg-card p-3 text-foreground"
       data-bag-health-signal
     >
-      <div>
+      <span aria-hidden className={styles.signalIcon}>
+        <Icon />
+      </span>
+      <div className={styles.signalCopy}>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           {label}
         </p>
@@ -1500,8 +1511,9 @@ function BagHealthSignal({
         </p>
         <p className="mt-2 text-sm leading-5 text-muted-foreground">{detail}</p>
       </div>
+      {href && <ChevronRight aria-hidden className={styles.signalArrow} />}
       <span
-        className={`size-2.5 rounded-full ${
+        className={`${styles.signalDot} size-2.5 rounded-full ${
           tone === "violet" ? "bg-primary" : confidenceBarClass(tone)
         }`}
         aria-hidden

@@ -1,4 +1,5 @@
 "use client";
+import { ChevronRight, LayoutGrid, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,23 +20,37 @@ export function AdminNavigation({ active }: { active: string }) {
   const ready = useClientReady();
   const current = links.find((link) => link.href === active)?.label ?? "Administration";
   return (
-    <nav
-      aria-label="Admin sections"
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-2 lg:flex-row lg:items-start lg:justify-between"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-4">
-        <p className="text-sm font-semibold">
-          <span className="hidden sm:inline">Administrator · </span>
-          {current}
-        </p>
-        <Button variant="outline" disabled={!ready} onClick={() => setOpen(true)}>
-          All admin sections
+    <nav aria-label="Admin sections" className="grid gap-3 rounded-2xl border bg-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <ShieldCheck
+            className="hidden size-6 shrink-0 text-primary min-[360px]:block"
+            aria-hidden
+          />
+          <p className="grid min-w-0 break-words text-base font-semibold leading-tight gap-0.5">
+            <span className="text-xs text-muted-foreground font-medium">Administrator</span>
+            {current}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={!ready}
+          onClick={() => {
+            setQuery("");
+            setOpen(true);
+          }}
+          className="min-h-11 shrink-0"
+          aria-label="All admin sections"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+        >
+          <LayoutGrid aria-hidden />
+          <span className="hidden sm:inline">All admin sections</span>
+          <span className="sm:hidden">Sections</span>
         </Button>
       </div>
-      <details>
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary lg:text-right">
-          Section shortcuts
-        </summary>
+      <details className="hidden lg:block">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm">Section shortcuts</summary>
         <div className="flex flex-wrap gap-2">
           {links.map((link) => (
             <Button key={link.href} asChild variant={link.href === active ? "default" : "outline"}>
@@ -59,19 +74,30 @@ export function AdminNavigation({ active }: { active: string }) {
         <div className="grid gap-3">
           <label className="grid gap-1 text-sm">
             Search admin sections
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input
+              inputMode="search"
+              enterKeyHint="search"
+              className="min-h-11 text-base"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </label>
           {links
             .filter((link) => link.label.toLowerCase().includes(query.toLowerCase()))
             .map((link) => (
-              <Button key={link.href} asChild variant="outline" className="justify-start">
+              <Button
+                key={link.href}
+                asChild
+                variant="outline"
+                className="min-h-12 justify-between aria-[current=page]:bg-muted aria-[current=page]:text-primary"
+              >
                 <Link
                   href={link.href}
                   prefetch={false}
                   aria-current={link.href === active ? "page" : undefined}
                   onClick={() => setOpen(false)}
                 >
-                  {link.label}
+                  {link.label} <ChevronRight aria-hidden />
                 </Link>
               </Button>
             ))}

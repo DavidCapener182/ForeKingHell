@@ -108,7 +108,7 @@ export function RecentTrainingSessions({ sessions }: RecentTrainingSessionsProps
                     asChild
                     variant="outline"
                     size="icon-sm"
-                    className="self-center justify-self-end"
+                    className="self-center justify-self-end max-lg:size-11"
                   >
                     <Link href={reviewHref(session)}>
                       <span className="sr-only">Review {session.title}</span>

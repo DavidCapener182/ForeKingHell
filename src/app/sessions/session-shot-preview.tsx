@@ -1,4 +1,5 @@
 "use client";
+import { ChartScatter } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,8 +42,11 @@ export function SessionShotPreviewSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" className="min-h-11 w-full">
-          Preview shot evidence
+        <Button
+          variant="ghost"
+          className="min-h-11 w-full rounded-t-none rounded-b-2xl border-t border-border bg-transparent text-primary"
+        >
+          <ChartScatter className="size-4" aria-hidden /> Preview shot evidence
         </Button>
       </SheetTrigger>
       <SheetContent

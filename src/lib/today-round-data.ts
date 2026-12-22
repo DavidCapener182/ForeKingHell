@@ -9,6 +9,7 @@ export type TodayRound = {
     | "id"
     | "date"
     | "type"
+    | "courseId"
     | "courseName"
     | "location"
     | "scorecardJson"
@@ -46,6 +47,7 @@ export async function getTodayRound(
         id: sessions.id,
         date: sessions.date,
         type: sessions.type,
+        courseId: sessions.courseId,
         courseName: sessions.courseName,
         location: sessions.location,
         scorecardJson: sessions.scorecardJson,

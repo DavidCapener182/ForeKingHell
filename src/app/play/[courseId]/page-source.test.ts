@@ -14,6 +14,10 @@ const sceneSource = readFileSync(
   resolve(process.cwd(), "src/app/play/[courseId]/course-twin-scene.tsx"),
   "utf8",
 );
+const turfSource = readFileSync(
+  resolve(process.cwd(), "src/app/play/[courseId]/course-twin-turf.ts"),
+  "utf8",
+);
 const vegetationLedgerSource = readFileSync(
   resolve(process.cwd(), "public/course-twins/common/vegetation/assets.json"),
   "utf8",
@@ -51,11 +55,14 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("<Collapsible");
     expect(sceneSource).toContain("<CollapsibleTrigger");
     expect(sceneSource).toContain("<CollapsibleContent");
-    expect(sceneSource).toContain("<details className={mobileStyles.strategyEvidence}>");
+    expect(sceneSource).toContain("selectedClub.evidenceWindow");
+    expect(sceneSource).toContain("selectedClub.sampleSize");
+    expect(sceneSource).toContain("Estimated outline");
+    expect(sceneSource).toContain("recommended && mapped");
   });
 
   it("bounds native selects to runtime trays and the interactive Plan selectors", () => {
-    expect(sceneSource.match(/<select\b/g) ?? []).toHaveLength(8);
+    expect(sceneSource.match(/aria-label="Jump to hole"/g)).toHaveLength(2);
     for (const control of [
       "Plan club",
       'aria-label="Starting tee"',
@@ -71,41 +78,45 @@ describe("Course Twin route boundaries", () => {
   });
 
   it("presents Course Twin as a cinematic analysis canvas without removing its controls", () => {
-    expect(sceneSource).toContain("<CinematicPerformanceHud");
-    expect(sceneSource).toContain("Measured launch data · derived placement");
-    expect(sceneSource).toContain("Modelled estimate from {strategy.sampleSize} measured shots");
+    expect(sceneSource).toContain("<CourseTwinMinimalHud");
+    expect(sceneSource).toContain("<MobileCourseTwinChrome");
+    expect(sceneSource).toContain("Measured launch · reconstructed flight");
+    expect(sceneSource).toContain('Modelled from " + strategyClub.sampleSize');
     expect(sceneSource).toContain('type HudPanel = "course" | "analysis" | null');
-    expect(sceneSource).toContain('aria-label="Open course controls"');
-    expect(sceneSource).toContain('aria-label="Open analysis controls"');
-    expect(sceneSource).toContain("<RuntimeDockButton");
-    expect(sceneSource).toContain('label="Flyover"');
-    expect(sceneSource).toContain('label="Replay"');
-    expect(sceneSource).toContain('label="Strategy"');
-    expect(sceneSource).toContain('label="Play"');
-    expect(sceneSource).toContain('label="Live"');
-    expect(sceneSource).toContain('label="Explore"');
+    expect(sceneSource).toContain('aria-label="Open Course Twin settings"');
+    expect(sceneSource).toContain('"Open advanced controls"');
+    expect(sceneSource).toContain("data-course-twin-runtime-mode-dock");
+    for (const mode of ["flyover", "replay", "strategy", "play", "live", "explore"]) {
+      expect(sceneSource).toContain(`activateRuntimeMode("${mode}")`);
+    }
   });
 
   it("renders photographic aerial courses with TikTok-style tracer sequences", () => {
-    expect(sceneSource).toContain("course-twin-terrain-splat-v11-surroundings");
-    expect(sceneSource).toContain("aerialColour.rgb=aerialDetail(aerialColour.rgb,vMapUv)");
-    expect(sceneSource).toContain("diffuseColor.rgb=aerialDetail(diffuseColor.rgb,vMapUv)");
+    expect(sceneSource).toContain("course-twin-terrain-splat-v12-photo-cut");
+    expect(sceneSource.match(/\$\{aerialDetailShader\}/g)).toHaveLength(2);
+    expect(turfSource).toContain("aerialDetail(aerialColour.rgb, photoUv)");
+    expect(turfSource).toContain("vMapUv * coursePhotoTransform.xy + coursePhotoTransform.zw");
+    expect(turfSource).toContain("textureLod(map,coord,lod+1.65)");
+    expect(sceneSource).toContain("balancedImageryUrl(manifest.course.id, imagery)");
+    expect(sceneSource).toContain("courseTwinHighDetailRuntimeUrl(manifest.course.id, imagery)");
     expect(sceneSource).toContain("replayCompletedTracers");
     expect(sceneSource).toContain("completedTracerColour");
     expect(sceneSource).toContain("<TracerNumberMarker");
-    expect(sceneSource).toContain("lineWidth={active ? 10 : 7}");
+    expect(sceneSource).toContain("flightLine.current.geometry.instanceCount");
+    expect(sceneSource).toContain("<BallFlightCamera");
+    expect(sceneSource).toContain("<CourseTwinBall");
     expect(sceneSource).toContain("<HoleNumberMarker");
     expect(sceneSource).toContain("strategyAreaTexture");
     expect(sceneSource).toContain(
       '.filter((hole) => cameraView === "golfer" || hole === selectedHole)',
     );
     expect(sceneSource).toContain(
-      'cameraView === "aerial" && (mode === "replay" || mode === "strategy")',
+      'cameraView !== "golfer" && (mode === "replay" || mode === "strategy")',
     );
   });
 
   it("runs selected-shot playback through terrain and surface-aware physics", () => {
-    expect(sceneSource).toContain("simulateCourseTwinReplayShot(selectedShot");
+    expect(sceneSource).toContain("simulateCourseTwinReplayShot(shot");
     expect(sceneSource).toContain("createCourseTwinSurfaceClassifier");
     expect(sceneSource).toContain("landingSurface: selectedSimulation.landingSurface");
     expect(sceneSource).toContain("finalSurface: selectedSimulation.finalSurface");
@@ -170,7 +181,8 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain(
       "!courseTwinGroundPositionsCoincide(simulation.finalPosition, virtualStart)",
     );
-    expect(sceneSource).toContain("sampleTerrain(position[0], position[2]) + 0.02");
+    expect(sceneSource).toContain("base + teeHeight + BALL_RADIUS_M");
+    expect(sceneSource).toContain("<NextShotMarker");
     expect(sceneSource).toContain("nextShotStart: virtualShot ? null : virtualStart");
     expect(sceneSource).toContain("cameraStart={");
     expect(sceneSource).toContain("cameraUsesShotFraming");
@@ -208,7 +220,8 @@ describe("Course Twin route boundaries", () => {
   it("uses instanced foliage billboards instead of procedural canopy blobs", () => {
     expect(sceneSource).toContain("useTexture");
     expect(sceneSource).toContain("<InstancedVegetation");
-    expect(sceneSource).toContain("InstancedVegetationBillboard");
+    expect(sceneSource).toContain("<FoliageLayer");
+    expect(sceneSource).toContain("visibleCourseTwinTrees");
     expect(sceneSource).toContain("treeBillboards");
     expect(sceneSource).toContain("bushBillboards");
     expect(sceneSource).toContain("holes={manifest.holes}");
@@ -235,8 +248,8 @@ describe("Course Twin route boundaries", () => {
   });
 
   it("keeps 3D shot-number markers out of the close golfer view", () => {
-    expect(sceneSource).toContain(
-      'label={cameraView === "aerial" ? (selectedShot.holeShotNumber ?? undefined) : undefined}',
+    expect(sceneSource.replace(/\s+/g, " ")).toMatch(
+      /label=\{\s*cameraView === "aerial" \? \(selectedShot.holeShotNumber \?\? undefined\) : undefined\s*\}/,
     );
     expect(sceneSource).toContain(
       'label={cameraView === "aerial" ? tracer.shotNumber : undefined}',
@@ -251,9 +264,9 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("behindDistance: 4.5");
     expect(sceneSource).toContain("lateralDistance: 0.85");
     expect(sceneSource).toContain("eyeHeight: 1.72");
-    expect(sceneSource).toContain("const terrainStart = terrainSurfacePoint(start, sampleTerrain)");
-    expect(sceneSource).toContain("terrainStart[1] + framing.eyeHeight");
-    expect(sceneSource).toContain("terrainStart[1] + framing.eyeHeight - 0.35");
+    expect(sceneSource).toContain("frameCourseTwinGolfer(");
+    expect(sceneSource).toContain("terrainSurfacePoint(cameraStart, sampleRenderedTerrain)");
+    expect(sceneSource).toContain("camera.setViewOffset(");
     expect(pageSource).toContain("xl:h-[calc(100dvh-3.5rem)]");
     expect(pageSource).toContain("xl:overflow-hidden");
     expect(sceneSource).toContain("data-course-twin-stage");
@@ -263,10 +276,10 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("data-course-twin-hole-hud");
     expect(sceneSource).toContain("xl:absolute xl:inset-0");
     expect(sceneSource).toContain("const GOLFER_TEE_CAMERA =");
-    expect(sceneSource).toContain("behindDistance: 14");
+    expect(sceneSource).toContain("behindDistance: 6.8");
     expect(sceneSource).toContain("lateralDistance: 0");
     expect(sceneSource).toContain("eyeHeight: 1.72");
-    expect(sceneSource).toContain("THREE.MathUtils.clamp(length * 0.62, 28, 85)");
+    expect(sceneSource).toContain("target={shotCamera.target}");
   });
 
   it("lets the golfer aim from the ball and keeps the mapped centreline out of play", () => {
@@ -275,8 +288,8 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain('aria-label="Shot start direction"');
     expect(sceneSource).toContain("Click the course or move the slider");
     expect(sceneSource).toContain("depthTest={false}");
-    expect(sceneSource).toContain("opacity={dimmed ? 0");
-    expect(sceneSource).toContain("{!dimmed ? (");
+    expect(sceneSource).toContain("showNumber && !dimmed");
+    expect(sceneSource).toContain('cameraView !== "golfer"');
     expect(sceneSource).toContain('? "crosshair" : "default"');
   });
 
@@ -300,7 +313,7 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("const modeRef = useRef(mode)");
     expect(sceneSource).toContain("const modeAtLoad = modeRef.current");
     expect(sceneSource).toContain("modeRef.current === modeAtLoad)");
-    expect(sceneSource).toContain('selectMode("explore")');
+    expect(sceneSource).toContain('activateRuntimeMode("explore")');
   });
 
   it("uses the full R3F Course Twin as an immersive mobile viewport", () => {
@@ -334,17 +347,25 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("mobileStyles.mobileChrome");
     expect(sceneSource).toContain("mobileStyles.modeDock");
     expect(sceneSource).toContain("mobileStyles.actionTray");
-    expect(mobileStylesSource).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
-    expect(mobileStylesSource).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
-    for (const label of ["Club", "Carry", "Target", "Shape / miss", "Next"]) {
-      expect(sceneSource).toContain(`>${label}<`);
-    }
     const mobileModeDockSource = mobileStylesSource.slice(
-      mobileStylesSource.indexOf(".modeDock {\n    position: absolute;"),
-      mobileStylesSource.indexOf(".modeButton {"),
+      mobileStylesSource.indexOf(".mobileChrome .modeDock {"),
+      mobileStylesSource.indexOf(".modeDock .modeButton {"),
     );
+    expect(mobileModeDockSource).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
     expect(mobileModeDockSource).not.toContain("overflow-x");
     expect(mobileModeDockSource).toContain("overflow: hidden;");
+    for (const label of [
+      "Plan club",
+      "Carry",
+      "Est. leave",
+      "Tee & details",
+      "Shot replay position",
+      "Next shot",
+      "Previous shot",
+    ]) {
+      expect(sceneSource).toContain(label);
+    }
+    expect(sceneSource).toContain("onSeek(Number(event.target.value) / 100)");
     const mobileChromeSource = sceneSource.slice(
       sceneSource.indexOf("function MobileCourseTwinChrome"),
       sceneSource.indexOf("function MobileSummaryTray"),
@@ -365,9 +386,10 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain('"Personal strategy unavailable"');
     expect(sceneSource).toContain('label="Expected carry"');
     expect(sceneSource).toContain('label="Dispersion"');
-    expect(sceneSource).toContain('label="Target"');
-    expect(sceneSource).toContain('label="Carry"');
-    expect(sceneSource).toContain('label="Hazards"');
+    expect(sceneSource).toContain('label="Hole line"');
+    expect(sceneSource).toContain('label="Aim"');
+    expect(sceneSource).toContain('label="Typical miss"');
+    expect(sceneSource).toContain('aria-label={presentation ? "Show analysis" : "Scenery view"}');
     expect(sceneSource).not.toContain("<Card");
   });
 

@@ -139,6 +139,7 @@ async function getLiveRounds() {
         id: sessions.id,
         fileName: sessions.fileName,
         type: sessions.type,
+        courseId: sessions.courseId,
         courseName: sessions.courseName,
         date: sessions.date,
         roundStatus: sessions.roundStatus,
@@ -198,6 +199,7 @@ function toWorkspaceRounds(rounds: Awaited<ReturnType<typeof getRounds>>): Round
 
     return {
       id: round.id,
+      courseId: round.courseId,
       courseName: round.courseName,
       fileName: round.fileName,
       teeName: round.teeName,
