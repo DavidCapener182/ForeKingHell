@@ -1,5 +1,5 @@
 import { rateLimitRequest, readBoundedJsonBody } from "@/lib/api-protection";
-import { getCourseTwinManifest } from "@/lib/course-twin-data";
+import { getCourseTwinManifest, getCourseTwinPlayShots } from "@/lib/course-twin-data";
 import { parseCourseTwinCreateRoundInput } from "@/lib/course-twin-round";
 import { createCourseTwinRound, getActiveCourseTwinRound } from "@/lib/course-twin-round-store";
 import { getCurrentUser } from "@/lib/current-user";
@@ -14,7 +14,9 @@ export async function GET(
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { courseId } = await params;
   const round = await getActiveCourseTwinRound(courseId, user.id);
-  return Response.json(round, { headers: { "Cache-Control": "private, no-store" } });
+  const response =
+    round?.mode === "play" ? { ...round, playShots: await getCourseTwinPlayShots(user.id) } : round;
+  return Response.json(response, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(
@@ -47,9 +49,13 @@ export async function POST(
       { status: 409 },
     );
   }
+  const playShots = input.mode === "play" ? await getCourseTwinPlayShots(user.id) : undefined;
   const round = await createCourseTwinRound({ courseId, userId: user.id, input });
-  return Response.json(round, {
-    status: 201,
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json(
+    { ...round, playShots },
+    {
+      status: 201,
+      headers: { "Cache-Control": "private, no-store" },
+    },
+  );
 }

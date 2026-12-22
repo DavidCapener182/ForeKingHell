@@ -29,7 +29,9 @@ test.describe("Course Twin", () => {
           String(info.project.use.baseURL),
           true,
           false,
-          "4de11156-16fd-4a36-84e0-fadda53456b0",
+          info.title.includes("persisted My Bag")
+            ? undefined
+            : "4de11156-16fd-4a36-84e0-fadda53456b0",
         ),
       );
     }
@@ -588,9 +590,9 @@ test.describe("Course Twin", () => {
       await expect(
         actionTray.getByRole("combobox", { name: "Club and modelled carry in yards" }),
       ).toBeVisible();
-      const modelledLabel = actionTray.locator("[data-course-twin-modelled-label]");
-      await expect(modelledLabel).toBeVisible();
-      await expect(modelledLabel).toContainText("Modelled");
+      const shotLabel = actionTray.locator("[data-course-twin-shot-label]");
+      await expect(shotLabel).toBeVisible();
+      await expect(shotLabel).toContainText(/Saved swing|Scaled swing/);
 
       const compactLayout = await readCompactPlayLayout(page);
       expectBoxInsideViewport(compactLayout.actionTray, viewport);
@@ -608,8 +610,8 @@ test.describe("Course Twin", () => {
       expect(compactLayout.modeDockScrollWidth).toBeLessThanOrEqual(
         compactLayout.modeDockClientWidth + 1,
       );
-      expect(compactLayout.modelledLabelVisible).toBe(true);
-      expect(compactLayout.modelledLabelText).toContain("Modelled");
+      expect(compactLayout.shotLabelVisible).toBe(true);
+      expect(compactLayout.shotLabelText).toMatch(/Saved swing|Scaled swing/);
       expect(compactLayout.interactiveControls.length).toBeGreaterThan(0);
       for (const control of compactLayout.interactiveControls) {
         expectBoxInsideViewport(control.box, viewport, 44, 44);
@@ -677,7 +679,7 @@ test.describe("Course Twin", () => {
     await expect(page.locator("[data-course-twin-mobile-chrome]")).toBeHidden();
     await expect(page.locator("[data-course-twin-action-tray]")).toBeHidden();
     await expect(page.locator("[data-course-twin-mode-dock]")).toBeHidden();
-    await expect(page.locator("[data-course-twin-modelled-label]")).toBeHidden();
+    await expect(page.locator("[data-course-twin-shot-label]")).toBeHidden();
     await expect(page.locator("[data-course-twin-stage] canvas")).toBeVisible({ timeout: 30_000 });
     const desktopMetrics = await page.evaluate(() => {
       const root = document.documentElement;
@@ -860,9 +862,58 @@ test.describe("Course Twin", () => {
     });
     expect(invalidResult.status()).toBe(422);
 
+    if (hasLocalAuthBypass) {
+      // The fixture's 7 Iron has twenty distinct saved rows, numbered 21–40.
+      await panel.getByRole("button", { name: "Select 7 Iron for virtual shot" }).click();
+      await panel.getByRole("button", { name: "Play 7 Iron", exact: true }).click();
+      await expect(page.getByText(/Saved shot · .+#\d+/)).toBeVisible();
+      await page.getByRole("button", { name: "Skip to finish" }).click();
+      await open.click();
+      await expect(panel.getByText("Saved shot", { exact: true })).toBeVisible();
+      await expect
+        .poll(async () => (await readRoundLedger(page)).version)
+        .toBeGreaterThan(resumed.version);
+      const result = await page.request.get(`/api/course-twins/rounds/${resumed.id}`);
+      const { summary } = await result.json();
+      expect(summary.acceptedShots).toHaveLength(1);
+      const draw = await page.evaluate(
+        () =>
+          JSON.parse(
+            (
+              window as typeof window & { render_game_to_text?: () => string }
+            ).render_game_to_text?.() ?? "{}",
+          ).virtualRound.sampledShot,
+      );
+      const index = draw.recordedNumber - 21;
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(index).toBeLessThan(20);
+      const side = [-5, 6, 0][index % 3];
+      const carry = 150 + (index % 6);
+      expect(draw).toMatchObject({
+        scaled: false,
+        carryYd: carry,
+        sideYd: side,
+        spinAxisDeg: side,
+      });
+      expect(summary.acceptedShots[0]).toMatchObject({
+        clubType: "7 Iron",
+        source: "modelled",
+        metrics: {
+          carryYd: carry,
+          ballSpeedMph: 105,
+          clubSpeedMph: 105 / 1.4,
+          launchAngleDeg: 18,
+          launchDirectionDeg: side / 5,
+          spinRate: 4500,
+          spinAxis: side,
+          recordedFlight: { sideCarryYd: side, apexFt: 85 },
+        },
+      });
+    }
+
     const abandonResult = await page.request.post(`/api/course-twins/rounds/${resumed.id}/events`, {
       data: {
-        expectedVersion: resumed.version,
+        expectedVersion: (await readRoundLedger(page)).version,
         event: {
           type: "round.abandoned",
           clientEventId: crypto.randomUUID(),
@@ -930,6 +981,9 @@ test.describe("Course Twin", () => {
       }
       await controls.getByRole("button", { name: "Play Pitching Wedge" }).click();
       const watch = controls.getByRole("button", { name: /Watch landing/ });
+      await expect(controls.locator("[data-course-twin-shot-label]")).toContainText(
+        /Scaled .*#\d+/,
+      );
       await expect(watch).toBeVisible({ timeout: 30000 });
       expectBoxInsideViewport(await readLocatorBox(watch), viewport);
       await watch.click();
@@ -1302,7 +1356,7 @@ async function readCompactPlayLayout(page: import("@playwright/test").Page) {
     };
     const actionTray = requiredElement("[data-course-twin-action-tray]");
     const modeDock = requiredElement("[data-course-twin-mode-dock]");
-    const modelledLabel = requiredElement("[data-course-twin-modelled-label]");
+    const shotLabel = requiredElement("[data-course-twin-shot-label]");
     const actionTrayBox = box(actionTray);
     const modeDockBox = box(modeDock);
     const stackTop = Math.min(actionTrayBox.y, modeDockBox.y);
@@ -1324,8 +1378,8 @@ async function readCompactPlayLayout(page: import("@playwright/test").Page) {
       modeDockScrollHeight: modeDock.scrollHeight,
       modeDockClientWidth: modeDock.clientWidth,
       modeDockScrollWidth: modeDock.scrollWidth,
-      modelledLabelVisible: isVisible(modelledLabel),
-      modelledLabelText: modelledLabel.textContent?.trim() ?? "",
+      shotLabelVisible: isVisible(shotLabel),
+      shotLabelText: shotLabel.textContent?.trim() ?? "",
       interactiveControls: Array.from(
         actionTray.querySelectorAll<HTMLElement>("button, select, input, a[href]"),
       )

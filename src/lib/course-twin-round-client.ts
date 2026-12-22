@@ -9,7 +9,10 @@ import type {
   CourseTwinShotEventPayload,
 } from "@/lib/course-twin-round";
 
+import type { CourseTwinRecordedShot } from "./course-twin-virtual-round";
+
 export type CourseTwinRoundClientDocument = {
+  playShots?: CourseTwinRecordedShot[];
   id: string;
   courseId: string;
   sessionId: string | null;

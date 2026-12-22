@@ -133,17 +133,15 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("selectedClub.probabilities.water");
   });
 
-  it("supports deterministic My Bag virtual shots without claiming perfect outcomes", () => {
+  it("uses a saved swing for My Bag play without claiming perfect outcomes", () => {
     expect(sceneSource).toContain('active={mode === "play"}');
     expect(sceneSource).toContain("buildCourseTwinVirtualShot({");
     expect(sceneSource).toContain("if (!virtualSimulation.penalty) setVirtualStart");
     expect(sceneSource).toContain("if (!liveSimulation.penalty) setLiveStart");
     expect(sceneSource).toContain("Virtual round · My Bag");
-    expect(sceneSource).toContain(
-      "Recent shots for this club do not contain spin axis, so only a subtle curve is inferred from its latest 30-day left/right pattern.",
-    );
+    expect(sceneSource).toContain("drawCourseTwinShot(");
+    expect(sceneSource).toContain("formatSavedSwing(shot.sampled)");
     expect(sceneSource).toContain("formatVirtualShape(shot.sampled.spinAxisDeg)");
-    expect(sceneSource).toContain('"Dispersion inferred"');
     expect(sceneSource).toContain("buildCourseTwinAutomaticGreenCompletion");
     expect(sceneSource).toContain("<RoundAutoPuttStatus");
     expect(sceneSource).toContain("Green reached · automatic putt-out");
@@ -166,8 +164,8 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("Shot type");
     expect(sceneSource).toContain('if (kind === "half") return "Half shot"');
     expect(sceneSource).toContain("requestedShotKind: virtualShotKind");
-    expect(sceneSource).toContain("Carry is scaled to this");
-    expect(sceneSource).toContain("The mapped landing");
+    expect(sceneSource).toContain("swing will be scaled for");
+    expect(sceneSource).toContain("The landing surface controls bounce and roll");
     expect(sceneSource).toContain("virtualCompletedTracers");
     expect(sceneSource).toContain("completedTracers={");
     expect(sceneSource).toContain('mode === "replay"');
@@ -394,10 +392,10 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).not.toContain("<Card");
   });
 
-  it("keeps the mobile Play tray compact without hiding modelled provenance", () => {
+  it("keeps the mobile Play tray compact without hiding shot provenance", () => {
     expect(sceneSource).toContain("mobileStyles.compactPlayTray");
     expect(sceneSource).toContain("mobileStyles.compactShotToolbar");
-    expect(sceneSource).toContain("data-course-twin-modelled-label");
+    expect(sceneSource).toContain("data-course-twin-shot-label");
     expect(mobileStylesSource).toContain(".compactPlayTray,");
     expect(mobileStylesSource).toContain(".compactShotToolbar {");
     expect(mobileStylesSource).toContain(".compactAimRange {");
