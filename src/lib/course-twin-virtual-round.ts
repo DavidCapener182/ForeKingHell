@@ -9,6 +9,45 @@ import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
 
 export type CourseTwinVirtualShotKind = "full" | "half" | "chip" | "pitch" | "bunker-splash";
 
+export type CourseTwinRecordedShot = {
+  id: string;
+  clubId: string;
+  kind: CourseTwinVirtualShotKind;
+  shotAt: string;
+  shotNumber: number | null;
+  carryYd: number;
+  sideYd: number;
+  totalYd: number | null;
+  apexFt: number | null;
+  ballSpeedMph: number | null;
+  clubSpeedMph: number | null;
+  launchAngleDeg: number | null;
+  launchDirectionDeg: number | null;
+  spinRateRpm: number | null;
+  spinAxisDeg: number | null;
+};
+
+/** Keep the club ID (including model/loft) and every measurement on one row. */
+export function courseTwinShotPool(
+  shots: readonly CourseTwinRecordedShot[],
+  clubId: string | undefined,
+  kind: CourseTwinVirtualShotKind,
+) {
+  const clubShots = shots.filter((row) => row.clubId === clubId);
+  const exact = clubShots.filter((row) => row.kind === kind);
+  return exact.length || kind === "full" ? exact : clubShots.filter((row) => row.kind === "full");
+}
+
+export function drawCourseTwinShot(
+  pool: readonly CourseTwinRecordedShot[],
+  previousId?: string,
+  random: () => number = Math.random,
+) {
+  const choices =
+    pool.length > 1 && previousId ? pool.filter((row) => row.id !== previousId) : pool;
+  return choices.length ? choices[Math.floor(random() * choices.length)] : null;
+}
+
 export type CourseTwinVirtualShot = {
   clubId: string;
   shot: CourseTwinReplayShot;
@@ -19,16 +58,18 @@ export type CourseTwinVirtualShot = {
     aimOffsetYd: number;
     aimDirectionDeg: number;
     ballSpeedMph: number | null;
-    launchAngleDeg: number;
+    launchAngleDeg: number | null;
+    clubSpeedMph: number | null;
     spinRateRpm: number | null;
-    spinAxisDeg: number;
-    shapeBias: "straight-weighted";
-    shapeSource: "measured-spin-axis" | "inferred-from-dispersion";
+    spinAxisDeg: number | null;
+    recordedAt: string;
+    recordedNumber: number | null;
+    scaled: boolean;
     shotKind: CourseTwinVirtualShotKind;
     lieSurface: CourseTwinSurface;
     landingSurface: CourseTwinSurface | null;
   };
-  provenance: "sampled-from-measured-bag";
+  provenance: "recorded-shot" | "scaled-shot";
 };
 
 export function courseTwinVirtualShotKind(
@@ -78,7 +119,7 @@ export function courseTwinVirtualClubOptions(clubs: CourseTwinStrategyClub[], re
 }
 
 export function buildCourseTwinVirtualShot({
-  courseId,
+  recording,
   hole,
   start,
   club,
@@ -89,7 +130,7 @@ export function buildCourseTwinVirtualShot({
   surfaceAt,
   requestedShotKind,
 }: {
-  courseId: string;
+  recording: CourseTwinRecordedShot;
   hole: CourseTwinHole;
   start: CourseTwinPoint;
   club: CourseTwinStrategyClub;
@@ -117,96 +158,41 @@ export function buildCourseTwinVirtualShot({
     -courseTwinAimLimitDeg(shotKind),
     courseTwinAimLimitDeg(shotKind),
   );
-  const random = seededRandom(
-    hashString(
-      shotKind === "full"
-        ? `${courseId}:${hole.holeNumber}:${club.clubId}:${shotNumber}`
-        : `${courseId}:${hole.holeNumber}:${club.clubId}:${shotNumber}:${lieSurface}`,
-    ),
-  );
-  const direction = courseTwinAimDirection(start, hole.green, effectiveAimDirectionDeg);
-  let shortGame: ReturnType<typeof sampleShortGameShot> | null = null;
-  let sampledSpinAxis: ReturnType<typeof sampleSpinAxis>;
-  let carryYd: number;
-  let sideYd: number;
-  let fullShotTotalYd = 0;
-  let ballSpeedMph: number | null;
-  let launchAngleDeg: number;
-  let spinRateRpm: number | null;
-  let spinAxisDeg: number;
-  let apexFt: number;
-
-  if (shotKind === "full") {
-    carryYd = clamp(
-      club.shotModel.carryMedianYd + gaussian(random) * club.shotModel.carryStdDevYd,
-      2,
-      360,
-    );
-    sideYd = clamp(
-      club.shotModel.sideMeanYd +
-        effectiveAimOffsetYd +
-        gaussian(random) * club.shotModel.sideStdDevYd,
-      -90,
-      90,
-    );
-    const fullShotRollYd = Math.max(
-      0,
-      (club.shotModel.totalMedianYd ?? club.shotModel.carryMedianYd) - club.shotModel.carryMedianYd,
-    );
-    fullShotTotalYd = clamp(carryYd + fullShotRollYd, carryYd, 390);
-    ballSpeedMph = sampleOptional(
-      random,
-      club.shotModel.ballSpeedMeanMph,
-      club.shotModel.ballSpeedStdDevMph,
-      8,
-      240,
-    );
-    launchAngleDeg =
-      sampleOptional(
-        random,
-        club.shotModel.launchMeanDeg ?? fallbackLaunchAngle(club.clubType),
-        club.shotModel.launchStdDevDeg,
-        1,
-        55,
-      ) ?? fallbackLaunchAngle(club.clubType);
-    spinRateRpm = sampleOptional(
-      random,
-      club.shotModel.spinMeanRpm,
-      club.shotModel.spinStdDevRpm,
-      100,
-      12_000,
-    );
-    sampledSpinAxis = sampleSpinAxis(random, club);
-    spinAxisDeg = sampledSpinAxis.value;
-    apexFt = clamp(carryYd * 0.45, 3, 120);
-  } else {
-    sampledSpinAxis = sampleSpinAxis(random, club);
-    shortGame = sampleShortGameShot({
-      remainingYd,
-      lieSurface,
-      shotKind,
-      club,
-      aimOffsetYd: effectiveAimOffsetYd,
-      sampledSpinAxisDeg: sampledSpinAxis.value,
-      random,
-    });
-    carryYd = shortGame.carryYd;
-    sideYd = shortGame.sideYd;
-    ballSpeedMph = shortGame.ballSpeedMph;
-    launchAngleDeg = shortGame.launchAngleDeg;
-    spinRateRpm = shortGame.spinRateRpm;
-    spinAxisDeg = shortGame.spinAxisDeg;
-    apexFt = shortGame.apexFt;
+  if (
+    recording.clubId !== club.clubId ||
+    (recording.kind !== shotKind && recording.kind !== "full")
+  ) {
+    throw new Error("Choose a saved swing for this club and shot type.");
   }
-
+  if (!shotKindOptions.length) throw new Error("Take relief before playing another shot.");
+  const direction = courseTwinAimDirection(start, hole.green, effectiveAimDirectionDeg);
+  // A recorded chip or pitch is replayed as struck. Only an absent short
+  // stroke may use a scaled full swing, explicitly labelled in the controls.
+  const scaled =
+    shotKind !== "full" && recording.kind !== shotKind
+      ? scaleShortGameShot({ remainingYd, lieSurface, shotKind, club, recording })
+      : null;
+  const strike = scaled ?? recording;
+  const { carryYd, ballSpeedMph, launchAngleDeg, spinRateRpm, spinAxisDeg, apexFt } = strike;
+  const sideYd = strike.sideYd + effectiveAimOffsetYd;
   const carryEnd = shotEnd(start, direction, carryYd, sideYd);
-  const carryDirection = directionToTarget(start, carryEnd);
-  const launchDirectionDeg = signedDirectionAngleDeg(carryDirection, direction);
   const landingSurface = surfaceAt?.(carryEnd[0], carryEnd[2]) ?? null;
-  const totalYd = shortGame
-    ? shortGameTotalYd(shortGame, landingSurface ?? "green")
-    : fullShotTotalYd;
+  const totalYd = scaled
+    ? shortGameTotalYd(scaled, landingSurface ?? "green")
+    : (recording.totalYd ?? carryYd);
   const totalEnd = shotEnd(start, direction, totalYd, sideYd);
+  const metric = (value: number | null, derived = false): CourseTwinEvidenceValue => ({
+    value,
+    provenance: value === null ? "unavailable" : scaled || derived ? "derived" : "measured",
+  });
+  // The recorded direction uses the monitor's target line. A scaled stroke
+  // expresses it relative to the new carry chord, as expected by replay.
+  const launchDirectionDeg =
+    scaled && recording.launchDirectionDeg !== null
+      ? (recording.launchDirectionDeg -
+          (Math.atan2(recording.sideYd, recording.carryYd) * 180) / Math.PI) *
+        scaled.shapeScale
+      : recording.launchDirectionDeg;
 
   return {
     clubId: club.clubId,
@@ -220,15 +206,15 @@ export function buildCourseTwinVirtualShot({
       totalEnd,
       trajectory: [],
       metrics: {
-        carryYd: derivedEvidence(carryYd),
-        totalYd: derivedEvidence(totalYd),
-        sideCarryYd: derivedEvidence(sideYd),
-        apexFt: derivedEvidence(apexFt),
-        ballSpeedMph: derivedEvidence(ballSpeedMph),
-        launchAngleDeg: derivedEvidence(launchAngleDeg),
-        launchDirectionDeg: derivedEvidence(launchDirectionDeg),
-        spinRate: derivedEvidence(spinRateRpm),
-        spinAxis: derivedEvidence(spinAxisDeg),
+        carryYd: metric(carryYd),
+        totalYd: metric(scaled ? totalYd : recording.totalYd),
+        sideCarryYd: metric(sideYd, effectiveAimOffsetYd !== 0),
+        apexFt: metric(apexFt),
+        ballSpeedMph: metric(ballSpeedMph),
+        launchAngleDeg: metric(launchAngleDeg),
+        launchDirectionDeg: metric(launchDirectionDeg),
+        spinRate: metric(spinRateRpm),
+        spinAxis: metric(spinAxisDeg),
       },
       placementProvenance: "derived",
       trajectoryProvenance: "reconstructed",
@@ -244,13 +230,15 @@ export function buildCourseTwinVirtualShot({
       launchAngleDeg,
       spinRateRpm,
       spinAxisDeg,
-      shapeBias: "straight-weighted",
-      shapeSource: sampledSpinAxis.source,
+      clubSpeedMph: scaled ? null : recording.clubSpeedMph,
+      recordedAt: recording.shotAt,
+      recordedNumber: recording.shotNumber,
+      scaled: Boolean(scaled),
       shotKind,
       lieSurface,
       landingSurface,
     },
-    provenance: "sampled-from-measured-bag",
+    provenance: scaled ? "scaled-shot" : "recorded-shot",
   };
 }
 
@@ -288,34 +276,22 @@ export function courseTwinAimDirectionDegToPoint(
   );
 }
 
-function sampleShortGameShot({
+function scaleShortGameShot({
   remainingYd,
   lieSurface,
   shotKind,
   club,
-  aimOffsetYd,
-  sampledSpinAxisDeg,
-  random,
+  recording,
 }: {
   remainingYd: number;
   lieSurface: CourseTwinSurface;
   shotKind: Exclude<CourseTwinVirtualShotKind, "full">;
   club: CourseTwinStrategyClub;
-  aimOffsetYd: number;
-  sampledSpinAxisDeg: number;
-  random: () => number;
+  recording: CourseTwinRecordedShot;
 }) {
-  const strikeVariation =
-    lieSurface === "bunker"
-      ? 0.09
-      : lieSurface === "rough" || lieSurface === "trees"
-        ? 0.07
-        : 0.045;
-  const idealTotalYd = clamp(
-    remainingYd * (1 + gaussian(random) * strikeVariation),
-    remainingYd * 0.72,
-    remainingYd * 1.18,
-  );
+  // Preserve this strike's relative distance error and lateral miss.
+  const ratio = recording.carryYd / Math.max(1, club.shotModel.carryMedianYd);
+  const idealTotalYd = remainingYd * clamp(ratio, 0.65, 1.3);
   // Pick a landing spot for the stroke. A chip runs out for much of the
   // distance. A lofted pitch or splash typically releases just a few yards.
   // These are aim assumptions. The impact model determines the finish.
@@ -331,26 +307,20 @@ function sampleShortGameShot({
     idealTotalYd * (shotKind === "chip" ? 0.4 : shotKind === "bunker-splash" ? 0.84 : 0.68),
     idealTotalYd - releaseYd,
   );
-  const dispersionScale = clamp(
-    remainingYd / Math.max(1, club.shotModel.carryMedianYd),
-    0.05,
-    0.55,
-  );
-  const sideSpreadYd = Math.max(0.55, club.shotModel.sideStdDevYd * dispersionScale * 0.55);
-  const sideLimitYd = Math.max(2, Math.min(10, remainingYd * 0.32));
-  const sideYd = clamp(
-    club.shotModel.sideMeanYd * dispersionScale + aimOffsetYd + gaussian(random) * sideSpreadYd,
-    -sideLimitYd,
-    sideLimitYd,
-  );
+  const sideYd = (recording.sideYd * carryYd) / recording.carryYd;
+  const shapeScale = shotKind === "half" ? 0.48 : 0.32;
+  const launchOffset =
+    recording.launchAngleDeg === null || club.shotModel.launchMeanDeg === null
+      ? 0
+      : recording.launchAngleDeg - club.shotModel.launchMeanDeg;
   const launchAngleDeg =
     shotKind === "bunker-splash"
-      ? clamp(48 + gaussian(random) * 3, 40, 56)
+      ? clamp(48 + launchOffset, 40, 56)
       : shotKind === "half"
-        ? clamp(30 + gaussian(random) * 2.5, 23, 38)
+        ? clamp(30 + launchOffset, 23, 38)
         : shotKind === "pitch"
-          ? clamp(34 + gaussian(random) * 2.5, 27, 42)
-          : clamp(21 + gaussian(random) * 2, 15, 28);
+          ? clamp(34 + launchOffset, 27, 42)
+          : clamp(21 + launchOffset, 15, 28);
   // Estimate speed from carry and loft, with a small drag allowance.
   // Spin must fall with strike speed on delicate shots. A constant full
   // wedge spin on a five-yard bunker splash would zip back past the player.
@@ -363,7 +333,11 @@ function sampleShortGameShot({
     shotKind === "chip"
       ? Math.min(3250, 1220 + carryYd * 116)
       : Math.min(7900, Math.sqrt(carryYd) * spinScale);
-  const spinRateRpm = Math.round(normalSpin * clamp(1 + gaussian(random) * 0.09, 0.75, 1.25));
+  const relativeSpin =
+    recording.spinRateRpm !== null && club.shotModel.spinMeanRpm
+      ? recording.spinRateRpm / club.shotModel.spinMeanRpm
+      : 1;
+  const spinRateRpm = Math.round(normalSpin * clamp(relativeSpin, 0.75, 1.25));
   const apexFt =
     shotKind === "bunker-splash"
       ? clamp(carryYd * 0.9, 7, 32)
@@ -380,13 +354,15 @@ function sampleShortGameShot({
     ballSpeedMph,
     launchAngleDeg,
     spinRateRpm,
-    spinAxisDeg: clamp(sampledSpinAxisDeg * (shotKind === "half" ? 0.48 : 0.32), -8, 8),
+    shapeScale,
+    spinAxisDeg:
+      recording.spinAxisDeg === null ? null : clamp(recording.spinAxisDeg * shapeScale, -8, 8),
     apexFt,
   };
 }
 
 function shortGameTotalYd(
-  sample: ReturnType<typeof sampleShortGameShot>,
+  sample: ReturnType<typeof scaleShortGameShot>,
   landingSurface: CourseTwinSurface,
 ) {
   const rolloutRetention: Record<CourseTwinSurface, number> = {
@@ -418,33 +394,6 @@ function isScoringClub(clubType: string) {
   );
 }
 
-function sampleSpinAxis(random: () => number, club: CourseTwinStrategyClub) {
-  const source =
-    club.shotModel.spinAxisMeanDeg !== null
-      ? ("measured-spin-axis" as const)
-      : ("inferred-from-dispersion" as const);
-  if (club.clubType.toLowerCase().includes("putter")) return { value: 0, source };
-  const carry = Math.max(40, club.shotModel.carryMedianYd);
-  if (club.shotModel.spinAxisMeanDeg === null) {
-    const inferredMean = clamp((-club.shotModel.sideMeanYd / carry) * 60, -3.5, 3.5);
-    const inferredSpread = clamp((club.shotModel.sideStdDevYd / carry) * 45, 0.5, 2);
-    const inferred = clamp(inferredMean * 0.7 + gaussian(random) * inferredSpread * 0.25, -4, 4);
-    return { value: Math.abs(inferred) < 0.35 ? 0 : inferred, source };
-  }
-
-  const mean = club.shotModel.spinAxisMeanDeg;
-  const spread = Math.max(0.5, club.shotModel.spinAxisStdDevDeg ?? 0.5);
-  const centralShape = random() < 0.8;
-  const historicalSample = gaussian(random);
-  const sampled = centralShape
-    ? mean * 0.65 + historicalSample * spread * 0.45
-    : mean + historicalSample * spread * 0.9;
-  const bounded = clamp(sampled, -18, 18);
-  if (Math.abs(bounded) >= 1.25) return { value: bounded, source };
-  const direction = Math.sign(bounded || mean || (random() < 0.5 ? -1 : 1));
-  return { value: direction * 1.25, source };
-}
-
 function directionToTarget(start: CourseTwinPoint, target: CourseTwinPoint) {
   const x = target[0] - start[0];
   const z = target[2] - start[2];
@@ -469,53 +418,6 @@ function shotEnd(
     0,
     start[2] + direction.z * distanceM + direction.x * sideM,
   ];
-}
-
-function sampleOptional(
-  random: () => number,
-  mean: number | null,
-  standardDeviation: number | null,
-  minimum: number,
-  maximum: number,
-) {
-  if (mean === null) return null;
-  return clamp(mean + gaussian(random) * (standardDeviation ?? 0), minimum, maximum);
-}
-
-function derivedEvidence(value: number | null): CourseTwinEvidenceValue {
-  return { value, provenance: value === null ? "unavailable" : "derived" };
-}
-
-function fallbackLaunchAngle(clubType: string) {
-  const club = clubType.toLowerCase();
-  if (club.includes("driver")) return 12;
-  if (club.includes("wood") || club.includes("hybrid")) return 14;
-  if (club.includes("wedge") || club.includes("sw") || club.includes("pw")) return 28;
-  if (club.includes("putter")) return 2;
-  return 18;
-}
-
-function gaussian(random: () => number) {
-  const first = Math.max(Number.EPSILON, random());
-  const second = random();
-  return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
-}
-
-function hashString(value: string) {
-  let hash = 2_166_136_261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16_777_619);
-  }
-  return hash >>> 0;
-}
-
-function seededRandom(seed: number) {
-  let state = seed || 1;
-  return () => {
-    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
-    return state / 4_294_967_296;
-  };
 }
 
 function clamp(value: number, minimum: number, maximum: number) {

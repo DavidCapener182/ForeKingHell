@@ -207,6 +207,9 @@ import type {
 } from "@/lib/course-twin-strategy";
 import {
   buildCourseTwinVirtualShot,
+  courseTwinShotPool,
+  drawCourseTwinShot,
+  type CourseTwinRecordedShot,
   courseTwinAimDirection,
   courseTwinAimDirectionDegToPoint,
   courseTwinAimLimitDeg,
@@ -396,11 +399,14 @@ function roundShotPayloadToReplayShot(
     metrics: {
       carryYd: roundShotEvidence(shot.metrics.carryYd, shot.source),
       totalYd: roundShotEvidence(shot.metrics.totalYd, shot.source),
-      sideCarryYd: roundShotEvidence(null, shot.source),
-      apexFt: roundShotEvidence(null, shot.source),
+      sideCarryYd: roundShotEvidence(shot.metrics.recordedFlight?.sideCarryYd ?? null, "measured"),
+      apexFt: roundShotEvidence(shot.metrics.recordedFlight?.apexFt ?? null, "measured"),
       ballSpeedMph: roundShotEvidence(shot.metrics.ballSpeedMph, shot.source),
       launchAngleDeg: roundShotEvidence(shot.metrics.launchAngleDeg, shot.source),
-      launchDirectionDeg: roundShotEvidence(shot.metrics.launchDirectionDeg, shot.source),
+      launchDirectionDeg: roundShotEvidence(
+        shot.metrics.launchDirectionDeg,
+        shot.metrics.recordedFlight ? "measured" : shot.source,
+      ),
       spinRate: roundShotEvidence(shot.metrics.spinRate, shot.source),
       spinAxis: roundShotEvidence(shot.metrics.spinAxis, shot.source),
     },
@@ -628,6 +634,8 @@ export function CourseTwinScene({
     manifest.holes.length === 9 ? 9 : 18,
   );
   const [roundStartingHole, setRoundStartingHole] = useState<1 | 10>(1);
+  const [recordings, setRecordings] = useState<CourseTwinRecordedShot[]>([]);
+  const previousDraw = useRef(new Map<string, string>());
   const [activeRound, setActiveRound] = useState<CourseTwinRoundClientDocument | null>(null);
   // Resuming a round and advancing to the next tee don't go through the mode dock.
   // Derive the default from the current shot and viewport, while respecting an explicit close.
@@ -1181,6 +1189,15 @@ export function CourseTwinScene({
           virtualLieSurface,
           virtualStrategyClub?.clubType,
         );
+  const shotPool = useMemo(
+    () => courseTwinShotPool(recordings, virtualStrategyClub?.clubId, virtualShotKind),
+    [recordings, virtualStrategyClub?.clubId, virtualShotKind],
+  );
+  const shotSource = !shotPool.length
+    ? "unavailable"
+    : shotPool[0].kind === virtualShotKind
+      ? "saved"
+      : "scaled";
   const virtualAimDirection = courseTwinAimDirection(
     virtualStart,
     selectedHole.green,
@@ -1440,6 +1457,7 @@ export function CourseTwinScene({
       clientEventId: virtualRoundEventId,
       payload: buildRoundShotPayload({
         shot: virtualShot.shot,
+        clubSpeedMph: virtualShot.sampled.clubSpeedMph,
         simulation: virtualSimulation,
         clubId: virtualShot.clubId,
         source: "modelled",
@@ -2250,6 +2268,8 @@ export function CourseTwinScene({
         }
         activeRoundRef.current = round;
         setActiveRound(round);
+        setRecordings(round.playShots ?? []);
+        previousDraw.current.clear();
         setRoundRules(round.rulesJson);
         setRoundHoleCount(round.holeCount === 9 ? 9 : 18);
         setRoundStartingHole(round.startingHole === 10 ? 10 : 1);
@@ -2337,6 +2357,8 @@ export function CourseTwinScene({
       });
       activeRoundRef.current = round;
       setActiveRound(round);
+      setRecordings(round.playShots ?? []);
+      previousDraw.current.clear();
       submittedRoundEventsRef.current.clear();
       failedFinishRef.current = null;
       if (roundMode === "play") setHudPanel("auto");
@@ -2635,13 +2657,19 @@ export function CourseTwinScene({
       restorePersistedRoundHole(activeRound);
       return;
     }
+    const recording = drawCourseTwinShot(
+      shotPool,
+      previousDraw.current.get(virtualStrategyClub.clubId),
+    );
+    if (!recording) return;
+    previousDraw.current.set(virtualStrategyClub.clubId, recording.id);
     setHudPanel("auto");
     setVirtualRoundEventId(crypto.randomUUID());
     setFollowing(null);
     setSlowLanding(false);
     setVirtualShot(
       buildCourseTwinVirtualShot({
-        courseId: manifest.course.id,
+        recording,
         hole: selectedHole,
         start: virtualStart,
         club: virtualStrategyClub,
@@ -2823,9 +2851,11 @@ export function CourseTwinScene({
         return `Putt ${virtualPuttNumber} · ${puttDistanceFt < 10 ? puttDistanceFt.toFixed(1) : puttDistanceFt.toFixed(0)} ft · Modelled`;
       }
       if (virtualShot) {
-        return `${virtualShot.shot.clubType} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · Modelled`;
+        return `${virtualShot.sampled.scaled ? "Scaled · " : ""}${shortClubName(virtualShot.shot.clubType)} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · ${formatSavedSwing(virtualShot.sampled)}`;
       }
-      return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · Modelled`;
+      if (strategyState.status === "ready" && shotSource === "unavailable")
+        return "No saved swing · Choose another club";
+      return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · ${shotSource === "scaled" ? "Scaled swing" : "Saved swing"}`;
     }
     if (mode === "replay")
       return selectedShot ? "Measured launch · reconstructed flight" : "Round replay";
@@ -2958,6 +2988,7 @@ export function CourseTwinScene({
             state={strategyState}
             selectedClub={virtualStrategyClub}
             availableClubs={virtualClubOptions}
+            shotSource={shotSource}
             shotKind={virtualShotKind}
             shotKindOptions={virtualShotKindOptions}
             onShotKindChange={(kind) => {
@@ -3098,7 +3129,7 @@ export function CourseTwinScene({
         ? puttingFrom || virtualPuttReplay
           ? mobileHoleStatus
           : virtualShot
-            ? `${formatVirtualShotKind(virtualShot.sampled.shotKind)} · modelled result`
+            ? `${virtualShot.sampled.scaled ? "Scaled from" : "Saved shot"} · ${formatSavedSwing(virtualShot.sampled)}`
             : `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${formatMobileAim(virtualAimDirectionDeg)}`
         : mode !== "strategy"
           ? mobileHoleStatus
@@ -3685,6 +3716,7 @@ export function CourseTwinScene({
                           hole={selectedHole}
                           selectedClub={virtualStrategyClub}
                           availableClubs={virtualClubOptions}
+                          shotSource={shotSource}
                           lieSurface={virtualLieSurface}
                           shotKind={virtualShotKind}
                           shotKindOptions={virtualShotKindOptions}
@@ -4703,9 +4735,7 @@ function MobileCourseTwinChrome({
 
       <div data-course-twin-action-tray className={mobileStyles.actionTray}>
         <p className={mobileStyles.holeMeta} aria-live="polite">
-          <span data-course-twin-modelled-label={statusText.includes("Modelled") || undefined}>
-            {statusText}
-          </span>
+          <span data-course-twin-shot-label>{statusText}</span>
         </p>
         {children}
       </div>
@@ -4999,7 +5029,7 @@ function RoundPlaybackControls({
           ? "Measured launch · reconstructed flight and mapped placement"
           : putt
             ? "Modelled break. The outcome is not measured."
-            : "Modelled from recent measured shots."}
+            : "Landing and roll are simulated."}
       </p>
     </div>
   );
@@ -5202,6 +5232,7 @@ function MobileVirtualRoundControls({
   state,
   selectedClub,
   availableClubs,
+  shotSource,
   shotKind,
   shotKindOptions,
   onShotKindChange,
@@ -5218,6 +5249,7 @@ function MobileVirtualRoundControls({
   state: StrategyLoadState;
   selectedClub: CourseTwinStrategyClub | null;
   availableClubs: CourseTwinStrategyClub[];
+  shotSource: "saved" | "scaled" | "unavailable";
   shotKind: CourseTwinVirtualShotKind;
   shotKindOptions: CourseTwinVirtualShotKind[];
   onShotKindChange: (kind: CourseTwinVirtualShotKind) => void;
@@ -5235,8 +5267,8 @@ function MobileVirtualRoundControls({
     return (
       <MobileSummaryTray
         title={state.status === "error" ? "My Bag unavailable" : "Loading My Bag"}
-        detail={state.error ?? "Preparing measured club distributions."}
-        evidence="Virtual shots are modelled from measured bag evidence."
+        detail={state.error ?? "Loading your saved swings."}
+        evidence="Play draws from your saved swings."
         actionLabel="Details"
         onAction={onOpenDetails}
       />
@@ -5279,7 +5311,7 @@ function MobileVirtualRoundControls({
         <button
           type="button"
           className={cn(mobileStyles.primaryAction, mobileStyles.compactPlayAction)}
-          disabled={sync === "saving"}
+          disabled={sync !== "ready" || shotSource === "unavailable"}
           onClick={onPlay}
           aria-label={`Play ${selectedClub.clubType}`}
         >
@@ -5289,7 +5321,11 @@ function MobileVirtualRoundControls({
       <p className="sr-only">
         Shot {shotNumber}. {strokes} {strokes === 1 ? "stroke" : "strokes"}.{" "}
         {remainingYd.toFixed(0)}
-        yards to the pin. Modelled from recent measured shots; not a guaranteed result.
+        yards to the pin.{" "}
+        {shotSource === "scaled"
+          ? "Scaled from one saved full swing."
+          : "Random saved swing for this club."}{" "}
+        Landing and roll are simulated.
       </p>
     </div>
   );
@@ -8773,6 +8809,7 @@ function VirtualRoundControls({
   hole,
   selectedClub,
   availableClubs,
+  shotSource,
   lieSurface,
   shotKind,
   shotKindOptions,
@@ -8799,6 +8836,7 @@ function VirtualRoundControls({
   hole: CourseTwinHole;
   selectedClub: CourseTwinStrategyClub | null;
   availableClubs: CourseTwinStrategyClub[];
+  shotSource: "saved" | "scaled" | "unavailable";
   lieSurface: CourseTwinSurface;
   shotKind: CourseTwinVirtualShotKind;
   shotKindOptions: CourseTwinVirtualShotKind[];
@@ -8827,9 +8865,7 @@ function VirtualRoundControls({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200/60">
           Virtual round · My Bag
         </p>
-        <p className="mt-3 text-sm leading-6 text-emerald-100/60">
-          Loading your measured club distributions…
-        </p>
+        <p className="mt-3 text-sm leading-6 text-emerald-100/60">Loading your saved swings…</p>
       </div>
     );
   }
@@ -8905,9 +8941,12 @@ function VirtualRoundControls({
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <ReplayFact label="Club" value={shot.shot.clubType} />
             <ReplayFact label="Shot" value={formatVirtualShotKind(shot.sampled.shotKind)} />
-            <ReplayFact label="Sampled" value={`${shot.sampled.carryYd.toFixed(0)} yd carry`} />
             <ReplayFact
-              label="Started"
+              label={shot.sampled.scaled ? "Scaled" : "Recorded"}
+              value={`${shot.sampled.carryYd.toFixed(0)} yd carry`}
+            />
+            <ReplayFact
+              label="Aim"
               value={
                 Math.abs(shot.sampled.aimDirectionDeg) < 0.05
                   ? "Target line"
@@ -8918,12 +8957,8 @@ function VirtualRoundControls({
             />
             <ReplayFact label="Shape" value={formatVirtualShape(shot.sampled.spinAxisDeg)} />
             <ReplayFact
-              label="Shape source"
-              value={
-                shot.sampled.shapeSource === "measured-spin-axis"
-                  ? "Measured axis"
-                  : "Dispersion inferred"
-              }
+              label={shot.sampled.scaled ? "Scaled from" : "Saved shot"}
+              value={formatSavedSwing(shot.sampled)}
             />
             <ReplayFact
               label={simulation.penalty ? "Penalty" : "Lie"}
@@ -8999,14 +9034,14 @@ function VirtualRoundControls({
             selected={shotKind}
             onSelect={onShotKindChange}
           />
-          {shortGameActive ? (
+          {shotSource === "scaled" ? (
             <div className="mt-3 rounded-lg border border-sky-200/20 bg-sky-100/5 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-100/80">
                 {formatVirtualShotKind(shotKind)} · {formatSurface(lieSurface)}
               </p>
               <p className="mt-1 text-xs leading-5 text-sky-50/65">
-                Carry is scaled to this {remainingYd.toFixed(0)} yd leave. The mapped landing
-                surface controls bounce and rollout.
+                No saved {formatVirtualShotKind(shotKind).toLowerCase()} for this club. A saved full
+                swing will be scaled for {remainingYd.toFixed(0)} yd.
               </p>
             </div>
           ) : null}
@@ -9093,7 +9128,7 @@ function VirtualRoundControls({
           <Button
             type="button"
             className={mobileStyles.playShot}
-            disabled={sync === "saving"}
+            disabled={sync !== "ready" || shotSource === "unavailable"}
             onClick={onPlay}
             aria-label={`Play ${selectedClub.clubType}`}
           >
@@ -9102,12 +9137,11 @@ function VirtualRoundControls({
               : `Play ${selectedClub.clubType}`}
           </Button>
           <p className="mt-3 text-xs leading-5 text-amber-100/70">
-            {shortGameActive
-              ? "Short-game strike variation is modelled from the selected scoring club and current lie."
-              : selectedClub.shotModel.spinAxisMeanDeg !== null
-                ? "Each shot samples this club's latest 30 days of full-shot evidence, including measured spin axis."
-                : "Recent shots for this club do not contain spin axis, so only a subtle curve is inferred from its latest 30-day left/right pattern."}{" "}
-            This remains a model, not a guaranteed result.
+            {shotSource === "unavailable"
+              ? "No saved swing with carry and direction for this club. Choose another club."
+              : shotSource === "scaled"
+                ? "The landing surface controls bounce and roll."
+                : "A random saved swing sets the carry and shape. Course conditions affect the result."}
           </p>
         </>
       )}
@@ -9503,7 +9537,17 @@ function formatPenalty(penalty: NonNullable<CourseTwinReplaySimulation["penalty"
   return penalty === "water" ? "Water" : "Out of bounds";
 }
 
-function formatVirtualShape(spinAxisDeg: number) {
+const savedSwingDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/London",
+});
+function formatSavedSwing(sample: CourseTwinVirtualShot["sampled"]) {
+  const date = savedSwingDate.format(new Date(sample.recordedAt));
+  return sample.recordedNumber === null ? date : date + " #" + sample.recordedNumber;
+}
+function formatVirtualShape(spinAxisDeg: number | null) {
+  if (spinAxisDeg === null) return "Axis unavailable";
   const magnitude = Math.abs(spinAxisDeg);
   if (magnitude < 0.1) return "Straight";
   const strength = magnitude < 4 ? "Soft" : magnitude < 9 ? "Shaped" : "Strong";
@@ -9543,6 +9587,7 @@ function courseTwinWindVector(rules: CourseTwinRoundRules) {
 
 function buildRoundShotPayload({
   shot,
+  clubSpeedMph = null,
   simulation,
   clubId,
   source,
@@ -9553,6 +9598,7 @@ function buildRoundShotPayload({
   clubId: string;
   source: CourseTwinShotEventPayload["source"];
   ledgerHoleNumber: number;
+  clubSpeedMph?: number | null;
 }): CourseTwinShotEventPayload {
   return {
     holeNumber: ledgerHoleNumber,
@@ -9564,10 +9610,23 @@ function buildRoundShotPayload({
     carryEnd: [simulation.carryPosition.x, simulation.carryPosition.y, simulation.carryPosition.z],
     totalEnd: [simulation.finalPosition.x, simulation.finalPosition.y, simulation.finalPosition.z],
     metrics: {
-      carryYd: simulation.carryDistanceM / 0.9144,
+      carryYd:
+        source === "modelled" && shot.metrics.carryYd.value !== null
+          ? shot.metrics.carryYd.value
+          : simulation.carryDistanceM / 0.9144,
+      ...(source === "modelled" &&
+      shot.metrics.sideCarryYd.provenance === "measured" &&
+      shot.metrics.sideCarryYd.value !== null
+        ? {
+            recordedFlight: {
+              sideCarryYd: shot.metrics.sideCarryYd.value,
+              apexFt: shot.metrics.apexFt.value,
+            },
+          }
+        : {}),
       totalYd: simulation.totalDistanceM / 0.9144,
       ballSpeedMph: shot.metrics.ballSpeedMph.value,
-      clubSpeedMph: null,
+      clubSpeedMph,
       launchAngleDeg: shot.metrics.launchAngleDeg.value,
       launchDirectionDeg: shot.metrics.launchDirectionDeg?.value ?? null,
       spinRate: shot.metrics.spinRate.value,

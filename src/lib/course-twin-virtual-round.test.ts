@@ -5,6 +5,9 @@ import type { CourseTwinHole, CourseTwinPoint } from "@/lib/course-twin-contract
 import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
 import {
   buildCourseTwinVirtualShot,
+  drawCourseTwinShot,
+  courseTwinShotPool,
+  type CourseTwinRecordedShot,
   courseTwinAimDirectionDegToPoint,
   courseTwinVirtualClubOptions,
   courseTwinVirtualShotKind,
@@ -83,38 +86,97 @@ const gapWedge: CourseTwinStrategyClub = {
   },
 };
 
-describe("Course Twin virtual round", () => {
-  it("samples the golfer's measured bag deterministically", () => {
-    const input = {
-      courseId: "bootle",
-      hole,
-      start: hole.tee,
-      club,
-      aimOffsetYd: 0,
-      shotNumber: 1,
-    };
-    const first = buildCourseTwinVirtualShot(input);
-    const second = buildCourseTwinVirtualShot(input);
+const driverSwing: CourseTwinRecordedShot = {
+  id: "d1",
+  clubId: club.clubId,
+  kind: "full",
+  shotNumber: 27,
+  shotAt: "2026-11-30T09:30:00Z",
+  carryYd: 217.5,
+  totalYd: 234,
+  sideYd: -12,
+  apexFt: 89.3,
+  ballSpeedMph: 139,
+  clubSpeedMph: 104,
+  launchAngleDeg: 14.1,
+  launchDirectionDeg: 2.4,
+  spinRateRpm: 3107,
+  spinAxisDeg: -13.5,
+};
+const wedgeSwing: CourseTwinRecordedShot = {
+  ...driverSwing,
+  id: "w1",
+  clubId: gapWedge.clubId,
+  carryYd: 94,
+  totalYd: 98,
+  sideYd: 1.1,
+  spinAxisDeg: 1.6,
+  spinRateRpm: 7700,
+  launchAngleDeg: 30,
+  launchDirectionDeg: 0.5,
+  ballSpeedMph: 80,
+};
 
-    expect(first).toEqual(second);
-    expect(first.provenance).toBe("sampled-from-measured-bag");
-    expect(first.shot.metrics.carryYd.provenance).toBe("derived");
-    expect(first.sampled.carryYd).toBeGreaterThan(190);
-    expect(first.sampled.carryYd).toBeLessThan(260);
-    expect(first.sampled.totalYd).toBeGreaterThanOrEqual(first.sampled.carryYd);
-    expect(first.sampled.spinAxisDeg).not.toBe(0);
-    expect(Math.abs(first.sampled.spinAxisDeg)).toBeLessThanOrEqual(18);
-    expect(first.sampled.shapeBias).toBe("straight-weighted");
-    expect(first.sampled.shapeSource).toBe("measured-spin-axis");
-    expect(first.shot.metrics.spinAxis).toEqual({
-      value: first.sampled.spinAxisDeg,
-      provenance: "derived",
-    });
+describe("Course Twin virtual round", () => {
+  it("draws one intact swing for the selected club and avoids an immediate repeat", () => {
+    const right = {
+      ...driverSwing,
+      id: "d2",
+      carryYd: 206.2,
+      sideYd: 15.2,
+      launchAngleDeg: 11,
+      spinAxisDeg: 21,
+    };
+    const bag = [driverSwing, wedgeSwing, right];
+    const eligible = courseTwinShotPool(bag, club.clubId, "full");
+    expect(eligible).toEqual([driverSwing, right]);
+    expect(drawCourseTwinShot(eligible, undefined, () => 0)).toBe(driverSwing);
+    expect(drawCourseTwinShot(eligible, undefined, () => 0.97)).toBe(right);
+    expect(drawCourseTwinShot(eligible, right.id)).toBe(driverSwing);
+    expect(drawCourseTwinShot([right], right.id)).toBe(right);
+    expect(drawCourseTwinShot(courseTwinShotPool(bag, "other-club", "full"))).toBeNull();
+    const input = { hole, start: hole.tee, club, aimOffsetYd: 0, shotNumber: 1 };
+    expect(() => buildCourseTwinVirtualShot({ ...input, recording: wedgeSwing })).toThrow(/club/);
+    for (const recording of eligible) {
+      const result = buildCourseTwinVirtualShot({ ...input, recording });
+      expect(result).toEqual(buildCourseTwinVirtualShot({ ...input, recording }));
+      expect(result.provenance).toBe("recorded-shot");
+      expect(result.sampled).toMatchObject({
+        scaled: false,
+        recordedAt: recording.shotAt,
+        recordedNumber: 27,
+        carryYd: recording.carryYd,
+        sideYd: recording.sideYd,
+        spinAxisDeg: recording.spinAxisDeg,
+        ballSpeedMph: 139,
+        clubSpeedMph: 104,
+      });
+      for (const [metric, value] of Object.entries({
+        carryYd: recording.carryYd,
+        sideCarryYd: recording.sideYd,
+        totalYd: 234,
+        ballSpeedMph: 139,
+        apexFt: 89.3,
+        launchAngleDeg: recording.launchAngleDeg,
+        launchDirectionDeg: 2.4,
+        spinRate: 3107,
+        spinAxis: recording.spinAxisDeg,
+      }))
+        expect(result.shot.metrics).toHaveProperty(metric, { value, provenance: "measured" });
+      const sim = simulateCourseTwinReplayShot(
+        result.shot,
+        { groundHeight: () => 0, surfaceAt: () => "fairway" },
+        { simulateRunout: true },
+      );
+      expect(sim.carryPosition.x / 0.9144).toBeCloseTo(recording.carryYd);
+      expect(sim.carryPosition.z / 0.9144).toBeCloseTo(recording.sideYd);
+      expect(sim.apexM / 0.3048).toBeCloseTo(89.3, 0);
+    }
   });
 
   it("moves the same deterministic sample when the golfer changes aim", () => {
     const left = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: driverSwing,
       hole,
       start: hole.tee,
       club,
@@ -122,7 +184,7 @@ describe("Course Twin virtual round", () => {
       shotNumber: 2,
     });
     const right = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: driverSwing,
       hole,
       start: hole.tee,
       club,
@@ -137,7 +199,7 @@ describe("Course Twin virtual round", () => {
 
   it("rotates the start line without changing the sampled strike", () => {
     const left = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: driverSwing,
       hole,
       start: hole.tee,
       club,
@@ -146,7 +208,7 @@ describe("Course Twin virtual round", () => {
       shotNumber: 7,
     });
     const right = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: driverSwing,
       hole,
       start: hole.tee,
       club,
@@ -174,62 +236,74 @@ describe("Course Twin virtual round", () => {
     expect(courseTwinAimDirectionDegToPoint(hole.tee, hole.green, [1, 0, 100], "chip")).toBe(20);
   });
 
-  it("keeps visible curve while weighting a sequence toward straighter shapes", () => {
-    const shapedClub: CourseTwinStrategyClub = {
-      ...club,
-      shotModel: {
-        ...club.shotModel,
-        spinAxisMeanDeg: 10,
-        spinAxisStdDevDeg: 6,
-      },
+  it("keeps missing launch data unavailable and preserves the recorded miss", () => {
+    const recording = {
+      ...driverSwing,
+      launchAngleDeg: null,
+      launchDirectionDeg: null,
+      apexFt: null,
+      spinRateRpm: null,
+      spinAxisDeg: null,
+      totalYd: null,
     };
-    const axes = Array.from({ length: 40 }, (_, index) =>
-      buildCourseTwinVirtualShot({
-        courseId: "bootle",
-        hole,
-        start: hole.tee,
-        club: shapedClub,
-        aimOffsetYd: 0,
-        shotNumber: index + 1,
-      }),
-    ).map((result) => result.sampled.spinAxisDeg);
-
-    expect(axes.every((axis) => Math.abs(axis) >= 0.75)).toBe(true);
-    expect(axes.some((axis) => Math.abs(axis) >= 6)).toBe(true);
-    expect(axes.reduce((total, axis) => total + Math.abs(axis), 0) / axes.length).toBeLessThan(10);
+    const result = buildCourseTwinVirtualShot({
+      recording,
+      hole,
+      start: hole.tee,
+      club,
+      aimOffsetYd: 0,
+      shotNumber: 1,
+    });
+    expect(result.shot.carryEnd[2]).toBeCloseTo(-12 * 0.9144);
+    for (const key of [
+      "launchAngleDeg",
+      "launchDirectionDeg",
+      "spinRate",
+      "spinAxis",
+      "apexFt",
+      "totalYd",
+    ]) {
+      expect(result.shot.metrics).toHaveProperty(key, { value: null, provenance: "unavailable" });
+    }
   });
 
-  it("keeps dispersion-inferred curve subtle when recent shots have no measured spin axis", () => {
-    const inferredClub: CourseTwinStrategyClub = {
-      ...club,
-      shotModel: {
-        ...club.shotModel,
-        sideMeanYd: 5.25,
-        sideStdDevYd: 21.23,
-        spinAxisMeanDeg: null,
-        spinAxisStdDevDeg: null,
-      },
+  it("uses a saved short swing as struck or visibly scales one full swing from that club", () => {
+    const saved = {
+      ...wedgeSwing,
+      id: "chip",
+      kind: "chip" as const,
+      carryYd: 9,
+      totalYd: 19,
+      apexFt: 1.8,
     };
-    const inferred = Array.from({ length: 40 }, (_, index) =>
-      buildCourseTwinVirtualShot({
-        courseId: "aintree",
-        hole,
-        start: hole.tee,
-        club: inferredClub,
-        aimOffsetYd: 0,
-        shotNumber: index + 1,
-      }),
+    const input = {
+      hole,
+      start: [311, 0, 0] as CourseTwinPoint,
+      club: gapWedge,
+      aimOffsetYd: 0,
+      shotNumber: 3,
+    };
+    const pool = courseTwinShotPool([driverSwing, wedgeSwing, saved], gapWedge.clubId, "chip");
+    expect(pool).toEqual([saved]);
+    const direct = buildCourseTwinVirtualShot({ ...input, recording: pool[0] });
+    expect(direct.sampled).toMatchObject({ carryYd: 9, totalYd: 19, sideYd: 1.1, scaled: false });
+    expect(courseTwinShotPool([saved], gapWedge.clubId, "full")).toEqual([]);
+    const fallback = courseTwinShotPool([driverSwing, wedgeSwing], gapWedge.clubId, "chip");
+    expect(fallback).toEqual([wedgeSwing]);
+    const derived = buildCourseTwinVirtualShot({ ...input, recording: fallback[0] });
+    expect(derived.sampled.scaled).toBe(true);
+    expect(derived.sampled.sideYd / derived.sampled.carryYd).toBeCloseTo(
+      wedgeSwing.sideYd / wedgeSwing.carryYd,
     );
-
-    expect(inferred.every((shot) => shot.sampled.shapeSource === "inferred-from-dispersion")).toBe(
-      true,
-    );
-    expect(inferred.every((shot) => Math.abs(shot.sampled.spinAxisDeg) <= 4)).toBe(true);
+    expect(derived.shot.metrics.carryYd.provenance).toBe("derived");
+    expect(() =>
+      buildCourseTwinVirtualShot({ ...input, recording: wedgeSwing, lieSurface: "water" }),
+    ).toThrow(/relief/);
   });
 
   it("turns a twenty-yard rough leave into a scaled chip rather than a full wedge", () => {
     const chip = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [311, 0, 0],
       club: gapWedge,
@@ -253,7 +327,7 @@ describe("Course Twin virtual round", () => {
 
   it("reduces rollout when the same chip lands in rough instead of on the green", () => {
     const input = {
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [311, 0, 0] as CourseTwinPoint,
       club: gapWedge,
@@ -280,7 +354,7 @@ describe("Course Twin virtual round", () => {
     for (const yards of [5, 10, 20, 30]) {
       for (const kind of ["bunker-splash", "chip", "pitch"] as const) {
         const result = buildCourseTwinVirtualShot({
-          courseId: "bootle",
+          recording: wedgeSwing,
           hole,
           club: gapWedge,
           shotNumber: 3,
@@ -305,7 +379,7 @@ describe("Course Twin virtual round", () => {
 
   it("uses a high soft splash from a short bunker lie", () => {
     const splash = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [311, 0, 0],
       club: gapWedge,
@@ -335,7 +409,7 @@ describe("Course Twin virtual round", () => {
 
   it("uses a controlled half wedge by default inside one hundred yards", () => {
     const halfWedge = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [251, 0, 0],
       club: gapWedge,
@@ -382,7 +456,7 @@ describe("Course Twin virtual round", () => {
 
   it("keeps a controlled half shot available when a wedge is selected just beyond 100 yards", () => {
     const controlledWedge = buildCourseTwinVirtualShot({
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [236, 0, 0],
       club: gapWedge,
@@ -400,7 +474,7 @@ describe("Course Twin virtual round", () => {
 
   it("honours the selected short-shot button without accepting an invalid choice", () => {
     const input = {
-      courseId: "bootle",
+      recording: wedgeSwing,
       hole,
       start: [251, 0, 0] as CourseTwinPoint,
       club: gapWedge,

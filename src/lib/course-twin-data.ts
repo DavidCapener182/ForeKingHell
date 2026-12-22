@@ -31,6 +31,7 @@ import {
   COURSE_TWIN_SHAPE_LOOKBACK_DAYS,
   selectCourseTwinRecentShots,
 } from "@/lib/course-twin-recent-shots";
+import type { CourseTwinRecordedShot } from "./course-twin-virtual-round";
 import type { CourseTwinBagProfile } from "@/lib/course-twin-strategy";
 import { withCourseTwinWater } from "./course-twin-water-data";
 import { loadActiveCourseTwinManifest } from "@/lib/course-twin-package-store";
@@ -406,6 +407,102 @@ export async function getCourseTwinReplay({
     },
     shots: shotRows,
   });
+}
+
+/** Fetch a bounded random sample once on round start/resume. No history window,
+ * no replay of synthetic rounds and no network request when the player hits. */
+export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwinRecordedShot[]> {
+  const db = getDb();
+  const ranked = db
+    .select({
+      id: shots.id,
+      clubId: shots.clubId,
+      shotNumber: shots.shotNumber,
+      shotAt: shots.shotAt,
+      shotCategory: shots.shotCategory,
+      qualityTag: shots.qualityTag,
+      reviewStatus: shots.reviewStatus,
+      carryYd: shots.carryYd,
+      totalYd: shots.totalYd,
+      sideCarryYd: shots.sideCarryYd,
+      apexFt: shots.apexFt,
+      ballSpeedMph: shots.ballSpeedMph,
+      clubSpeedMph: shots.clubSpeedMph,
+      launchAngleDeg: shots.launchAngleDeg,
+      launchDirectionDeg: shots.launchDirectionDeg,
+      spinRate: shots.spinRate,
+      spinAxis: shots.spinAxis,
+      draw: sql<number>`row_number() over (partition by ${shots.clubId}, ${shots.shotCategory} order by random())`.as(
+        "draw",
+      ),
+    })
+    .from(shots)
+    .innerJoin(
+      clubs,
+      and(eq(clubs.id, shots.clubId), eq(clubs.userId, userId), eq(clubs.active, true)),
+    )
+    .innerJoin(sessions, and(eq(sessions.id, shots.sessionId), eq(sessions.userId, userId)))
+    .where(
+      and(
+        eq(shots.userId, userId),
+        shotEvidenceSqlPredicate(),
+        inArray(shots.shotCategory, [
+          "full",
+          "tee",
+          "approach",
+          "half",
+          "partial",
+          "pitch",
+          "chip",
+          "bunker",
+          "bunker-splash",
+        ]),
+        sql`${shots.carryYd} > 0 and ${shots.carryYd} <= 550 and abs(${shots.sideCarryYd}) <= 200`,
+        sql`${directionalMetricSql(shots.sideCarryYd).sql} is not null`,
+        sql`lower(trim(coalesce(${shots.qualityTag},''))) not in ('modelled','modeled','synthetic','estimated')`,
+        sql`${shots.clubDataEstType} is distinct from 'course_twin_modelled'`,
+        sql`(${sessions.source} <> 'course_twin_live' or ${shots.qualityTag} = 'measured')`,
+      ),
+    )
+    .as("eligible");
+  const rows = await db
+    .select()
+    .from(ranked)
+    .where(sql`${ranked.draw} <= 24`);
+  return rows.flatMap((row) => {
+    if (!isShotEvidenceEligible(row) || row.carryYd == null || row.sideCarryYd == null) return [];
+    const kind =
+      row.shotCategory === "bunker" || row.shotCategory === "bunker-splash"
+        ? "bunker-splash"
+        : row.shotCategory === "partial" || row.shotCategory === "half"
+          ? "half"
+          : row.shotCategory === "pitch" || row.shotCategory === "chip"
+            ? row.shotCategory
+            : "full";
+    return [
+      {
+        id: row.id,
+        clubId: row.clubId,
+        shotNumber: row.shotNumber,
+        shotAt: row.shotAt.toISOString(),
+        kind,
+        carryYd: row.carryYd,
+        sideYd: row.sideCarryYd,
+        totalYd: reading(row.totalYd, 0, 700),
+        apexFt: reading(row.apexFt, 0, 330),
+        ballSpeedMph: reading(row.ballSpeedMph, 0, 260),
+        clubSpeedMph: reading(row.clubSpeedMph, 0, 180),
+        launchAngleDeg: reading(row.launchAngleDeg, -20, 80),
+        launchDirectionDeg: reading(row.launchDirectionDeg, -90, 90),
+        spinRateRpm: reading(row.spinRate, 0, 20000),
+        spinAxisDeg: reading(row.spinAxis, -180, 180),
+      },
+    ];
+  });
+}
+
+function reading(value: number | null, min: number, max: number) {
+  return value !== null && value >= min && value <= max ? value : null;
 }
 
 export async function getCourseTwinBagProfiles(userId: string): Promise<CourseTwinBagProfile[]> {

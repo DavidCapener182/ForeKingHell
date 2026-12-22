@@ -44,6 +44,8 @@ export type CourseTwinShotEventPayload = {
   metrics: {
     carryYd: number;
     totalYd: number;
+    /** The original aim and apex for an imported swing played on a different course. */
+    recordedFlight?: { sideCarryYd: number; apexFt: number | null };
     ballSpeedMph: number | null;
     clubSpeedMph: number | null;
     launchAngleDeg: number | null;
@@ -439,6 +441,15 @@ function parseShotPayload(value: Record<string, unknown>): CourseTwinShotEventPa
   if (!start || !carryEnd || !totalEnd || !isRecord(value.metrics) || !isRecord(value.result)) {
     return null;
   }
+  let recordedFlight: CourseTwinShotEventPayload["metrics"]["recordedFlight"];
+  if (value.metrics.recordedFlight !== undefined) {
+    const flight = value.metrics.recordedFlight;
+    if (!isRecord(flight) || value.source !== "modelled") return null;
+    const sideCarryYd = finiteInRange(flight.sideCarryYd, -200, 200);
+    const apexFt = nullableFinite(flight.apexFt, 0, 330);
+    if (sideCarryYd === null || apexFt === undefined) return null;
+    recordedFlight = { sideCarryYd, apexFt };
+  }
   const carryYd = finiteInRange(value.metrics.carryYd, 0, 600);
   const totalYd = finiteInRange(value.metrics.totalYd, 0, 700);
   const ballSpeedMph = nullableFinite(value.metrics.ballSpeedMph, 0, 260);
@@ -480,6 +491,7 @@ function parseShotPayload(value: Record<string, unknown>): CourseTwinShotEventPa
     metrics: {
       carryYd,
       totalYd,
+      ...(recordedFlight ? { recordedFlight } : {}),
       ballSpeedMph: ballSpeedMph as number | null,
       clubSpeedMph: clubSpeedMph as number | null,
       launchAngleDeg: launchAngleDeg as number | null,
