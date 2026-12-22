@@ -37,13 +37,10 @@ export function drapeCourseTwinSimulation(
     const floor = ground(p.x, p.z);
     const gap = Math.max(0, p.y - floor - BALL_RADIUS_M);
     const visible = visibleGround(p.x, p.z);
-    return {
-      ...p,
-      y: Math.max(
-        visible + BALL_RADIUS_M,
-        visible + gap + BALL_RADIUS_M + (floor - visible) * ease(gap / 2),
-      ),
-    };
+    // Fade just the terrain difference. Rebuilding the full height from
+    // clearance can introduce rounding drift even above the two-metre fade.
+    const offset = (visible - floor) * (1 - ease(gap / 2));
+    return { ...p, y: Math.max(visible + BALL_RADIUS_M, p.y + offset) };
   }
   return {
     ...simulation,

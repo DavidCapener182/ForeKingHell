@@ -88,6 +88,17 @@ describe("shot-following camera", () => {
     expect(screen(shot, start, phone)).toEqual(landing);
   });
 
+  it("keeps airborne coordinates exact when the turf correction has faded out", () => {
+    const shot = strike();
+    const position = { x: 2, y: 24, z: 0 };
+    const display = drapeCourseTwinSimulation(
+      { ...shot, frames: [{ ...shot.frames[0], position }] },
+      ground,
+      (x, z) => ground(x, z) + 0.18,
+    );
+    expect(display.frames[0].position).toEqual(position);
+  });
+
   it("corrects visible turf contact without moving the recorded lie or flattening the hop", () => {
     const shot = strike();
     const rendered = (x: number, z: number) => ground(x, z) + 0.18;
