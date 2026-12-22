@@ -13,12 +13,18 @@ const views = {
 export function TodayPanelNav({
   params,
   selected,
+  companion = false,
 }: {
   params: Record<string, string | string[] | undefined>;
   selected: TodayPanel;
+  companion?: boolean;
 }) {
   return (
-    <nav aria-label="Practice views" className={styles.nav}>
+    <nav
+      aria-label="Practice views"
+      className={styles.nav}
+      data-companion-tabs={companion || undefined}
+    >
       {(Object.keys(views) as TodayPanel[]).map((panel) => {
         const { icon: Icon, detail } = views[panel];
         return (

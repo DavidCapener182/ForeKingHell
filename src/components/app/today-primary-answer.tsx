@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import type { FlightProfile } from "@/lib/shot-flight";
 import { TodayPracticePhoto } from "./today-practice-photo";
-import { ArrowRight, RefreshCw, Target, ChevronRight, ClipboardCheck } from "lucide-react";
+import { ArrowRight, RefreshCw, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import styles from "./mobile-companion.module.css";
 import { listOfflineActions, type OfflineActionRecord } from "@/lib/offline-queue";
@@ -141,58 +141,55 @@ export function TodayPrimaryAnswer({
             : "Today's focus"
         }
       >
-        <div className="-mx-[var(--mobile-space-large)] -mt-[var(--mobile-space-large)] grid">
-          <TodayPracticePhoto flight={isReview ? flight : null} />
-        </div>
-        <div className={styles.focusHeading}>
+        <TodayPracticePhoto flight={isReview ? flight : null} />
+        <div className={styles.focusBody}>
           <p className={styles.focusEyebrow}>
             {isRecommendation ? "For your next session" : serverState.eyebrow}
           </p>
-          <span className={styles.focusIcon}>
-            {isReview ? (
-              <ClipboardCheck className="size-5" aria-hidden />
-            ) : (
-              <Target className="size-5" aria-hidden />
-            )}
-          </span>
-        </div>
-        <div>
           <h2 className={styles.focusTitle}>
-            {compact && reason === "Mixed session"
-              ? reviewContext !== "today"
-                ? "Mixed results in this practice"
-                : "Mixed results today"
-              : title}
+            {compact && reason === "Mixed session" ? (
+              reviewContext !== "today" ? (
+                "Mixed results in this practice"
+              ) : (
+                "Mixed results today"
+              )
+            ) : compact && reason.length < 84 ? (
+              <>
+                <span className="sr-only">{title}. </span>
+                {reason}
+              </>
+            ) : (
+              title
+            )}
           </h2>
-          {!compact || reason !== "Mixed session" ? (
-            <p className={styles.focusReason}>{reason}</p>
-          ) : null}
-        </div>
-        <Link href={serverState.href} className={styles.focusAction} data-today-primary-action>
-          {isRecommendation && duration ? `Build ${duration} practice` : serverState.action}
-          <ArrowRight className="size-4" aria-hidden />
-        </Link>
-        <button
-          id="today-evidence"
-          className={styles.focusEvidence}
-          onClick={() => setEvidenceOpen(true)}
-          ref={evidenceTrigger}
-          aria-label={evidenceTitle}
-        >
-          <span>
-            <strong>
-              {compact ? (evidence ?? "View practice evidence") : evidence}
+          {!compact || reason.length >= 84 ? <p className={styles.focusReason}>{reason}</p> : null}
+          <button
+            type="button"
+            id="today-evidence"
+            className={styles.focusEvidence}
+            onClick={() => setEvidenceOpen(true)}
+            ref={evidenceTrigger}
+            aria-label={evidenceTitle}
+            aria-haspopup="dialog"
+          >
+            <span>
+              {evidence ?? "View practice evidence"}
               {isRecommendation ? ` · ${serverState.status} confidence` : ""}
-            </strong>
-            {evidenceDate ? (
-              <span>
-                {reviewContext === "selected" ? "Selected practice" : "Latest practice"} ·{" "}
-                {evidenceDate}
-              </span>
-            ) : null}
-          </span>
-          <ChevronRight className="size-5 shrink-0" aria-hidden />
-        </button>
+              {evidenceDate && !isReview ? (
+                <span>
+                  {" "}
+                  · {reviewContext === "selected" ? "Selected practice" : "Latest practice"} ·{" "}
+                  {evidenceDate}
+                </span>
+              ) : null}
+            </span>
+            <ChevronRight className="size-4 shrink-0" aria-hidden />
+          </button>
+          <Link href={serverState.href} className={styles.focusAction} data-today-primary-action>
+            {isRecommendation && duration ? `Build ${duration} practice` : serverState.action}
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
       </section>
 
       {evidenceVisited ? (

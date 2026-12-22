@@ -1,3 +1,5 @@
+import { ShotSummary } from "./shot-summary";
+import styles from "./today-companion.module.css";
 import { isRoundSessionType } from "@/lib/round-sessions";
 import { TodayPanelNav } from "@/components/app/today-panel-nav";
 import { selectedTodayPanel, todayPanelHref } from "@/lib/today-panels";
@@ -30,7 +32,7 @@ import { MobileSection } from "@/components/app/mobile-screen";
 import { MobileGroupedList, MobileListRow } from "@/components/app/mobile-primitives";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ArrowUpRight, ShieldAlert } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ShieldAlert } from "lucide-react";
 
 import { LazyMobileShotPatternCharts as MobileShotPatternCharts } from "@/components/app/lazy-mobile-shot-pattern-charts";
 import { TodayPrimaryAnswer } from "@/components/app/today-primary-answer";
@@ -96,7 +98,7 @@ export default async function TodayCompanionPage({
       club: clubParam,
       scope: sessionParam && sessionParam !== "all" ? "session" : "day",
       practiceOnly: false,
-      includeClubProgress: panel === "patterns" || panel === "home",
+      includeClubProgress: panel === "patterns",
     }).catch(() => null),
   ]);
   const recommendation = buildTodayRecommendation(context);
@@ -117,6 +119,14 @@ export default async function TodayCompanionPage({
     : latestData && latestData.dateKey !== practiceDateKey(now)
       ? "latest"
       : "today";
+  const evidenceDate = latestData
+    ? new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Europe/London",
+      }).format(new Date(`${latestData.dateKey}T12:00:00Z`))
+    : undefined;
   const review = buildMobileTodayReview(
     latestData,
     now,
@@ -155,11 +165,12 @@ export default async function TodayCompanionPage({
     panel === "home" && !review ? project(latestData?.comparisonShots ?? []) : [];
 
   const change = buildMobileTodayChange(latestData);
+  const needsShotDetails = panel === "patterns" || panel === "analysis";
   const [shotDetails, clubOptions, progressHistory] = await Promise.all([
-    panel !== "trends" && latestShots.length
+    needsShotDetails && latestShots.length
       ? getTodayShotDetailRows({ userId, shotIds: latestShots.map((shot) => shot.id) })
       : Promise.resolve([]),
-    panel === "trends"
+    !needsShotDetails
       ? []
       : getDb()
           .select({
@@ -191,12 +202,21 @@ export default async function TodayCompanionPage({
   return (
     <PageShell>
       <MobileAppShell className="gap-6" data-today-companion>
-        <MobileTodayGreeting initialNow={now.toISOString()} />
-        <Button asChild variant="outline" className="min-h-11 w-fit">
-          <Link href="/practice" data-next-practice>
-            Next practice <ArrowUpRight className="size-4" aria-hidden />
-          </Link>
-        </Button>
+        <TodayPanelNav params={params} selected={panel} companion />
+        {panel !== "home" || (review && nextAction.action !== "Continue round") ? (
+          <h1 className="sr-only" data-mobile-route-label>
+            Home
+          </h1>
+        ) : (
+          <>
+            <MobileTodayGreeting initialNow={now.toISOString()} />
+            <Button asChild variant="outline" className="min-h-11 w-fit">
+              <Link href="/practice" data-next-practice>
+                Next practice <ArrowUpRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+          </>
+        )}
         {panel === "home" ? (
           <>
             {activeRound ? (
@@ -236,16 +256,7 @@ export default async function TodayCompanionPage({
               compact={Boolean(review)}
               accountId={userId}
               serverState={mainState}
-              evidenceDate={
-                latestData
-                  ? new Intl.DateTimeFormat("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      timeZone: "Europe/London",
-                    }).format(new Date(`${latestData.dateKey}T12:00:00Z`))
-                  : undefined
-              }
+              evidenceDate={evidenceDate}
               evidenceContent={
                 <div className="grid gap-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -302,20 +313,19 @@ export default async function TodayCompanionPage({
             />
 
             {review && nextAction.action !== "Continue round" ? (
-              <Link
-                href={nextAction.href}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3"
-              >
+              <Link href={nextAction.href} className={styles.next}>
                 <span>
-                  <span className="block text-xs text-muted-foreground">Next practice</span>
-                  <strong className="text-base">{nextAction.title}</strong>
+                  <Target aria-hidden size={21} />
                 </span>
-                <Target aria-hidden className="size-5 shrink-0 text-primary" />
+                <span>
+                  <small>Next practice</small>
+                  <strong>{nextAction.title.replace(/^Practise /, "")}</strong>
+                </span>
+                <ChevronRight aria-hidden size={20} />
               </Link>
             ) : null}
           </>
         ) : null}
-        <TodayPanelNav params={params} selected={panel} />
         {panel === "trends" ? (
           <>
             <TodayClubTrendsPanel
@@ -366,13 +376,24 @@ export default async function TodayCompanionPage({
             ) : null}
           </>
         ) : null}
-        {panel === "patterns" || panel === "home" ? (
+        {panel === "home" ? (
+          <ShotSummary
+            points={evidencePatternPoints}
+            href={todayPanelHref(params, "patterns") + "&chart=dispersion"}
+          />
+        ) : null}
+        {panel === "patterns" ? (
           <section id="today-shot-patterns" className="grid scroll-mt-20 gap-3">
-            <h2 className="text-xl font-semibold">Dispersion &amp; ball flight</h2>
+            <div className={styles.flightHeading}>
+              <h2>Dispersion &amp; ball flight</h2>
+              {evidenceDate && latestShots.length ? <span>{evidenceDate}</span> : null}
+            </div>
             {evidencePatternPoints.length ? (
               <MobileShotPatternCharts
                 points={evidencePatternPoints}
-                chartFirst={panel === "patterns"}
+                key={params.chart === "dispersion" ? "dispersion" : "flight"}
+                chartFirst
+                startWithDispersion={params.chart === "dispersion"}
                 defaultToAllClubs
                 defaultToAllShots
                 details={shotDetails}
@@ -381,24 +402,22 @@ export default async function TodayCompanionPage({
             ) : (
               <p>No measured shot coordinates in this selection.</p>
             )}
-            <ClubProgressPanel
-              clubs={(latestData?.clubProgress ?? []).map((progress) => ({
-                id: progress.clubType,
-                label: formatCompanionClubType(progress.clubType),
-                comparison: progress.form,
-                configuration: progress.configuration,
-              }))}
-            />
-            {panel === "patterns" ? (
-              <BestShotsEntry />
-            ) : (
-              <Link
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-primary"
-                href={todayPanelHref(params, "patterns")}
-              >
-                More shot details and club records
-              </Link>
-            )}
+            {latestData?.clubProgress?.length ? (
+              <details className="rounded-2xl bg-card px-4 py-2">
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                  Club comparison and history
+                </summary>
+                <ClubProgressPanel
+                  clubs={(latestData?.clubProgress ?? []).map((progress) => ({
+                    id: progress.clubType,
+                    label: formatCompanionClubType(progress.clubType),
+                    comparison: progress.form,
+                    configuration: progress.configuration,
+                  }))}
+                />
+              </details>
+            ) : null}
+            <BestShotsEntry />
           </section>
         ) : null}
         {panel === "analysis" ? (
@@ -571,6 +590,11 @@ export default async function TodayCompanionPage({
             }}
           />
         ) : null}
+        {panel !== "home" && (
+          <Link href="/practice" className={styles.plannerLink}>
+            Next practice <ArrowUpRight size={17} aria-hidden />
+          </Link>
+        )}
         {panel === "home" && recent.length ? (
           <MobileSection title="Recent">
             <MobileGroupedList>
