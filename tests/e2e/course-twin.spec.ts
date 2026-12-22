@@ -582,7 +582,7 @@ test.describe("Course Twin", () => {
       }
 
       const playMode = modeDock.getByRole("radio", { name: "Play", exact: true });
-      await playMode.click();
+      if ((await playMode.getAttribute("aria-checked")) !== "true") await playMode.click();
       await expect(playMode).toHaveAttribute("aria-checked", "true");
       await expect(actionTray).toBeVisible();
       await expect(
@@ -617,8 +617,16 @@ test.describe("Course Twin", () => {
       }
 
       if (viewport.width === 390) {
-        await details.click();
         const shotControls = page.locator("[data-course-twin-shot-controls]");
+        await playMode.click();
+        await expect(shotControls).toBeVisible();
+        await expect(shotControls.getByRole("button", { name: /^Play / }).first()).toBeInViewport({
+          ratio: 1,
+        });
+        await page.keyboard.press("Escape");
+        await expect(shotControls).toBeHidden();
+        await expect(playMode).toBeFocused();
+        await details.click();
         await expect(shotControls).toBeVisible();
         await expect(page.getByRole("dialog")).toBeVisible();
         const closeDetails = page.getByRole("button", { name: "Close analysis controls" });
@@ -655,7 +663,12 @@ test.describe("Course Twin", () => {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
     });
-    await expectPageReady(page, /Aintree Golf Centre/i);
+    // The resumed round opens a modal. The underlying page is deliberately inert.
+    const resumedPanel = page.getByRole("dialog", { name: "Shot controls" });
+    await expect(resumedPanel).toBeVisible({ timeout: 30_000 });
+    await expect(resumedPanel.getByRole("button", { name: /^Play / }).first()).toBeInViewport({
+      ratio: 1,
+    });
     await expect(page.locator("[data-desktop-workbench-hydrated]")).toHaveAttribute(
       "data-desktop-workbench-hydrated",
       "true",
@@ -813,6 +826,18 @@ test.describe("Course Twin", () => {
     const resumed = await readRoundLedger(page);
     expect(resumed.id).toBe(round.id);
     expect(resumed.version).toBe(round.version);
+    const panel = page.locator("[data-course-twin-shot-controls]");
+    const takeShot = panel.getByRole("button", { name: /^Play / }).first();
+    await expect(takeShot).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await panel.getByRole("button", { name: "Close analysis controls" }).click();
+    const open = page.getByRole("button", { name: "Open shot controls" });
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await page.getByRole("radio", { name: "Play", exact: true }).click();
+    await expect(takeShot).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await open.click();
+    await expect(takeShot).toBeInViewport({ ratio: 1 });
+    expect((await readRoundLedger(page)).version).toBe(round.version);
 
     const invalidResult = await page.request.post(`/api/course-twins/rounds/${resumed.id}/events`, {
       data: {
@@ -973,8 +998,13 @@ test.describe("Course Twin", () => {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
     });
-    await expectPageReady(page, /Aintree Golf Centre/i);
-    await page.getByRole("button", { name: "Open advanced controls" }).last().click();
+    await expect(page.getByRole("dialog", { name: "Shot controls" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByRole("button", { name: "Play putt" })).toBeInViewport({
+      ratio: 1,
+      timeout: 30_000,
+    });
     const puttStatus = page.getByText(/Approximate green · putt 1/i);
     await puttStatus.scrollIntoViewIfNeeded();
     await expect(puttStatus).toBeVisible({
@@ -985,6 +1015,12 @@ test.describe("Course Twin", () => {
 
     await page.getByRole("button", { name: "Play putt" }).click();
     await expect.poll(async () => (await readRoundLedger(page))?.currentHole).toBe(2);
+    await expect(
+      page
+        .locator("[data-course-twin-shot-controls]")
+        .getByRole("button", { name: /^Play (?!putt)/ })
+        .first(),
+    ).toBeInViewport({ ratio: 1, timeout: 30_000 });
 
     const persistedResponse = await page.request.get(`/api/course-twins/rounds/${round.id}`);
     expect(persistedResponse.status()).toBe(200);

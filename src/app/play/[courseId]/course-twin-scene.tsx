@@ -541,9 +541,7 @@ export function CourseTwinScene({
   const [slowLanding, setSlowLanding] = useState(false);
   const [playback, setPlayback] = useState(0);
   const [cameraCommand, setCameraCommand] = useState<CameraCommand>(null);
-  const [hudPanel, setHudPanel] = useState<HudPanel>(
-    !initialCompactViewport && mode === "play" ? "analysis" : null,
-  );
+  const [panelChoice, setHudPanel] = useState<HudPanel | "auto">("auto");
   const [isCompactViewport, setIsCompactViewport] = useState(initialCompactViewport);
   const [frame, setFrame] = useState<CourseTwinFrame | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -629,6 +627,15 @@ export function CourseTwinScene({
   );
   const [roundStartingHole, setRoundStartingHole] = useState<1 | 10>(1);
   const [activeRound, setActiveRound] = useState<CourseTwinRoundClientDocument | null>(null);
+  // Resuming a round and advancing to the next tee don't go through the mode dock.
+  // Derive the default from the current shot and viewport, while respecting an explicit close.
+  const showPlayPanel =
+    !isCompactViewport &&
+    mode === "play" &&
+    !presentation &&
+    ((!virtualShot && !virtualPuttResult) || virtualComplete);
+  const hudPanel: HudPanel =
+    panelChoice === "auto" ? (showPlayPanel ? "analysis" : null) : panelChoice;
   const [roundSync, setRoundSync] = useState<RoundSyncState>({
     status: readOnly ? "idle" : "saving",
     error: null,
@@ -702,6 +709,7 @@ export function CourseTwinScene({
   const strategyAbortRef = useRef<AbortController | null>(null);
   const bridgeClientRef = useRef<CourseTwinBridgeClient | null>(null);
   const activeRoundRef = useRef<CourseTwinRoundClientDocument | null>(null);
+  const deferredResume = useRef<string | null>(null);
   const roomStateRef = useRef(roomState);
   const submittedRoundEventsRef = useRef(new Set<string>());
   const greenCompletionsRef = useRef(new Set<string>());
@@ -746,7 +754,13 @@ export function CourseTwinScene({
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1023px)");
-    const updateCompactViewport = () => setIsCompactViewport(media.matches);
+    const updateCompactViewport = () => {
+      setIsCompactViewport(media.matches);
+      // Compact shot controls take over from the side panel on rotation.
+      if (media.matches && modeRef.current === "play") {
+        setHudPanel((panel) => (panel === "course" ? panel : "auto"));
+      }
+    };
     updateCompactViewport();
     media.addEventListener("change", updateCompactViewport);
     return () => media.removeEventListener("change", updateCompactViewport);
@@ -1019,7 +1033,7 @@ export function CourseTwinScene({
     courseTwinPlaybackMs(activeSimulation?.totalTimeS ?? 0) / (slowLanding ? 0.55 : 1);
   const watchLanding = () => {
     if (!activeSimulation || (mode !== "replay" && roundSync.status === "saving")) return;
-    setHudPanel(null);
+    setHudPanel(mode === "play" ? "auto" : null);
     setSlowLanding(true);
     setFollowing(!reducedMotion);
     setPlaybackPosition(landingReplayStart(activeSimulation));
@@ -2075,7 +2089,7 @@ export function CourseTwinScene({
     setSlowLanding(false);
     setPresentation(false);
     setHudPanel(
-      !isCompactViewport && (nextMode === "play" || nextMode === "live") ? "analysis" : null,
+      nextMode === "play" ? "auto" : !isCompactViewport && nextMode === "live" ? "analysis" : null,
     );
     setPlacingPlanTee(false);
     setPlaying(false);
@@ -2161,6 +2175,7 @@ export function CourseTwinScene({
   };
 
   const restorePersistedRoundHole = (round: CourseTwinRoundClientDocument) => {
+    deferredResume.current = null;
     const restored = courseTwinRoundHoleResumeState(round, manifest.holes);
     if (!restored) {
       setRoundSync({
@@ -2237,6 +2252,7 @@ export function CourseTwinScene({
           restorePersistedRoundHole(round);
         } else {
           // Explicit strategy/hole links take precedence; the round is ready when Play is selected.
+          deferredResume.current = round.id;
           setRoundSync({ status: "ready", error: null });
         }
       })
@@ -2262,7 +2278,9 @@ export function CourseTwinScene({
       !activeRound ||
       activeRound.status !== "in_progress" ||
       activeRound.mode !== mode ||
-      (activeRoundPhysicalHoleNumber === selectedHole.holeNumber && !rejectedWrongHoleShot)
+      (activeRoundPhysicalHoleNumber === selectedHole.holeNumber &&
+        deferredResume.current !== activeRound.id &&
+        !rejectedWrongHoleShot)
     ) {
       return;
     }
@@ -2311,7 +2329,8 @@ export function CourseTwinScene({
       setActiveRound(round);
       submittedRoundEventsRef.current.clear();
       failedFinishRef.current = null;
-      if (isCompactViewport) setHudPanel(null);
+      if (roundMode === "play") setHudPanel("auto");
+      else if (isCompactViewport) setHudPanel(null);
       setRoundSync({ status: "ready", error: null });
       setMode(roundMode);
       selectHole(startingHole);
@@ -2605,7 +2624,7 @@ export function CourseTwinScene({
       restorePersistedRoundHole(activeRound);
       return;
     }
-    setHudPanel(null);
+    setHudPanel("auto");
     setVirtualRoundEventId(crypto.randomUUID());
     setFollowing(null);
     setSlowLanding(false);
@@ -2668,7 +2687,7 @@ export function CourseTwinScene({
       },
       { groundHeight: sampleTerrain, surfaceAt: classifySurface },
     );
-    setHudPanel(null);
+    setHudPanel("auto");
     setVirtualPuttEventId(eventId);
     setFollowing(null);
     setSlowLanding(false);
@@ -2896,7 +2915,7 @@ export function CourseTwinScene({
           if (mode === "live") continueLiveShot();
           else if (virtualPuttResult) continueVirtualPutt();
           else continueVirtualShot();
-          if (!isCompactViewport) setHudPanel("analysis");
+          setHudPanel(mode === "play" ? "auto" : !isCompactViewport ? "analysis" : null);
         }}
         onRetry={retryRoundSave}
       />
@@ -3565,7 +3584,11 @@ export function CourseTwinScene({
               <div
                 data-course-twin-shot-controls
                 aria-label={mode === "replay" ? "Replay selection" : "Advanced controls"}
-                className={cn(hudPanel === "analysis" ? "block" : "hidden", "w-full px-4 pb-6")}
+                className={cn(
+                  hudPanel === "analysis" ? "block" : "hidden",
+                  "w-full px-4 pb-6",
+                  mode === "play" && "pt-3",
+                )}
               >
                 <div className="mb-1 flex items-center justify-between px-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/45">
@@ -3574,7 +3597,7 @@ export function CourseTwinScene({
                       : mode === "strategy"
                         ? "Model detail"
                         : mode === "play"
-                          ? "Round controls"
+                          ? "Shot controls"
                           : mode === "live"
                             ? "Live controls"
                             : "Course detail"}
@@ -3621,22 +3644,6 @@ export function CourseTwinScene({
                   </>
                 ) : mode === "play" ? (
                   <>
-                    <RoundSetupControls
-                      mode="play"
-                      puttingVerified={manifest.quality.grade === "A" && manifest.quality.verified}
-                      activeRound={activeRound}
-                      holes={manifest.holes}
-                      currentHoleStrokes={virtualStrokes}
-                      rules={roundRules}
-                      holeCount={roundHoleCount}
-                      startingHole={roundStartingHole}
-                      sync={roundSync}
-                      onRulesChange={setRoundRules}
-                      onHoleCountChange={setRoundHoleCount}
-                      onStartingHoleChange={setRoundStartingHole}
-                      onStart={() => void startPersistedRound("play")}
-                      onRetry={retryRoundSave}
-                    />
                     {activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
                       manualPuttingVisible && !virtualShot && virtualPuttStart ? (
                         <ManualPuttingControls
@@ -3694,6 +3701,22 @@ export function CourseTwinScene({
                         />
                       )
                     ) : null}
+                    <RoundSetupControls
+                      mode="play"
+                      puttingVerified={manifest.quality.grade === "A" && manifest.quality.verified}
+                      activeRound={activeRound}
+                      holes={manifest.holes}
+                      currentHoleStrokes={virtualStrokes}
+                      rules={roundRules}
+                      holeCount={roundHoleCount}
+                      startingHole={roundStartingHole}
+                      sync={roundSync}
+                      onRulesChange={setRoundRules}
+                      onHoleCountChange={setRoundHoleCount}
+                      onStartingHoleChange={setRoundStartingHole}
+                      onStart={() => void startPersistedRound("play")}
+                      onRetry={retryRoundSave}
+                    />
                   </>
                 ) : mode === "live" ? (
                   <>
@@ -3800,7 +3823,9 @@ export function CourseTwinScene({
               ? "Course Twin settings"
               : mode === "replay"
                 ? "Replay selection"
-                : "Advanced controls";
+                : mode === "play"
+                  ? "Shot controls"
+                  : "Advanced controls";
           const panelDescription =
             hudPanel === "course"
               ? "Choose a hole, camera or playing mode."
@@ -3840,7 +3865,9 @@ export function CourseTwinScene({
                 )}
                 style={{ colorScheme: "dark" }}
               >
-                <DrawerHeader className="text-left">
+                <DrawerHeader
+                  className={mode === "play" && hudPanel === "analysis" ? "sr-only" : "text-left"}
+                >
                   <DrawerTitle>{panelTitle}</DrawerTitle>
                   <DrawerDescription>{panelDescription}</DrawerDescription>
                 </DrawerHeader>
@@ -3859,7 +3886,11 @@ export function CourseTwinScene({
                 )}
                 style={{ colorScheme: "dark" }}
               >
-                <SheetHeader className="p-4 text-left">
+                <SheetHeader
+                  className={
+                    mode === "play" && hudPanel === "analysis" ? "sr-only" : "p-4 text-left"
+                  }
+                >
                   <SheetTitle>{panelTitle}</SheetTitle>
                   <SheetDescription>{panelDescription}</SheetDescription>
                 </SheetHeader>
@@ -4376,7 +4407,10 @@ function CourseTwinMinimalHud({
           data-course-twin-runtime-mode-dock
           type="single"
           value={primaryMode}
-          onValueChange={(value) => value && onSelectMode(value as RuntimeMode)}
+          onValueChange={(value) => {
+            if (value) onSelectMode(value as RuntimeMode);
+            else if (mode === "play") onOpenAdvanced();
+          }}
           spacing={1}
           className="pointer-events-auto rounded-full border border-white/14 bg-[#07150e]/72 p-1 shadow-lg shadow-black/15 backdrop-blur-xl"
           aria-label="Course Twin mode"
@@ -4403,11 +4437,18 @@ function CourseTwinMinimalHud({
           <button
             type="button"
             className="inline-flex h-9 items-center gap-2 rounded-full px-3 text-xs font-semibold text-white/72 transition hover:bg-white/10 hover:text-white"
-            aria-label={mode === "replay" ? "Open replay selection" : "Open advanced controls"}
+            aria-label={
+              mode === "replay"
+                ? "Open replay selection"
+                : mode === "play"
+                  ? "Open shot controls"
+                  : "Open advanced controls"
+            }
+            data-shot-trigger={mode === "play" || undefined}
             onClick={onOpenAdvanced}
           >
             {mode === "replay" ? <CirclePlay className="size-4" /> : <Radar className="size-4" />}
-            {mode === "replay" ? "Replays" : "Advanced"}
+            {mode === "replay" ? "Replays" : mode === "play" ? "Shot controls" : "Advanced"}
           </button>
           <button
             type="button"
@@ -4660,7 +4701,10 @@ function MobileCourseTwinChrome({
         className={mobileStyles.modeDock}
         type="single"
         value={modes.includes(mode) ? mode : ""}
-        onValueChange={(value) => value && onSelectMode(value as RuntimeMode)}
+        onValueChange={(value) => {
+          if (value) onSelectMode(value as RuntimeMode);
+          else if (mode === "play") onOpenDetails();
+        }}
         spacing={0.5}
         aria-label="Course Twin mode"
       >
@@ -8675,7 +8719,7 @@ function ManualPuttingControls({
           </div>
           <Button
             type="button"
-            className="mt-3 w-full"
+            className={mobileStyles.playShot}
             disabled={sync.status === "saving"}
             onClick={onPlay}
           >
@@ -9036,7 +9080,7 @@ function VirtualRoundControls({
           </div>
           <Button
             type="button"
-            className="mt-3 w-full"
+            className={mobileStyles.playShot}
             disabled={sync === "saving"}
             onClick={onPlay}
             aria-label={`Play ${selectedClub.clubType}`}
