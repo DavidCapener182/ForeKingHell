@@ -186,6 +186,31 @@
   color: white;
   background-color: #193b2e;
 }
+.controlsPanel:has(.playShot) {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+.controlsPanel .playShot,
+.stage [data-shot-trigger] {
+  color: #102217;
+  background: #e7ff79;
+  font-weight: 680;
+}
+.controlsPanel .playShot {
+  position: sticky;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 1;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 1rem;
+  border-radius: 0.875rem;
+  box-shadow:
+    0 0 0 4px #10291e,
+    0 4px 16px #001b10a8;
+}
+.controlsPanel .playShot:enabled:hover,
+.stage [data-shot-trigger]:hover {
+  background: #d2f451;
+}
 .controlsPanel button {
   min-height: 2.75rem;
 }
