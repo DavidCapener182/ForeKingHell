@@ -169,6 +169,27 @@ test.describe("public product landing", () => {
     await expect(practice.getByRole("article", { name: "Today's practice plan" })).toBeVisible();
   });
 
+  test("keeps the mobile join bar clear of the Course Twin plan", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Essential only", exact: true }).click();
+    const explore = page.getByRole("button", { name: "Explore the example plan" });
+    await explore.evaluate((button) => button.scrollIntoView({ block: "center" }));
+    const dock = page.locator("[data-mobile-cta]");
+    await expect(dock).toBeVisible();
+    await explore.click();
+    const plan = page.getByRole("dialog", { name: "Course Twin example plan" });
+    await expect(plan).toBeVisible();
+    await expect(dock).toBeHidden();
+    const status = plan.getByText("Data-saving course preview", { exact: true });
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await plan.getByRole("button", { name: "Close details" }).click();
+    await expect(plan).toBeHidden();
+    await expect(dock).toBeVisible();
+  });
+
   test("keeps the compact CTA clear of the footer at the exact breakpoint", async ({ page }) => {
     await page.setViewportSize({ width: 767, height: 900 });
     await page.goto("/");

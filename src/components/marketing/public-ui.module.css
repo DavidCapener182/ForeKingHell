@@ -157,6 +157,7 @@
     font-size: 0.8125rem;
     font-weight: 800;
   }
+  .mobileCta[aria-hidden="true"],
   :global(body):has([data-cookie-banner]) .mobileCta {
     visibility: hidden;
   }
