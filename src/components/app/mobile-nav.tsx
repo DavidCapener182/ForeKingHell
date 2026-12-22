@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useCompanionPrefetch } from "./use-companion-prefetch";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -87,6 +88,7 @@ export function MobileNav({
   // the browser keeps the public route. Use the public path for labels and tabs.
   const pathname = rawPathname.replace(/^\/companion-runtime(?=\/)/, "");
   const params = useSearchParams();
+  const prefetch = useCompanionPrefetch();
   const savedPlanId = pathname === "/practice" ? params.get("planId") : null;
   const requestedSettingsSection = pathname === "/settings" ? params.get("section") : null;
   const settingsSection = isSettingsSection(requestedSettingsSection)
@@ -480,7 +482,7 @@ export function MobileNav({
               variant="ghost"
               className="ios-nav-button ios-import-button focus-aaa min-h-11 justify-self-end px-4 text-sm font-semibold"
             >
-              <Link href="/import" aria-label="Import launch-monitor data">
+              <Link href="/import" prefetch={false} aria-label="Import launch-monitor data">
                 <Plus className="size-4" strokeWidth={2.5} aria-hidden />
                 <span aria-hidden>Import</span>
               </Link>
@@ -503,7 +505,7 @@ export function MobileNav({
                 onNavigate={(event) => {
                   if (prepareNavigation(item.href)) event.preventDefault();
                 }}
-                prefetch
+                prefetch={prefetch && (!active || item.href !== location)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "ios-tab-item focus-aaa flex min-h-14 touch-manipulation flex-col items-center justify-center gap-0.5 px-1 outline-none transition-[color,transform] duration-100 ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",

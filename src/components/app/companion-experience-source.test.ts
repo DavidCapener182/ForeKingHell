@@ -30,12 +30,14 @@ describe("companion identity and navigation feedback", () => {
     expect(styles).not.toContain("stroke-dashoffset: 620");
   });
 
-  it("prefetches companion tabs and shared mobile links", () => {
-    const shell = read("src/components/app/companion-app-shell.tsx");
-    expect(shell).toContain("router.prefetch(href)");
-    expect(shell).toContain('"/today", "/sessions", "/practice", "/play", "/bag"');
+  it("prioritises the mobile primary and practice tabs over list rows", () => {
+    expect(read("src/components/app/companion-app-shell.tsx")).not.toContain("router.prefetch(");
+    expect(read("src/components/app/mobile-nav.tsx")).toContain("useCompanionPrefetch()");
+    expect(read("src/components/app/today-panel-nav.tsx")).toContain(
+      "prefetch && selected !== panel",
+    );
     expect(read("src/components/app/mobile-primitives.tsx")).toContain(
-      "<Link href={href} prefetch aria-label={ariaLabel}",
+      "<Link href={href} prefetch={false} aria-label={ariaLabel}",
     );
     expect(read("src/components/mobile-tab-bar.tsx")).toContain("prefetch");
   });

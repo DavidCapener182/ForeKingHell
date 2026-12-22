@@ -130,6 +130,7 @@ export function SessionsCompanionHistory({
                   className={`grid min-w-0 rounded-2xl border bg-card ${session.id === focused?.id ? "border-primary/40" : "border-border"}`}
                 >
                   <Link
+                    prefetch={false}
                     data-session-id={session.id}
                     data-session-focused={session.id === focused?.id ? "true" : undefined}
                     href={session.isRound ? `/rounds/${session.id}` : `/sessions/${session.id}`}

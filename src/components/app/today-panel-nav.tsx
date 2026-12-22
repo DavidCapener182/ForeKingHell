@@ -1,4 +1,9 @@
+"use client";
+
+import { useEffect } from "react";
 import Link from "next/link";
+import { warmMobileShotChart } from "./lazy-mobile-shot-pattern-charts";
+import { useCompanionPrefetch } from "./use-companion-prefetch";
 import { CalendarDays, ChartNoAxesCombined, ClipboardList, ScanLine } from "lucide-react";
 import { todayPanelHref, todayPanels, type TodayPanel } from "@/lib/today-panels";
 import styles from "./today-panel-nav.module.css";
@@ -19,6 +24,16 @@ export function TodayPanelNav({
   selected: TodayPanel;
   companion?: boolean;
 }) {
+  const prefetch = useCompanionPrefetch() && companion;
+  useEffect(() => {
+    if (!prefetch || selected === "patterns") return;
+    // The chart is client-only. Route prefetch alone stops at its placeholder.
+    const timer = window.setTimeout(() => {
+      void warmMobileShotChart().catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [prefetch, selected]);
+
   return (
     <nav
       aria-label="Practice views"
@@ -27,13 +42,14 @@ export function TodayPanelNav({
     >
       {(Object.keys(views) as TodayPanel[]).map((panel) => {
         const { icon: Icon, detail } = views[panel];
+        const href = todayPanelHref(params, panel);
         return (
           <Link
             key={panel}
-            href={todayPanelHref(params, panel)}
+            href={companion && href === "/today?panel=home" ? "/today" : href}
             aria-current={selected === panel ? "page" : undefined}
             aria-label={todayPanels[panel]}
-            prefetch={false}
+            prefetch={prefetch && selected !== panel}
             className={styles.link}
           >
             <Icon size={19} aria-hidden />

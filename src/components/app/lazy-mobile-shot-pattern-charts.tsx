@@ -1,7 +1,13 @@
 "use client";
 import dynamic from "next/dynamic";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import type { MobileShotPatternCharts } from "./mobile-shot-pattern-charts";
+// A new React.lazy boundary can show its fallback on the first visit even
+// when the JS is already cached. Reuse the ready component for this mount.
+let warmedChart: typeof MobileShotPatternCharts | undefined;
+export async function warmMobileShotChart() {
+  warmedChart = (await import("./mobile-shot-pattern-charts")).MobileShotPatternCharts;
+}
 const Charts = dynamic(
   () => import("./mobile-shot-pattern-charts").then((module) => module.MobileShotPatternCharts),
   {
@@ -16,5 +22,6 @@ const Charts = dynamic(
   },
 );
 export function LazyMobileShotPatternCharts(props: ComponentProps<typeof MobileShotPatternCharts>) {
-  return <Charts {...props} />;
+  const [View] = useState(() => warmedChart ?? Charts);
+  return <View {...props} />;
 }

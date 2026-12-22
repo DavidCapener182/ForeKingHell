@@ -33,7 +33,7 @@ export function TodayPracticePhoto({ flight }: { flight?: FlightProfile | null }
         fill
         loading="eager"
         fetchPriority="high"
-        sizes="100vw"
+        unoptimized
         className={styles.sunset}
       />
       <div className={styles.score}>
