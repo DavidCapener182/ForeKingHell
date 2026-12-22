@@ -23,7 +23,7 @@ import { fairwayMeadow, meadowClearance, clearsTeeView } from "@/lib/course-twin
 import { visualContour } from "@/lib/course-twin-contours";
 import { CourseLight, CourseTwinSunlight } from "./course-twin-sunlight";
 import { BallFlightCamera, CourseTwinBall, FlightRibbon } from "./course-twin-ball";
-import { BALL_RADIUS_M } from "@/lib/course-twin-contact";
+import { BALL_RADIUS_M, surfacePenalty } from "@/lib/course-twin-contact";
 import {
   courseTwinPlaybackMs,
   drapeCourseTwinSimulation,
@@ -164,6 +164,7 @@ import {
   appendCourseTwinRoundEventClient,
   CourseTwinRoundRequestError,
   courseTwinRoundHoleResumeState,
+  courseTwinPuttLie,
   courseTwinRoundPhysicalHoleNumber,
   createCourseTwinRoundClient,
   loadActiveCourseTwinRoundClient,
@@ -191,6 +192,7 @@ import {
 } from "@/lib/course-twin-putting";
 import {
   createCourseTwinSurfaceClassifier,
+  createCourseTwinPlayingSurface,
   type CourseTwinSurface,
 } from "@/lib/course-twin-surface";
 import {
@@ -947,7 +949,7 @@ export function CourseTwinScene({
     [sceneryData.displayManifest],
   );
   const classifySurface = useMemo(
-    () => createCourseTwinSurfaceClassifier(manifest, selectedHole.holeNumber),
+    () => createCourseTwinPlayingSurface(manifest, selectedHole.holeNumber),
     [manifest, selectedHole.holeNumber],
   );
   const configuredWind = useMemo(
@@ -1257,7 +1259,11 @@ export function CourseTwinScene({
     latestActiveShot?.result.finalSurface === "green" &&
     !latestActiveShot.result.penalty &&
     (manualPuttingActive || Boolean(virtualPuttResult));
-  const virtualPuttStart = latestActivePutt?.end ?? latestActiveShot?.totalEnd ?? null;
+  const virtualPuttStart = latestActivePutt
+    ? classifySurface(latestActivePutt.end[0], latestActivePutt.end[2]) === "water"
+      ? latestActivePutt.start
+      : courseTwinPuttLie(latestActivePutt)
+    : (latestActiveShot?.totalEnd ?? null);
   const puttingFrom =
     mode === "play" && manualPuttingVisible && !virtualShot && !virtualPuttReplay
       ? virtualPuttStart
@@ -2176,7 +2182,11 @@ export function CourseTwinScene({
 
   const restorePersistedRoundHole = (round: CourseTwinRoundClientDocument) => {
     deferredResume.current = null;
-    const restored = courseTwinRoundHoleResumeState(round, manifest.holes);
+    const restored = courseTwinRoundHoleResumeState(
+      round,
+      manifest.holes,
+      ([x, , z]) => classifySurface(x, z) === "water",
+    );
     if (!restored) {
       setRoundSync({
         status: "error",
@@ -2619,7 +2629,8 @@ export function CourseTwinScene({
   };
 
   const playVirtualShot = () => {
-    if (!virtualStrategyClub || roundSync.status === "saving") return;
+    if (!virtualStrategyClub || roundSync.status !== "ready" || surfacePenalty(virtualLieSurface))
+      return;
     if (activeRound && selectedHole.holeNumber !== activeRoundPhysicalHoleNumber) {
       restorePersistedRoundHole(activeRound);
       return;
@@ -2650,8 +2661,8 @@ export function CourseTwinScene({
 
   const continueVirtualShot = () => {
     if (!virtualSimulation || roundSync.status !== "ready") return;
-    const next = virtualDropPoint(virtualSimulation);
-    setVirtualStart([next.x, 0, next.z]);
+    const next = virtualSimulation.finalPosition;
+    if (!virtualSimulation.penalty) setVirtualStart([next.x, 0, next.z]);
     setVirtualAimDirectionDeg(0);
     setCameraView("golfer");
     setVirtualShotNumber((current) => current + 1);
@@ -2701,6 +2712,10 @@ export function CourseTwinScene({
 
   const continueVirtualPutt = () => {
     if (!virtualPuttResult || roundSync.status !== "ready") return;
+    if (surfacePenalty(virtualPuttResult.finalSurface)) {
+      setVirtualStrokes((current) => current + 1);
+      setVirtualPenaltyStrokes((current) => current + 1);
+    }
     setVirtualPuttNumber((current) => current + 1);
     setVirtualPuttAimDeg(0);
     setVirtualPuttPacePercent(100);
@@ -2713,8 +2728,8 @@ export function CourseTwinScene({
 
   const continueLiveShot = () => {
     if (!liveSimulation || roundSync.status !== "ready") return;
-    const next = virtualDropPoint(liveSimulation);
-    setLiveStart([next.x, 0, next.z]);
+    const next = liveSimulation.finalPosition;
+    if (!liveSimulation.penalty) setLiveStart([next.x, 0, next.z]);
     setLiveShotNumber((current) => current + 1);
     if (liveSimulation.penalty) {
       setLiveStrokes((current) => current + 1);
@@ -2810,7 +2825,7 @@ export function CourseTwinScene({
       if (virtualShot) {
         return `${virtualShot.shot.clubType} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · Modelled`;
       }
-      return `Shot ${virtualShotNumber} · ${virtualShotNumber === 1 ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · Modelled`;
+      return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · Modelled`;
     }
     if (mode === "replay")
       return selectedShot ? "Measured launch · reconstructed flight" : "Round replay";
@@ -3084,7 +3099,7 @@ export function CourseTwinScene({
           ? mobileHoleStatus
           : virtualShot
             ? `${formatVirtualShotKind(virtualShot.sampled.shotKind)} · modelled result`
-            : `Shot ${virtualShotNumber} · ${formatMobileAim(virtualAimDirectionDeg)}`
+            : `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${formatMobileAim(virtualAimDirectionDeg)}`
         : mode !== "strategy"
           ? mobileHoleStatus
           : strategyClub
@@ -4917,8 +4932,9 @@ function RoundPlaybackControls({
   const distance = onGreen
     ? (remainingM / 0.3048).toFixed(1) + " ft"
     : (remainingM / 0.9144).toFixed(1) + " yd";
-  const label =
-    autoPutts === 0
+  const label = simulation.penalty
+    ? formatPenalty(simulation.penalty) + " · +1 stroke"
+    : autoPutts === 0
       ? "Holed out"
       : puttHoled
         ? "Modelled putt holed"
@@ -4966,7 +4982,7 @@ function RoundPlaybackControls({
               {sync === "saving"
                 ? "Saving…"
                 : simulation.penalty
-                  ? "Take penalty drop"
+                  ? "Return to last lie"
                   : putt && onGreen
                     ? "Read next putt"
                     : onGreen
@@ -5156,6 +5172,32 @@ function MobileStrategyControls({
   );
 }
 
+function ShotTypeButtons({
+  options,
+  selected,
+  onSelect,
+}: {
+  options: CourseTwinVirtualShotKind[];
+  selected: CourseTwinVirtualShotKind;
+  onSelect: (kind: CourseTwinVirtualShotKind) => void;
+}) {
+  if (options.length < 2) return null;
+  return (
+    <div role="group" aria-label="Shot type" className={mobileStyles.shotTypes}>
+      {options.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          aria-pressed={kind === selected}
+          onClick={() => onSelect(kind)}
+        >
+          {kind === "bunker-splash" ? "Splash" : formatVirtualShotKind(kind).split(" ")[0]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MobileVirtualRoundControls({
   state,
   selectedClub,
@@ -5205,23 +5247,7 @@ function MobileVirtualRoundControls({
   const effectiveAim = THREE.MathUtils.clamp(aimDirectionDeg, -aimLimit, aimLimit);
   return (
     <div className={mobileStyles.compactPlayTray}>
-      {shotKindOptions.length > 1 ? (
-        <label className={mobileStyles.compactShotType}>
-          <span className="sr-only">Shot type</span>
-          <select
-            className={mobileStyles.select}
-            aria-label="Shot type"
-            value={shotKind}
-            onChange={(event) => onShotKindChange(event.target.value as CourseTwinVirtualShotKind)}
-          >
-            {shotKindOptions.map((kind) => (
-              <option key={kind} value={kind}>
-                {formatVirtualShotKind(kind)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      <ShotTypeButtons options={shotKindOptions} selected={shotKind} onSelect={onShotKindChange} />
       <div className={mobileStyles.compactShotToolbar}>
         <label className={mobileStyles.compactClubSelect}>
           <span className="sr-only">Club</span>
@@ -5990,6 +6016,8 @@ function CourseWorld({
           </>
         ) : null}
         <CourseTwinWater
+          impact={displaySimulation?.penalty === "water" ? displaySimulation.finalPosition : null}
+          playback={playbackRef}
           features={overlays}
           ground={sampleRenderedTerrain}
           foreground={foreground}
@@ -8654,7 +8682,11 @@ function ManualPuttingControls({
                 disabled={sync.status !== "ready"}
                 onClick={onContinue}
               >
-                {sync.status === "saving" ? "Saving putt…" : "Read next putt"}
+                {sync.status === "saving"
+                  ? "Saving putt…"
+                  : surfacePenalty(result.finalSurface)
+                    ? "Return to last lie"
+                    : "Read next putt"}
               </Button>
             </>
           )}
@@ -8851,7 +8883,7 @@ function VirtualRoundControls({
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200/60">
             Virtual round · My Bag
           </p>
-          <p className="mt-2 text-lg font-semibold">Shot {shotNumber}</p>
+          <p className="mt-2 text-lg font-semibold">Stroke {shotNumber + penaltyStrokes}</p>
           <p className="text-sm text-emerald-100/60">
             {strokes} {strokes === 1 ? "stroke" : "strokes"}
             {penaltyStrokes > 0 ? ` · ${penaltyStrokes} penalty` : ""}
@@ -8929,7 +8961,7 @@ function VirtualRoundControls({
                   {sync === "saving"
                     ? "Saving shot…"
                     : simulation.penalty
-                      ? "Take penalty drop"
+                      ? "Return to last lie"
                       : "Play next shot"}
                 </Button>
               )}
@@ -8962,31 +8994,11 @@ function VirtualRoundControls({
         </>
       ) : (
         <>
-          {shotKindOptions.length > 1 ? (
-            <>
-              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-200/60">
-                Shot type
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {shotKindOptions.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className={cn(
-                      "rounded-lg border px-2 py-2 text-xs font-semibold",
-                      option === shotKind
-                        ? "border-[#e7ff6a] bg-[#e7ff6a] text-[#102217]"
-                        : "border-white/10 bg-white/5",
-                    )}
-                    aria-label={`Select ${formatVirtualShotKind(option).toLowerCase()}`}
-                    onClick={() => onShotKindChange(option)}
-                  >
-                    {formatVirtualShotKind(option)}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
+          <ShotTypeButtons
+            options={shotKindOptions}
+            selected={shotKind}
+            onSelect={onShotKindChange}
+          />
           {shortGameActive ? (
             <div className="mt-3 rounded-lg border border-sky-200/20 bg-sky-100/5 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-100/80">
@@ -9315,7 +9327,7 @@ function LiveRoundControls({
                       {sync === "saving"
                         ? "Saving shot…"
                         : simulation.penalty
-                          ? "Take penalty drop"
+                          ? "Return to last lie"
                           : "Ready for next shot"}
                     </Button>
                   )}
@@ -9517,16 +9529,6 @@ function strategyConfidenceCopy(club: CourseTwinStrategyClub) {
     return `Developing confidence from ${club.sampleSize} measured shots.`;
   }
   return `Low sample: only ${club.sampleSize} measured shots.`;
-}
-
-function virtualDropPoint(simulation: CourseTwinReplaySimulation) {
-  if (!simulation.penalty) return simulation.finalPosition;
-  return (
-    [...simulation.frames]
-      .reverse()
-      .find((frame) => frame.surface !== "water" && frame.surface !== "out_of_bounds")?.position ??
-    simulation.carryPosition
-  );
 }
 
 function courseTwinWindVector(rules: CourseTwinRoundRules) {

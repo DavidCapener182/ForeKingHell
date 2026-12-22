@@ -355,17 +355,28 @@ describe("Course Twin virtual round", () => {
   });
 
   it("offers explicit shot choices appropriate to the remaining distance", () => {
-    expect(courseTwinVirtualShotKindOptions(20, "rough")).toEqual(["chip", "pitch", "half"]);
-    expect(courseTwinVirtualShotKindOptions(48, "fairway")).toEqual(["pitch", "half", "full"]);
-    expect(courseTwinVirtualShotKindOptions(85, "fairway")).toEqual(["half", "full"]);
+    for (const distance of [2, 20, 31, 48, 61, 85, 100, 100.3]) {
+      for (const lie of ["fairway", "rough", "trees", "tee"] as const) {
+        expect(courseTwinVirtualShotKindOptions(distance, lie)).toEqual([
+          "full",
+          "half",
+          "pitch",
+          "chip",
+        ]);
+      }
+      expect(courseTwinVirtualShotKindOptions(distance, "bunker")).toEqual([
+        "full",
+        "half",
+        "pitch",
+        "chip",
+        "bunker-splash",
+      ]);
+    }
+    expect(courseTwinVirtualShotKindOptions(20, "water")).toEqual([]);
+    expect(courseTwinVirtualShotKindOptions(20, "out_of_bounds")).toEqual([]);
     expect(courseTwinVirtualShotKindOptions(102, "fairway", "pw")).toEqual(["half", "full"]);
     expect(courseTwinVirtualShotKindOptions(102, "fairway", "gw")).toEqual(["half", "full"]);
     expect(courseTwinVirtualShotKindOptions(102, "fairway", "driver")).toEqual(["full"]);
-    expect(courseTwinVirtualShotKindOptions(45, "bunker")).toEqual([
-      "bunker-splash",
-      "pitch",
-      "half",
-    ]);
     expect(courseTwinVirtualShotKindOptions(120, "fairway")).toEqual(["full"]);
   });
 
@@ -402,12 +413,15 @@ describe("Course Twin virtual round", () => {
       ...input,
       requestedShotKind: "full",
     });
-    const invalidChip = buildCourseTwinVirtualShot({
+    const selectedChip = buildCourseTwinVirtualShot({
       ...input,
       requestedShotKind: "chip",
     });
 
     expect(selectedFull.sampled.shotKind).toBe("full");
-    expect(invalidChip.sampled.shotKind).toBe("half");
+    expect(selectedChip.sampled.shotKind).toBe("chip");
+    expect(
+      buildCourseTwinVirtualShot({ ...input, requestedShotKind: "bunker-splash" }).sampled.shotKind,
+    ).toBe("half");
   });
 });

@@ -136,7 +136,8 @@ describe("Course Twin route boundaries", () => {
   it("supports deterministic My Bag virtual shots without claiming perfect outcomes", () => {
     expect(sceneSource).toContain('active={mode === "play"}');
     expect(sceneSource).toContain("buildCourseTwinVirtualShot({");
-    expect(sceneSource).toContain("virtualDropPoint(virtualSimulation)");
+    expect(sceneSource).toContain("if (!virtualSimulation.penalty) setVirtualStart");
+    expect(sceneSource).toContain("if (!liveSimulation.penalty) setLiveStart");
     expect(sceneSource).toContain("Virtual round · My Bag");
     expect(sceneSource).toContain(
       "Recent shots for this club do not contain spin axis, so only a subtle curve is inferred from its latest 30-day left/right pattern.",

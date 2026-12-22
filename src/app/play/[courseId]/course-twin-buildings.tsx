@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import assets from "@/generated/course-twins/context-assets.json";
-import { courseTwinFeatureContains } from "@/lib/course-twin-surface";
+import { mergeCourseTwinFeatures } from "@/lib/course-twin-visual-features";
 import type { SceneryInstance } from "@/lib/course-twin-scenery";
 import type {
   CourseTwinPoint,
@@ -68,27 +68,10 @@ export function useCourseTwinContext(manifest: CourseTwinManifest) {
   const current = context?.courseId === manifest.course.id ? context : null;
   const displayManifest = useMemo(() => {
     if (!current) return manifest;
-    const retained = manifest.features.filter((feature) => {
-      const ring = feature.rings[0];
-      if (!ring?.length) return true;
-      const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
-      const z = ring.reduce((sum, p) => sum + p[2], 0) / ring.length;
-      return !current.features.some((f) => {
-        if (f.type !== feature.type) return false;
-        const points = f.rings[0];
-        if (!points?.length) return false;
-        const cx = points.reduce((sum, p) => sum + p[0], 0) / points.length;
-        const cz = points.reduce((sum, p) => sum + p[2], 0) / points.length;
-        return (
-          courseTwinFeatureContains(f, x, z) ||
-          courseTwinFeatureContains(feature, cx, cz) ||
-          (feature.type === "green" &&
-            feature.source === "estimated_centerline" &&
-            Math.hypot(cx - x, cz - z) < 30)
-        );
-      });
-    });
-    return { ...manifest, features: [...retained, ...current.features] };
+    // The server supplies shorelines before the first stroke. Delayed scenery
+    // must never add a hazard or change a shot that has already been scored.
+    const scenery = current.features.filter((feature) => feature.type !== "water");
+    return { ...manifest, features: mergeCourseTwinFeatures(manifest.features, scenery) };
   }, [current, manifest]);
   return { context: current, displayManifest };
 }

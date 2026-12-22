@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CourseTwinFeature } from "@/lib/course-twin-contract";
 import type { CourseTwinTerrainSampler } from "@/lib/course-twin-terrain";
+import { GRAVITY } from "@/lib/course-twin-contact";
+import { courseTwinFeatureContains } from "@/lib/course-twin-surface";
 import { useCourseSun } from "./course-twin-sunlight";
 import { seededRandom } from "@/lib/course-twin-vegetation-placement";
 import { courseSkySample } from "./course-twin-atmosphere";
@@ -13,7 +15,12 @@ import { windTime } from "./course-twin-wind";
 import { appendTimberFace, islandShore, type TimberEdge } from "./course-twin-bulkhead";
 
 function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSampler) {
-  const pools: { height: number; bounds: THREE.Box3; radius: number }[] = [];
+  const pools: {
+    feature: CourseTwinFeature;
+    height: number;
+    bounds: THREE.Box3;
+    radius: number;
+  }[] = [];
   const parts: THREE.BufferGeometry[] = [];
   const bank: number[] = [],
     colours: number[] = [];
@@ -35,6 +42,7 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
     patch.computeBoundingBox();
     patch.computeBoundingSphere();
     pools.push({
+      feature,
       height,
       bounds: patch.boundingBox!,
       radius: patch.boundingSphere!.radius,
@@ -340,7 +348,77 @@ const lakeReflection = `
   outgoingLight=mix(depths,image*vec3(.61,.76,.86),fresnel)+glimmer*vec3(.75,.56,.29);
   #include <opaque_fragment>
 `;
+/** Keep the splash on the water plane, even on courses with a sloped lake bed. */
+function WaterImpact({
+  x,
+  z,
+  height,
+  playback,
+}: {
+  x: number;
+  z: number;
+  height: number;
+  playback: RefObject<number>;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const spray = useRef<THREE.InstancedMesh>(null);
+  const ripple = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>(null);
+  const age = useRef(0);
+  const { matrix, drops } = useMemo(() => {
+    const random = seededRandom(719);
+    const drops = Array.from({ length: 56 }, () => {
+      const a = random() * Math.PI * 2;
+      const spread = 0.3 + random() * 1.5;
+      return {
+        dx: Math.cos(a) * spread,
+        dz: Math.sin(a) * spread,
+        dy: 1 + (2.1 - spread) * random() * 1.6,
+        size: 0.008 + random() * 0.014,
+      };
+    });
+    return { matrix: new THREE.Matrix4(), drops };
+  }, []);
+  useFrame((_, dt) => {
+    const plume = spray.current,
+      wave = ripple.current;
+    if (!group.current || !plume || !wave) return;
+    if (playback.current < 1) age.current = 0;
+    const t = age.current;
+    group.current.visible = playback.current >= 1 && t < 1.6;
+    if (!group.current.visible) return;
+    age.current += Math.min(dt, 0.06);
+    const radius = 0.06 + Math.sqrt(t) * 0.9;
+    wave.scale.setScalar(radius);
+    wave.material.opacity = 0.86 * (1 - t / 1.6) ** 2;
+    plume.visible = t < 0.8;
+    if (!plume.visible) return;
+    let count = 0;
+    for (const { dx, dy, dz, size } of drops) {
+      const y = (dy - 0.5 * GRAVITY * t) * t;
+      if (y < 0) continue;
+      matrix.makeScale(size, size * 1.6, size).setPosition(dx * t, y, dz * t);
+      plume.setMatrixAt(count++, matrix);
+    }
+    plume.count = count;
+    plume.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group ref={group} position={[x, height + 0.012, z]} visible={false}>
+      <instancedMesh ref={spray} args={[undefined, undefined, drops.length]} frustumCulled={false}>
+        <sphereGeometry args={[1, 5, 4]} />
+        <meshBasicMaterial color="#eefaff" transparent opacity={0.88} depthWrite={false} />
+      </instancedMesh>
+      <mesh ref={ripple} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.966, 1, 48]} />
+        <meshBasicMaterial color="#efffff" transparent depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 export function CourseTwinWater({
+  impact,
+  playback,
   features,
   ground,
   panorama,
@@ -348,6 +426,8 @@ export function CourseTwinWater({
   high,
   foreground,
 }: {
+  impact: { x: number; z: number } | null;
+  playback: RefObject<number>;
   features: CourseTwinFeature[];
   ground: CourseTwinTerrainSampler;
   panorama: THREE.Texture | null;
@@ -382,8 +462,13 @@ export function CourseTwinWater({
       );
   });
   if (!water || !ripples) return null;
+  const lake =
+    impact && pools.find(({ feature }) => courseTwinFeatureContains(feature, impact.x, impact.z));
   return (
     <group name="Lakes and banks">
+      {lake && impact ? (
+        <WaterImpact x={impact.x} z={impact.z} height={lake.height} playback={playback} />
+      ) : null}
       <mesh geometry={banks}>
         <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
       </mesh>

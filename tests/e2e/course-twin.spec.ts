@@ -914,7 +914,20 @@ test.describe("Course Twin", () => {
       );
       await expectPageReady(page, /Aintree Golf Centre/i);
       const controls = page.locator("[data-course-twin-action-tray]");
-      await expect(controls.getByLabel("Shot type")).toHaveValue("chip", { timeout: 30000 });
+      const shots = controls.getByRole("group", { name: "Shot type" });
+      await expect(shots.getByRole("button")).toHaveText(["Full", "Half", "Pitch", "Chip"], {
+        timeout: 30000,
+      });
+      await expect(shots.getByRole("button", { name: "Chip" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      for (const kind of ["Full", "Half", "Pitch", "Chip"]) {
+        const choice = shots.getByRole("button", { name: kind });
+        await expect(choice).toBeInViewport({ ratio: 1 });
+        await choice.click();
+        await expect(choice).toHaveAttribute("aria-pressed", "true");
+      }
       await controls.getByRole("button", { name: "Play Pitching Wedge" }).click();
       const watch = controls.getByRole("button", { name: /Watch landing/ });
       await expect(watch).toBeVisible({ timeout: 30000 });

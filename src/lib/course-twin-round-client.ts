@@ -64,9 +64,15 @@ export function courseTwinRoundPhysicalHoleNumber(
   return orderedHoles[roundOffset % orderedHoles.length]?.holeNumber ?? null;
 }
 
+/** Stroke and distance uses the previous address, never an airborne sample or splash point. */
+export function courseTwinPuttLie(putt: CourseTwinPuttEventPayload) {
+  return putt.penalty ? putt.start : putt.end;
+}
+
 export function courseTwinRoundHoleResumeState(
   round: CourseTwinRoundClientDocument,
   holes: ReadonlyArray<{ holeNumber: number; tee: CourseTwinRoundPosition }>,
+  inWater?: (position: CourseTwinRoundPosition) => boolean,
 ): CourseTwinRoundHoleResumeState | null {
   const physicalHoleNumber = courseTwinRoundPhysicalHoleNumber(round, holes);
   if (physicalHoleNumber === null) return null;
@@ -81,10 +87,22 @@ export function courseTwinRoundHoleResumeState(
     .sort((left, right) => left.puttNumber - right.puttNumber);
   const lastShot = shots.at(-1);
   const lastPutt = putts.at(-1);
-  const penaltyStrokes = shots.filter((shot) => shot.result.penalty).length;
-  const start =
-    lastPutt?.end ??
-    (lastShot ? (lastShot.result.penalty ? lastShot.carryEnd : lastShot.totalEnd) : hole.tee);
+  const penaltyStrokes =
+    shots.filter((shot) => shot.result.penalty).length +
+    putts.filter((putt) => putt.penalty).length;
+  let start = lastPutt
+    ? courseTwinPuttLie(lastPutt)
+    : lastShot
+      ? lastShot.result.penalty
+        ? lastShot.start
+        : lastShot.totalEnd
+      : hole.tee;
+  // Older maps omitted some ponds. Move an old saved lie back to the last
+  // dry address without rewriting past results or creating another penalty.
+  if (inWater?.(start)) {
+    start =
+      [...shots, ...putts].reverse().find((stroke) => !inWater(stroke.start))?.start ?? hole.tee;
+  }
 
   return {
     holeNumber: round.currentHole,

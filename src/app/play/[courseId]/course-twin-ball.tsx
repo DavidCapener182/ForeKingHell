@@ -287,7 +287,8 @@ export function CourseTwinBall({
     const entry = shot?.simulation.cupEntryTimeS;
     const falling = f && entry !== undefined ? Math.max(0, f.timeS - entry) : 0;
     const drop = 0.5 * GRAVITY * falling * falling;
-    ball.visible = drop < 2 * BALL_RADIUS_M;
+    const submerged = shot?.simulation.penalty === "water" && shot.playback.current >= 1;
+    ball.visible = !submerged && drop < 2 * BALL_RADIUS_M;
     if (!ball.visible) {
       base.visible = false;
       shadow.visible = false;
