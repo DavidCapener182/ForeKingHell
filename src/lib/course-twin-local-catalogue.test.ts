@@ -1,11 +1,17 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
   loadLocalCourseTwinManifest,
   localCourseTwinMetadataByCourseId,
 } from "@/generated/course-twins/local-catalogue";
+import { holeHasTerrainCoverage } from "./course-twin-coverage";
+import { createCourseTwinPlayingSurface } from "./course-twin-surface";
+import { withCourseTwinWater } from "./course-twin-water-data";
 
 const AINTREE_ID = "4de11156-16fd-4a36-84e0-fadda53456b0";
+const BOOTLE_ID = "9beb5429-67e4-4f4e-a187-adbe0df74b62";
 
 describe("local Course Twin catalogue", () => {
   it("keeps the directory index lightweight and manifest-free", () => {
@@ -35,5 +41,31 @@ describe("local Course Twin catalogue", () => {
     expect(manifest?.course.id).toBe(AINTREE_ID);
     expect(manifest?.holes).toHaveLength(9);
     expect(await loadLocalCourseTwinManifest("missing-course")).toBeNull();
+  });
+
+  it("keeps Bootle playable on the detailed terrain with all 18 tees, greens and ponds aligned", async () => {
+    const manifest = await withCourseTwinWater((await loadLocalCourseTwinManifest(BOOTLE_ID))!);
+    expect(manifest.supportedModes).toContain("play");
+    expect(manifest.quality).toMatchObject({ grade: "B", verified: false });
+    expect(manifest.terrain.kind).toBe("lidar_dtm");
+    expect(manifest.terrain.resolutionM).toBeLessThanOrEqual(5);
+    expect(localCourseTwinMetadataByCourseId[BOOTLE_ID]).toMatchObject({
+      grade: manifest.quality.grade,
+      terrainResolutionM: manifest.terrain.resolutionM,
+      mappedHoles: 18,
+    });
+    for (const asset of [manifest.terrain.heightmap!, manifest.terrain.imagery!]) {
+      const bytes = readFileSync(`public${asset.url}`);
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(asset.sha256);
+    }
+    expect(manifest.holes).toHaveLength(18);
+    expect(manifest.holes[0]).toMatchObject({ holeNumber: 1, par: 3, yards: 190 });
+    expect(manifest.features.filter((f) => f.type === "water")).toHaveLength(3);
+    for (const hole of manifest.holes) {
+      expect(holeHasTerrainCoverage(hole, manifest.terrain.heightmap!.localBounds)).toBe(true);
+      const lie = createCourseTwinPlayingSurface(manifest, hole.holeNumber);
+      expect(lie(hole.tee[0], hole.tee[2])).toBe("tee");
+      expect(lie(hole.green[0], hole.green[2])).toBe("green");
+    }
   });
 });

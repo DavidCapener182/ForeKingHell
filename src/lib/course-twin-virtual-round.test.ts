@@ -1,5 +1,5 @@
 import { simulateCourseTwinReplayShot } from "./course-twin-physics";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CourseTwinHole, CourseTwinPoint } from "@/lib/course-twin-contract";
 import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
@@ -118,6 +118,77 @@ const wedgeSwing: CourseTwinRecordedShot = {
 };
 
 describe("Course Twin virtual round", () => {
+  const now = new Date("2026-12-23T12:00:00.000Z");
+  beforeEach(() => {
+    vi.setSystemTime(now);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("uses the time the swing was hit, including the exact three-month boundary", () => {
+    const first = { ...driverSwing, id: "first", shotAt: "2026-09-23T12:00:00.000Z" };
+    const latest = { ...driverSwing, id: "latest", shotAt: now.toISOString() };
+    const invalid = [
+      { ...first, shotAt: "2026-09-23T11:59:59.999Z" },
+      { ...first, shotAt: "2026-12-23T12:00:00.001Z" },
+      { ...first, shotAt: "unknown" },
+    ];
+    expect(courseTwinShotPool([...invalid, first, latest], club.clubId, "full")).toEqual([
+      first,
+      latest,
+    ]);
+    expect(drawCourseTwinShot(invalid)).toBeNull();
+    expect(drawCourseTwinShot([...invalid, latest], latest.id)).toBe(latest);
+  });
+
+  it("clamps a calendar-month cutoff to the last day of February, including leap years", () => {
+    for (const [year, day] of [
+      [2026, 28],
+      [2028, 29],
+    ]) {
+      vi.setSystemTime(new Date(`${year}-05-31T13:45:00.000Z`));
+      const first = { ...driverSwing, shotAt: `${year}-02-${day}T13:45:00.000Z` };
+      const older = { ...first, shotAt: `${year}-02-${day}T13:44:59.999Z` };
+      expect(courseTwinShotPool([first, older], club.clubId, "full")).toEqual([first]);
+    }
+  });
+
+  it("halves each swing's weight every 30 days, independent of row order", () => {
+    const shots = [0, 30, 60].map((days) => ({
+      ...driverSwing,
+      id: String(days),
+      shotAt: new Date(now.getTime() - days * 86_400_000).toISOString(),
+    }));
+    for (const pool of [shots, [...shots].reverse()]) {
+      // Evenly spaced draws make the probability check deterministic.
+      const draws = Array.from({ length: 700 }, (_, i) =>
+        drawCourseTwinShot(pool, undefined, () => (i + 0.5) / 700),
+      );
+      expect(shots.map((shot) => draws.filter((draw) => draw === shot).length)).toEqual([
+        400, 200, 100,
+      ]);
+    }
+    expect(drawCourseTwinShot(shots, shots[0].id, () => 0.65)).toBe(shots[1]);
+    expect(drawCourseTwinShot(shots, shots[0].id, () => 0.68)).toBe(shots[2]);
+  });
+
+  it("lets a chip expire mid-round and only falls back to this club's recent full swing", () => {
+    const chip = {
+      ...wedgeSwing,
+      id: "chip",
+      kind: "chip" as const,
+      shotAt: "2026-09-23T12:00:00Z",
+    };
+    const bag = [chip, wedgeSwing, driverSwing];
+    const original = courseTwinShotPool(bag, gapWedge.clubId, "chip");
+    expect(original).toEqual([chip]);
+    vi.setSystemTime(new Date(now.getTime() + 1));
+    expect(drawCourseTwinShot(original)).toBeNull();
+    expect(courseTwinShotPool(bag, gapWedge.clubId, "chip")).toEqual([wedgeSwing]);
+    expect(courseTwinShotPool([chip, driverSwing], gapWedge.clubId, "chip")).toEqual([]);
+  });
+
   it("draws one intact swing for the selected club and avoids an immediate repeat", () => {
     const right = {
       ...driverSwing,

@@ -201,3 +201,12 @@ Original prompt: Implement the proposed full ForeKingHell Course Twin plan: real
 - Mobile keeps the safe stacked flow, while unusually short desktop windows can scroll inside an individual HUD card without moving the course or browser page.
 - The global social-feed launcher and PWA install/update toast are suppressed on `/play` so they cannot compete with the simulator controls or cover the course.
 - Signed-in Chrome verification measured a 999 px viewport, document, route and Three.js stage with zero page overflow; Play mode's 572 px right HUD fit without internal scrolling. The 1280 x 720 game-runtime capture also confirmed the compact two-row mode grid and unobstructed centre hole readout.
+
+## 2026-12-23 · Course Twin mobile play and lighting
+
+- My Bag now draws from the last three calendar months. Each 30 days halves a swing’s weight. The server filters on the measured timestamp, and the client drops expired swings before the next shot.
+- Bootle’s 30 m catalogue package shadowed its playable pilot. Reprojected the 18 card holes onto the bundled 2.44 m LiDAR grid and regenerated the matching context from the existing OSM extract. All 18 tees and pins and the three ponds passed local tests. The putting contours remain approximate.
+- The 390 px start test exposed Vaul’s drag backdrop intercepting the button after scrolling. Removed the backdrop on the scrolling Course Twin panel only.
+- Next steps include verifying the phone start, comparing the same 3D views and checking frame costs during flight and landing.
+- Local check on Chromium at 390 × 844 started Bootle’s 18-hole round using the visible button and enabled the first shot. Starting and resuming discarded stale and future-dated records. The clean locked install passed 3,572 tests, type checking, the build and route budgets.
+- Baseline captures on Apple M5 Metal at 390 × 844 and DPR 1.5 showed uniform green and tee surfaces, a blank flag and dark near foliage. Fixed camera comparisons cover Bootle 1 and Sawgrass 17.

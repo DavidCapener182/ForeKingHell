@@ -209,6 +209,7 @@ import {
   buildCourseTwinVirtualShot,
   courseTwinShotPool,
   drawCourseTwinShot,
+  recentCourseTwinPlayShots,
   type CourseTwinRecordedShot,
   courseTwinAimDirection,
   courseTwinAimDirectionDegToPoint,
@@ -2672,7 +2673,12 @@ export function CourseTwinScene({
       shotPool,
       previousDraw.current.get(virtualStrategyClub.clubId),
     );
-    if (!recording) return;
+    if (!recording) {
+      // A saved stroke may have expired while the phone was asleep. Refresh
+      // the controls before asking the golfer to play a different or scaled shot.
+      setRecordings((current) => recentCourseTwinPlayShots(current));
+      return;
+    }
     previousDraw.current.set(virtualStrategyClub.clubId, recording.id);
     setHudPanel("auto");
     setVirtualRoundEventId(crypto.randomUUID());
@@ -2864,10 +2870,11 @@ export function CourseTwinScene({
       if (virtualShot) {
         return `${virtualShot.sampled.scaled ? "Scaled · " : ""}${shortClubName(virtualShot.shot.clubType)} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · ${formatSavedSwing(virtualShot.sampled)}`;
       }
+      if (!recordings.length) return "No swings in the last 3 months";
       if (strategyState.status === "ready" && shotSource === "unavailable")
         return Math.round(virtualRemainingYd) <= 100
-          ? "No saved swing · Try another shot type"
-          : "No saved swing · Choose another club";
+          ? "No recent swing · Try another shot type"
+          : "No recent swing · Choose another club";
       return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · ${shotSource === "scaled" ? "Scaled swing" : "Saved swing"}`;
     }
     if (mode === "replay")
@@ -2978,8 +2985,28 @@ export function CourseTwinScene({
         onRetry={retryRoundSave}
       />
     ) : null;
+  // Use the same capability check as the round API before offering setup.
+  // A change to the published map must not hide an existing round's controls.
+  const unavailableRound =
+    (mode === "play" || mode === "live") &&
+    !manifest.supportedModes.includes(mode) &&
+    !(activeRound?.mode === mode && activeRound.status === "in_progress");
+  const roundNotice = unavailableRound ? (
+    <MobileSummaryTray
+      title={mode === "play" ? "My Bag unavailable" : "Live rounds unavailable"}
+      detail={
+        manifest.quality.grade === "C"
+          ? "This map is for planning and replays."
+          : "This map doesn’t support this round."
+      }
+      evidence=""
+      actionLabel={manifest.supportedModes.includes("strategy") ? "Open Plan" : undefined}
+      onAction={() => activateRuntimeMode("strategy")}
+    />
+  ) : null;
   const mobileActionContent: ReactNode =
     roundPlayback ??
+    roundNotice ??
     (mode === "play" ? (
       activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
         manualPuttingVisible && !virtualShot && virtualPuttStart ? (
@@ -3022,8 +3049,8 @@ export function CourseTwinScene({
       ) : (
         <MobileSummaryTray
           title={activeRound?.status === "complete" ? "Round complete" : "My Bag round"}
-          detail="Play with your measured clubs."
-          evidence="Your shots are simulated."
+          detail="Your swings from the last 3 months."
+          evidence="Newer swings are more likely."
           actionLabel="Set up round"
           onAction={() => toggleHudPanel("analysis")}
         />
@@ -3701,6 +3728,8 @@ export function CourseTwinScene({
                       onRetry={() => loadStrategy(selectedHole.holeNumber)}
                     />
                   </>
+                ) : roundNotice ? (
+                  roundNotice
                 ) : mode === "play" ? (
                   <>
                     {activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
@@ -5281,7 +5310,7 @@ function MobileVirtualRoundControls({
       <MobileSummaryTray
         title={state.status === "error" ? "My Bag unavailable" : "Loading My Bag"}
         detail={state.error ?? "Loading your saved swings."}
-        evidence="Play draws from your saved swings."
+        evidence="Play uses swings from the last 3 months."
         actionLabel="Details"
         onAction={onOpenDetails}
       />
@@ -5336,10 +5365,10 @@ function MobileVirtualRoundControls({
         {remainingYd.toFixed(0)}
         yards to the pin.{" "}
         {shotSource === "unavailable"
-          ? "No saved swing for this shot."
+          ? "No eligible swing for this shot in the last 3 months."
           : shotSource === "scaled"
             ? "Scaled from one saved full swing."
-            : "Random saved swing for this club."}{" "}
+            : "Random swing from the last 3 months with this club. Newer swings are more likely."}{" "}
         Landing and roll are simulated.
       </p>
     </div>
@@ -8423,6 +8452,12 @@ function RoundSetupControls({
             ? "Start My Bag test round"
             : "Start Live round"}
       </p>
+      {mode === "play" ? (
+        <p className="mt-2 text-sm leading-5 text-emerald-50/80">
+          Each shot uses a random swing from the last 3 months with your chosen club. Newer swings
+          are more likely.
+        </p>
+      ) : null}
       {completed ? (
         <div className="mt-3 rounded-lg border border-emerald-300/20 bg-emerald-300/5 p-3 text-sm text-emerald-100/80">
           <p>
@@ -9055,8 +9090,8 @@ function VirtualRoundControls({
                 {formatVirtualShotKind(shotKind)} · {formatSurface(lieSurface)}
               </p>
               <p className="mt-1 text-xs leading-5 text-sky-50/65">
-                No saved {formatVirtualShotKind(shotKind).toLowerCase()} for this club. A saved full
-                swing will be scaled for {remainingYd.toFixed(0)} yd.
+                No {formatVirtualShotKind(shotKind).toLowerCase()} with this club in the last 3
+                months. A recent full swing will be scaled for {remainingYd.toFixed(0)} yd.
               </p>
             </div>
           ) : null}
@@ -9154,11 +9189,11 @@ function VirtualRoundControls({
           <p className="mt-3 text-xs leading-5 text-amber-100/70">
             {shotSource === "unavailable"
               ? Math.round(remainingYd) <= 100
-                ? "No saved swing with carry and direction for this shot. Try another shot type."
-                : "No saved swing with carry and direction for this club. Choose another club."
+                ? "No eligible swing in the last 3 months. Try another shot type."
+                : "No swing with carry and direction for this club in the last 3 months. Choose another club."
               : shotSource === "scaled"
                 ? "The landing surface controls bounce and roll."
-                : "A random saved swing sets the carry and shape. Course conditions affect the result."}
+                : "Newer swings from the last 3 months are more likely. Course conditions affect the result."}
           </p>
         </>
       )}

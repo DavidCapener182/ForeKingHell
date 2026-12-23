@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import type { CourseTwinImageryAsset } from "@/lib/course-twin-contract";
 import {
   balancedImageryUrl,
   courseTwinEsriImageryUrl,
@@ -20,17 +21,7 @@ const aintreePackage = JSON.parse(
 ) as {
   course: { id: string };
   terrain: {
-    imagery: {
-      attribution: string;
-      geographicBounds: {
-        minLatitude: number;
-        maxLatitude: number;
-        minLongitude: number;
-        maxLongitude: number;
-      };
-      kind: "aerial_reference";
-      url: string;
-    };
+    imagery: CourseTwinImageryAsset;
   };
 };
 const routeSource = readFileSync(
@@ -79,14 +70,15 @@ describe("Bootle Course Twin imagery", () => {
     expect(sceneSource).toContain("highDetailTexture ?? texture");
   });
 
-  it("covers every packaged Course Twin rather than a single named course", () => {
+  it("requests extra detail only for courses without a packaged 4K image", () => {
     expect(packagedCourseTwins.length).toBeGreaterThan(20);
 
     for (const manifest of packagedCourseTwins) {
-      expect(
-        courseTwinHighDetailRuntimeUrl(manifest.course.id, manifest.terrain.imagery),
-        manifest.course.id,
-      ).toBe(`/api/course-twins/${manifest.course.id}/imagery`);
+      const { imagery } = manifest.terrain;
+      const has4k = Math.max(imagery.pixelWidth ?? 0, imagery.pixelHeight ?? 0) >= 4096;
+      expect(courseTwinHighDetailRuntimeUrl(manifest.course.id, imagery), manifest.course.id).toBe(
+        has4k ? null : `/api/course-twins/${manifest.course.id}/imagery`,
+      );
       expect(
         courseTwinEsriImageryUrl(manifest.terrain.imagery.geographicBounds)?.searchParams.get(
           "size",

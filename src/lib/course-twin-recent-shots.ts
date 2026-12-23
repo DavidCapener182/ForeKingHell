@@ -5,6 +5,15 @@ export const COURSE_TWIN_SHAPE_SHOTS_PER_CLUB = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
+/** Play uses three calendar months. The planning model has its own, shorter window. */
+export function courseTwinPlayShotCutoff(now: Date) {
+  const cutoff = new Date(now);
+  // Day zero is the last day of the previous month. Clamp 31 May to 28/29 February.
+  cutoff.setUTCMonth(now.getUTCMonth() - 3 + 1, 0);
+  cutoff.setUTCDate(Math.min(now.getUTCDate(), cutoff.getUTCDate()));
+  return cutoff;
+}
+
 type CourseTwinRecentShot = {
   clubId: string | null;
   qualityTag: string | null;

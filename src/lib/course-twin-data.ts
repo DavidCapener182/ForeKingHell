@@ -2,7 +2,7 @@ import "server-only";
 
 import { directionalMetricSql } from "@/lib/directional-confidence-sql";
 
-import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 
 import {
   clubs,
@@ -29,9 +29,13 @@ import { courseTwinBoundsForPoints, createCourseTwinProjector } from "@/lib/cour
 import { buildCourseTwinReplay, type CourseTwinReplaySourceShot } from "@/lib/course-twin-replay";
 import {
   COURSE_TWIN_SHAPE_LOOKBACK_DAYS,
+  courseTwinPlayShotCutoff,
   selectCourseTwinRecentShots,
 } from "@/lib/course-twin-recent-shots";
-import type { CourseTwinRecordedShot } from "./course-twin-virtual-round";
+import type {
+  CourseTwinRecordedShot,
+  CourseTwinVirtualShotKind,
+} from "./course-twin-virtual-round";
 import type { CourseTwinBagProfile } from "@/lib/course-twin-strategy";
 import { withCourseTwinWater } from "./course-twin-water-data";
 import { loadActiveCourseTwinManifest } from "@/lib/course-twin-package-store";
@@ -409,10 +413,16 @@ export async function getCourseTwinReplay({
   });
 }
 
-/** Fetch a bounded random sample once on round start/resume. No history window,
- * no replay of synthetic rounds and no network request when the player hits. */
+/** Keep the round payload bounded. Sample uniformly within each playable shot
+ * type here so recency is applied only once, when the player takes a shot. */
 export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwinRecordedShot[]> {
   const db = getDb();
+  const now = new Date();
+  const kind = sql<CourseTwinVirtualShotKind>`case
+    when ${shots.shotCategory} in ('bunker', 'bunker-splash') then 'bunker-splash'
+    when ${shots.shotCategory} in ('partial', 'half') then 'half'
+    when ${shots.shotCategory} in ('pitch', 'chip') then ${shots.shotCategory}
+    else 'full' end`;
   const ranked = db
     .select({
       id: shots.id,
@@ -420,6 +430,7 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
       shotNumber: shots.shotNumber,
       shotAt: shots.shotAt,
       shotCategory: shots.shotCategory,
+      kind: kind.as("kind"),
       qualityTag: shots.qualityTag,
       reviewStatus: shots.reviewStatus,
       carryYd: shots.carryYd,
@@ -432,7 +443,7 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
       launchDirectionDeg: shots.launchDirectionDeg,
       spinRate: shots.spinRate,
       spinAxis: shots.spinAxis,
-      draw: sql<number>`row_number() over (partition by ${shots.clubId}, ${shots.shotCategory} order by random())`.as(
+      draw: sql<number>`row_number() over (partition by ${shots.clubId}, ${kind} order by random())`.as(
         "draw",
       ),
     })
@@ -445,6 +456,7 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
     .where(
       and(
         eq(shots.userId, userId),
+        between(shots.shotAt, courseTwinPlayShotCutoff(now), now),
         shotEvidenceSqlPredicate(),
         inArray(shots.shotCategory, [
           "full",
@@ -471,21 +483,13 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
     .where(sql`${ranked.draw} <= 24`);
   return rows.flatMap((row) => {
     if (!isShotEvidenceEligible(row) || row.carryYd == null || row.sideCarryYd == null) return [];
-    const kind =
-      row.shotCategory === "bunker" || row.shotCategory === "bunker-splash"
-        ? "bunker-splash"
-        : row.shotCategory === "partial" || row.shotCategory === "half"
-          ? "half"
-          : row.shotCategory === "pitch" || row.shotCategory === "chip"
-            ? row.shotCategory
-            : "full";
     return [
       {
         id: row.id,
         clubId: row.clubId,
         shotNumber: row.shotNumber,
         shotAt: row.shotAt.toISOString(),
-        kind,
+        kind: row.kind,
         carryYd: row.carryYd,
         sideYd: row.sideCarryYd,
         totalYd: reading(row.totalYd, 0, 700),
