@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CourseTwinFeature } from "@/lib/course-twin-contract";
@@ -10,7 +10,7 @@ import { GRAVITY } from "@/lib/course-twin-contact";
 import { courseTwinFeatureContains } from "@/lib/course-twin-surface";
 import { useCourseSun } from "./course-twin-sunlight";
 import { seededRandom } from "@/lib/course-twin-vegetation-placement";
-import { courseSkySample } from "./course-twin-atmosphere";
+import { coursePerspective, courseSkySample } from "./course-twin-atmosphere";
 import { windTime } from "./course-twin-wind";
 import { appendTimberFace, islandShore, type TimberEdge } from "./course-twin-bulkhead";
 
@@ -22,14 +22,20 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
     radius: number;
   }[] = [];
   const parts: THREE.BufferGeometry[] = [];
-  const bank: number[] = [],
-    colours: number[] = [];
+  const banks: THREE.BufferGeometry[] = [];
   const random = seededRandom(823);
-  let reedBudget = 18000;
-  for (const feature of features) {
-    if (feature.type !== "water") continue;
+  const lakes = features.filter((feature) => feature.type === "water");
+  // Allocate blades in proportion to each shoreline. Distant ponds at the
+  // start of a large package must not consume the whole course's budget.
+  const segments = lakes.reduce(
+    (sum, lake) => sum + lake.rings.reduce((n, ring) => n + ring.length, 0),
+    0,
+  );
+  for (const feature of lakes) {
     const [outer, ...islands] = feature.rings;
     if (!outer?.length) continue;
+    const bank: number[] = [],
+      colours: number[] = [];
     const shape = new THREE.Shape(outer.map((p) => new THREE.Vector2(p[0], -p[2])));
     shape.holes = islands.map(
       (ring) => new THREE.Path(ring.map((p) => new THREE.Vector2(p[0], -p[2]))),
@@ -69,6 +75,8 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
           points.push(new THREE.Vector2(x + ((ex - x) * k) / steps, z + ((ez - z) * k) / steps));
       }
       if (points.length < 3) continue;
+      let reedBudget = Math.floor((18_000 * ring.length) / segments);
+      const density = Math.min(1, reedBudget / (points.length * 6));
       const wall: (TimberEdge | null)[] | null = island && ring === outer ? [] : null;
       const rows = points.map((p, i) => {
         const tangent = points[(i + 1) % points.length]
@@ -91,26 +99,29 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
         wall?.push(timber ? { x, y: sy + 0.013, z, nx, nz } : null);
         const backX = x + width * nx,
           backZ = z + width * nz;
-        if (!timber && reedBudget > 0 && random() < 0.24 && sy - height < 0.44) {
-          // A few broken tufts along low wet margins. Keep the total bounded
-          // for courses with many long shores.
-          const blades = 5 + Math.floor(random() * 11);
-          const length = 0.065 + random() * 0.18;
+        // Grow broken clusters at the waterline instead of placing them
+        // uniformly on top of the bank. Leave the mapped playing area alone.
+        const rise = sy - height;
+        const stand = Math.sin(x * 0.73 + z * 0.04) * Math.cos(z * 0.33 + x * 0.29);
+        if (!timber && reedBudget > 0 && random() < (0.39 + 0.33 * stand) * density && rise < 2.4) {
+          const blades = Math.min(reedBudget, 9 + Math.floor(random() * 13));
+          const length = (0.13 + random() * 0.19) * (1 + Math.min(0.95, rise) * 1.25);
+          const inset = Math.min(1, 0.075 / rise);
           for (let j = 0; j < blades; j++) {
-            const offset = (random() - 0.5) * 0.49;
-            const tx = sx + offset * tangent.x,
-              tz = sz + offset * tangent.y;
-            const w = 0.012 + random() * 0.022;
+            const offset = (random() - 0.5) * 0.86;
+            const tx = x + inset * shelf * nx + offset * tangent.x,
+              tz = z + inset * shelf * nz + offset * tangent.y;
+            const w = 0.011 + random() * 0.025;
             bank.push(
               tx - w * tangent.x,
-              sy - 0.04,
+              height - 0.02,
               tz - w * tangent.y,
               tx + w * tangent.x,
-              sy - 0.04,
+              height - 0.02,
               tz + w * tangent.y,
-              tx + (random() - 0.42) * 0.23,
-              sy + length * (0.5 + random() * 0.6),
-              tz + (random() - 0.42) * 0.23,
+              tx + (random() - 0.36) * 0.27 - nx * 0.13,
+              height + length * (0.5 + random() * 0.6),
+              tz + (random() - 0.42) * 0.23 - nz * 0.13,
             );
             const sun = 0.55 + random() * 0.6;
             colours.push(
@@ -129,7 +140,7 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
         }
         const light = 0.75 + random() * 0.34;
         return [
-          [x, height - 0.014, z, 0.017, 0.033, 0.027],
+          [x, height - 0.08, z, 0.044, 0.036, 0.019],
           [sx, sy, sz, 0.049 * light, 0.097 * light, 0.02],
           [backX, ground(backX, backZ) - 0.02, backZ, 0.105, 0.19, 0.04],
         ];
@@ -146,12 +157,14 @@ function lakeGeometry(features: CourseTwinFeature[], ground: CourseTwinTerrainSa
         }
       }
     }
+    const shore = new THREE.BufferGeometry();
+    shore.setAttribute("position", new THREE.Float32BufferAttribute(bank, 3));
+    shore.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+    shore.computeVertexNormals();
+    banks.push(shore);
   }
   const water = parts.length ? mergeGeometries(parts) : null;
   for (const g of parts) g.dispose();
-  const banks = new THREE.BufferGeometry();
-  banks.setAttribute("position", new THREE.Float32BufferAttribute(bank, 3));
-  banks.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
 
   return { pools, water, banks };
 }
@@ -207,7 +220,7 @@ function rippleTexture() {
 /** Use at most one small projective reflection for the dominant lake. Reuse
  * its matrix while the camera pans and fall back to the sky at the edges.
  * Distant ponds and vertical maps never require a second landscape pass. */
-function createReflection(high: boolean) {
+function createReflection(high: boolean, hdr: boolean) {
   const mirror = new THREE.PerspectiveCamera();
   const projection = new THREE.Matrix4(),
     eye = new THREE.Matrix4();
@@ -218,6 +231,7 @@ function createReflection(high: boolean) {
   const clip = new THREE.Vector4(),
     farCorner = new THREE.Vector4();
   const target = new THREE.WebGLRenderTarget(high ? 544 : 336, high ? 400 : 272, {
+    type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
     depthBuffer: true,
     stencilBuffer: false,
   });
@@ -324,28 +338,33 @@ const lakeNormals = `
   mat2 turn=mat2(.85,.527,-.527,.85);
   vec2 fine=texture2D(ripples,turn*(vLake.xz-wind*.53)*vec2(.067,.18)+swell.b*.02).rg-.5;
   vec2 broad=texture2D(ripples,turn*(vLake.xz+wind*1.9)*.008).rg-.5;
-  vec2 slope=.048*swell.xy+.056*fine+.05*broad;
+  // Break up the wind rows with long patches of smoother water.
+  float chop=.86+.28*sin(dot(vLake.xz,vec2(.62,.17))+swell.b*1.6+waterTime*.25);
+  vec2 slope=.047*swell.xy+.086*fine*chop+.03*broad;
   normal=normalize(mat3(viewMatrix)*vec3(slope.x,1.,slope.y));
 `;
 const lakeReflection = `
   vec3 viewDir=normalize(vViewPosition);
   vec3 reflectedRay=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
   float facing=clamp(dot(normal,viewDir),0.,1.);
-  float fresnel=.12+.66*pow(1.-facing,3.7);
+  // Schlick approximation for air to water (n = 1.333).
+  float fresnel=.0204+.9796*pow(1.-facing,5.);
   float skyU=abs(atan(reflectedRay.z,reflectedRay.x)/3.14159265);
   float skyV=clamp(asin(clamp(reflectedRay.y,-1.,1.))*1.03+.038,0.,1.);
   vec3 sky=waterSkyReady?texture2D(waterSky,vec2(skyU,skyV)).rgb:vec3(.26,.49,.58);
   vec3 image=sunset(reflectedRay,sky);
   if(abs(vLake.y-reflectionHeight)<.15){
     vec4 projected=reflectionMatrix*vec4(vLake,1.);
-    vec2 st=.5+.5*projected.xy/max(.0001,projected.w)+slope*vec2(.21,.53);
+    vec2 disturb=slope*vec2(.18,.39)*mix(.55,1.,smoothstep(.035,.29,facing));
+    vec2 st=.5+.5*projected.xy/max(.0001,projected.w)+disturb;
     float edge=max(abs(st.x-.5),abs(st.y-.5));
     vec3 bank=texture2D(reflectionMap,clamp(st,.003,.997)).rgb;
     image=mix(image,bank,(1.-smoothstep(.429,.50,edge))*step(.01,projected.w));
   }
-  float glimmer=pow(max(dot(reflectedRay,courseSun),0.),600.);
-  vec3 depths=totalDiffuse*.57+vec3(.009,.039,.045)*(1.+swell.b*.28);
-  outgoingLight=mix(depths,image*vec3(.61,.76,.86),fresnel)+glimmer*vec3(.75,.56,.29);
+  float glint=max(dot(reflectedRay,courseSun),0.);
+  float glimmer=pow(glint,2600.)*3.5+pow(glint,155.)*.19;
+  vec3 depths=totalDiffuse*.42+vec3(.011,.029,.023)*(1.+swell.b*.19);
+  outgoingLight=mix(depths,image*vec3(.87,.955,.98),fresnel)+glimmer*vec3(1.,.84,.63);
   #include <opaque_fragment>
 `;
 /** Keep the splash on the water plane, even on courses with a sloped lake bed. */
@@ -439,11 +458,12 @@ export function CourseTwinWater({
   const mesh = useRef<THREE.Mesh>(null);
   const { water, banks, pools } = useMemo(() => lakeGeometry(features, ground), [features, ground]);
   const ripples = useMemo(() => (water ? rippleTexture() : null), [water]);
-  const reflection = useMemo(() => createReflection(high), [high]);
+  const hdr = useThree(({ gl }) => high && gl.extensions.has("EXT_color_buffer_float"));
+  const reflection = useMemo(() => createReflection(high, hdr), [high, hdr]);
   useEffect(
     () => () => {
       water?.dispose();
-      banks.dispose();
+      banks.forEach((shore) => shore.dispose());
       ripples?.dispose();
     },
     [water, banks, ripples],
@@ -469,13 +489,46 @@ export function CourseTwinWater({
       {lake && impact ? (
         <WaterImpact x={impact.x} z={impact.z} height={lake.height} playback={playback} />
       ) : null}
-      <mesh geometry={banks}>
-        <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
-      </mesh>
+      {banks.map((shore) => (
+        <mesh key={shore.uuid} geometry={shore} castShadow={high} receiveShadow>
+          <meshStandardMaterial
+            vertexColors
+            roughness={0.89}
+            side={THREE.DoubleSide}
+            onBeforeCompile={(shader) => {
+              coursePerspective(shader);
+              // Cool, diffuse light from the water reaches even the shaded
+              // side of the timber. Shadow and waterline shading are retained.
+              // Sample the seamless wave height field in fixed world space
+              // for soil and weathered wood. No additional image is needed.
+              shader.uniforms.bankNoise = { value: ripples };
+              shader.fragmentShader =
+                "uniform sampler2D bankNoise;\n" +
+                shader.fragmentShader
+                  .replace(
+                    "#include <roughnessmap_fragment>",
+                    `#include <roughnessmap_fragment>
+              vec3 bankPosition = vCourseLook + cameraPosition;
+              vec2 grainUv = bankPosition.xz + bankPosition.y*vec2(.57,.81);
+              float fleck = texture2D(bankNoise,grainUv*.17).b-.5;
+              float patches = texture2D(bankNoise,grainUv*.039).b-.5;
+              diffuseColor.rgb *= 1.+.61*fleck+.42*patches;
+              roughnessFactor = clamp(roughnessFactor+.18*fleck,.7,1.);`,
+                  )
+                  .replace(
+                    "#include <opaque_fragment>",
+                    `float wall = 1.-abs(inverseTransformDirection(normal,viewMatrix).y);
+              outgoingLight += diffuseColor.rgb*vec3(.42,.54,.61)*(.4+.6*wall);
+              #include <opaque_fragment>`,
+                  );
+            }}
+          />
+        </mesh>
+      ))}
       <mesh ref={mesh} geometry={water} receiveShadow>
         <meshStandardMaterial
           key={[panorama?.uuid, evening?.uuid, ripples.uuid, high].join("-")}
-          color="#306967"
+          color="#30594a"
           roughness={0.21}
           polygonOffset
           polygonOffsetFactor={-2}

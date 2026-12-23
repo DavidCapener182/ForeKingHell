@@ -147,6 +147,22 @@ export function courseTwinSelectedShotKind(
     : courseTwinVirtualShotKind(remainingYd, lieSurface, clubType);
 }
 
+export function courseTwinShotSelection(
+  recordings: readonly CourseTwinRecordedShot[],
+  club: Pick<CourseTwinStrategyClub, "clubId" | "clubType"> | null | undefined,
+  remainingYd: number,
+  lieSurface: CourseTwinSurface,
+  choice?: CourseTwinVirtualShotKind | null,
+) {
+  const suggested = courseTwinSelectedShotKind(remainingYd, lieSurface, club?.clubType, choice);
+  const pool = courseTwinShotPool(recordings, club?.clubId, suggested);
+  // Just beyond 100 yd a wedge can offer Half and Full. If there is no
+  // measured half swing, prefer the actual full swing until the player opts in.
+  const preferFull =
+    !choice && Math.round(remainingYd) > 100 && suggested === "half" && pool[0]?.kind === "full";
+  return { kind: preferFull ? ("full" as const) : suggested, pool };
+}
+
 export function courseTwinVirtualClubOptions(
   clubs: CourseTwinStrategyClub[],
   remainingYd: number,
@@ -154,7 +170,6 @@ export function courseTwinVirtualClubOptions(
   lieSurface: CourseTwinSurface,
   choice?: CourseTwinVirtualShotKind | null,
 ) {
-  if (Math.round(remainingYd) > 100) return clubs;
   // A strategy profile may have distances but no trustworthy direction.
   // Check the saved swing before giving wedges priority over other clubs.
   const playable = clubs.filter((club) => {
@@ -163,6 +178,11 @@ export function courseTwinVirtualClubOptions(
   });
   // Keep the shot-type controls available when only a different kind has data.
   if (!playable.length) return clubs;
+  if (Math.round(remainingYd) > 100) {
+    // Keep clubs with older strategy numbers selectable but start with a
+    // playable club. Explicit selections remain under the player's control.
+    return [...playable, ...clubs.filter((club) => !playable.includes(club))];
+  }
   const scoringClubs = playable
     .filter((club) => isScoringClub(club.clubType))
     .sort((left, right) => left.shotModel.carryMedianYd - right.shotModel.carryMedianYd);

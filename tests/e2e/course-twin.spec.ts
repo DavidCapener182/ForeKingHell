@@ -772,7 +772,41 @@ test.describe("Course Twin", () => {
         currentHole: 1,
       });
     const tray = page.locator("[data-course-twin-action-tray]");
-    await expect(tray.getByRole("button", { name: /^Play / })).toBeEnabled({ timeout: 30_000 });
+    const play = tray.getByRole("button", { name: /^Play / });
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    const label = tray.locator("[data-course-twin-shot-label]");
+    await expect(label).toContainText("Saved swing");
+    await expect(tray.getByRole("button", { name: "Full", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await play.click();
+    await expect(label).toContainText(/#\d+/);
+    await expect(label).not.toContainText("Scaled");
+    await expect.poll(async () => (await readRoundLedger(page)).version).toBeGreaterThan(1);
+  });
+
+  test("offers Plan on a planning-only course without starting an unsupported round", async ({
+    page,
+  }, info) => {
+    test.skip(!hasLocalAuthBypass, "Requires a disposable local golfer.");
+    const courseId = "4cdf3280-af61-44a4-9b7d-5953042f1cd9";
+    localFixtures.set(
+      page,
+      await prepareFlightPathFixture(page, String(info.project.use.baseURL), true),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      "/surface/companion?next=" +
+        encodeURIComponent("/play/" + courseId + "?mode=play&quality=balanced"),
+      { waitUntil: "domcontentloaded" },
+    );
+    await expectPageReady(page, /Blackwell Golf Club/i);
+    const tray = page.locator("[data-course-twin-action-tray]");
+    await expect(tray).toContainText("My Bag unavailable");
+    await expect(page.getByRole("button", { name: "Set up round" })).toHaveCount(0);
+    await tray.getByRole("button", { name: "Open Plan" }).click();
+    await expect.poll(() => readRuntimeMode(page)).toBe("strategy");
   });
 
   test("limits My Bag swings to the last three months on start and resume", async ({

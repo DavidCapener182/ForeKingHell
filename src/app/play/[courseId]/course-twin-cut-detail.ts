@@ -65,7 +65,7 @@ export function courseTwinCutMaterial(shader: WebGLProgramParametersWithUniforms
       broad=clamp((bigTex-mean)*1.7,-0.18,0.17);
       fleck=clamp((tinyTex-mean)*3.75,-0.32,0.42);
     #endif
-    float detail = 1.+fine*0.75+broad*0.65+fleck*nearness*0.72;
+    float detail = 1.+fine*0.52+broad*0.49+fleck*nearness*0.48;
     ${
       sand
         ? `

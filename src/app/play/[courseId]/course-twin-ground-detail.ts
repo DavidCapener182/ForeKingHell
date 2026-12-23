@@ -1,7 +1,6 @@
-import type { CanvasTexture } from "three";
+import type { CanvasTexture, Vector3 } from "three";
 import type { CourseTwinHole, CourseTwinManifest } from "@/lib/course-twin-contract";
 import type { SceneryInstance } from "@/lib/course-twin-scenery";
-import { COURSE_SUN_DIRECTION } from "@/lib/course-twin-shadow-fit";
 
 type Bounds = CourseTwinManifest["bounds"];
 
@@ -77,13 +76,13 @@ export function drawWoodlandShade(
   texture: CanvasTexture,
   bounds: Bounds,
   trees: SceneryInstance[],
+  sun: Vector3,
 ) {
   const canvas: HTMLCanvasElement = texture.image;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const px = canvas.width / (bounds.maxX - bounds.minX),
     pz = canvas.height / (bounds.maxZ - bounds.minZ);
-  const sun = COURSE_SUN_DIRECTION;
   ctx.save();
   ctx.globalCompositeOperation = "multiply";
   ctx.fillStyle = "#ffff00";
@@ -104,6 +103,7 @@ export function drawWoodlandShade(
     const height = tree.height;
     const radius = height * tree.widthScale;
     shade(x, z, radius * 0.56, 0.58);
+    shade(x, z, Math.max(1, height * 0.13), 0.76);
     shade(
       x - ((height * sun.x) / sun.y) * 0.68,
       z - ((height * sun.z) / sun.y) * 0.68,

@@ -7,6 +7,7 @@ import {
   buildCourseTwinVirtualShot,
   drawCourseTwinShot,
   courseTwinShotPool,
+  courseTwinShotSelection,
   type CourseTwinRecordedShot,
   courseTwinAimDirectionDegToPoint,
   courseTwinVirtualClubOptions,
@@ -500,6 +501,22 @@ describe("Course Twin virtual round", () => {
     expect(courseTwinVirtualClubOptions(bag, 100.3, recordings, "fairway")).toEqual([iron]);
     expect(courseTwinVirtualClubOptions(bag, 25, [chip], "fairway", "pitch")).toEqual(bag);
     expect(courseTwinVirtualClubOptions(bag, 25, [chip], "fairway", "chip")).toEqual([gapWedge]);
+  });
+
+  it("opens a long wedge on a measured swing and respects hand-picked short shots", () => {
+    const bag = [wedgeSwing];
+    const half = { ...wedgeSwing, kind: "half" as const };
+    expect(courseTwinShotSelection(bag, gapWedge, 128, "tee")).toEqual({ kind: "full", pool: bag });
+    expect(courseTwinShotSelection([...bag, half], gapWedge, 128, "tee")).toEqual({
+      kind: "half",
+      pool: [half],
+    });
+    expect(courseTwinShotSelection(bag, gapWedge, 128, "tee", "half").kind).toBe("half");
+    expect(courseTwinShotSelection(bag, gapWedge, 85, "fairway").kind).toBe("half");
+    expect(courseTwinVirtualClubOptions([club, gapWedge], 128, bag, "tee")).toEqual([
+      gapWedge,
+      club,
+    ]);
   });
 
   it("uses a controlled half wedge by default inside one hundred yards", () => {

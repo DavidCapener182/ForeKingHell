@@ -1,5 +1,8 @@
 "use client";
-import { useProgressiveCourseImagery } from "./course-twin-progressive-texture";
+import {
+  useProgressiveCourseImagery,
+  useTiledCourseColour,
+} from "./course-twin-progressive-texture";
 import { drawCentrelineCut, drawWoodlandShade } from "./course-twin-ground-detail";
 import Link from "next/link";
 import { BranchLeaves, FoliageLayer } from "./course-twin-canopy";
@@ -21,7 +24,8 @@ import { FlightCamera, FlightClock, FlightControls, CourseViewTools } from "./co
 import { surroundingCanopy } from "@/lib/course-twin-surroundings";
 import { fairwayMeadow, meadowClearance, clearsTeeView } from "@/lib/course-twin-meadow";
 import { visualContour } from "@/lib/course-twin-contours";
-import { CourseLight, CourseTwinSunlight } from "./course-twin-sunlight";
+import { CourseLight, CourseTwinSunlight, useCourseSun } from "./course-twin-sunlight";
+import { CourseSurfaceDetail, useSurfaceRelief } from "./course-twin-surface-detail";
 import { BallFlightCamera, CourseTwinBall, FlightRibbon } from "./course-twin-ball";
 import { BALL_RADIUS_M, surfacePenalty } from "@/lib/course-twin-contact";
 import {
@@ -42,6 +46,7 @@ import {
 import { courseGrassLighting } from "./course-twin-atmosphere";
 import { CourseAtmosphere, CourseTwinSky, CourseHorizon } from "./course-twin-sky";
 import { CourseTwinDaylight } from "./course-twin-daylight";
+import { CourseTwinFinish } from "./course-twin-finish";
 import { courseTwinVisualFeatures } from "@/lib/course-twin-visual-features";
 import { courseTwinGreenContours } from "@/lib/course-twin-green-contours";
 import type { CourseTwinTerrainAsset } from "@/lib/course-twin-contract";
@@ -207,7 +212,7 @@ import type {
 } from "@/lib/course-twin-strategy";
 import {
   buildCourseTwinVirtualShot,
-  courseTwinShotPool,
+  courseTwinShotSelection,
   drawCourseTwinShot,
   recentCourseTwinPlayShots,
   type CourseTwinRecordedShot,
@@ -215,7 +220,6 @@ import {
   courseTwinAimDirectionDegToPoint,
   courseTwinAimLimitDeg,
   courseTwinVirtualClubOptions,
-  courseTwinSelectedShotKind,
   courseTwinVirtualShotKindOptions,
   type CourseTwinVirtualShot,
   type CourseTwinVirtualShotKind,
@@ -1195,15 +1199,16 @@ export function CourseTwinScene({
     virtualLieSurface,
     virtualStrategyClub?.clubType,
   );
-  const virtualShotKind = courseTwinSelectedShotKind(
-    virtualRemainingYd,
-    virtualLieSurface,
-    virtualStrategyClub?.clubType,
-    virtualShotKindChoice,
-  );
-  const shotPool = useMemo(
-    () => courseTwinShotPool(recordings, virtualStrategyClub?.clubId, virtualShotKind),
-    [recordings, virtualStrategyClub?.clubId, virtualShotKind],
+  const { kind: virtualShotKind, pool: shotPool } = useMemo(
+    () =>
+      courseTwinShotSelection(
+        recordings,
+        virtualStrategyClub,
+        virtualRemainingYd,
+        virtualLieSurface,
+        virtualShotKindChoice,
+      ),
+    [recordings, virtualStrategyClub, virtualRemainingYd, virtualLieSurface, virtualShotKindChoice],
   );
   const shotSource = !shotPool.length
     ? "unavailable"
@@ -4157,13 +4162,20 @@ export function CourseTwinScene({
             />
             {process.env.NODE_ENV === "development" ? <CourseTwinVisualProbe /> : null}
             <CourseTwinWind />
-            <CourseTwinDaylight enabled={renderQuality === "high"} />
+            <CourseTwinDaylight high={renderQuality === "high"} />
             <CourseTwinAdaptiveQuality renderQuality={renderQuality} />
+            <CourseTwinFinish
+              high={renderQuality === "high"}
+              golden={golden}
+              cut={`${manifest.course.id}-${holeNumber}-${mode}-${cameraView}-${followBall}`}
+              reducedMotion={reducedMotion}
+              allowBlur={!playing && !activeSimulation && !puttingFrom}
+            />
             <color attach="background" args={["#b6ced0"]} />
 
             <CourseLight.Provider value={golden}>
               <hemisphereLight
-                args={golden ? ["#cce1ff", "#918567", 0.97] : ["#d2e6ff", "#90a078", 1.04]}
+                args={golden ? ["#d5e6ff", "#839470", 0.64] : ["#e1efff", "#90a078", 0.73]}
               />
               <ambientLight color="#d9f0df" intensity={0.06} />
               <CourseTwinSunlight golden={golden} high={renderQuality === "high"} />
@@ -5758,19 +5770,10 @@ function CourseWorld({
     gl,
   );
   const panorama = useProgressiveCourseImagery("/course-twins/common/summer-sky.webp", gl);
-  const turf = useProgressiveCourseImagery(
+  const grass = useTiledCourseColour(
     renderQuality === "balanced" ? "/course-twins/common/materials/Grass005-Color.jpg" : null,
     gl,
   );
-  const grass = useMemo(() => {
-    if (!turf) return null;
-    const copy = turf.clone();
-    copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
-    copy.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    copy.needsUpdate = true;
-    return copy;
-  }, [turf, gl]);
-  useEffect(() => () => grass?.dispose(), [grass]);
   const mappedFeatures = useMemo(
     () => courseTwinVisualFeatures(displayManifest.features),
     [displayManifest.features],
@@ -5889,8 +5892,15 @@ function CourseWorld({
     sampleRenderedTerrain,
   ]);
 
+  const bunkers = overlays.some((feature) => feature.type === "bunker");
+  const sand = useTiledCourseColour(
+    bunkers && renderQuality === "balanced"
+      ? "/course-twins/common/materials/Ground080-Color.jpg"
+      : null,
+    gl,
+  );
   return (
-    <>
+    <CourseSurfaceDetail bunkers={bunkers}>
       <CourseAtmosphere distance={followBall ? 12 : (shotCamera?.distance ?? 0)} />
       <group
         name="Course landscape"
@@ -5941,7 +5951,7 @@ function CourseWorld({
             <SemanticFeature
               terrain={manifest.terrain.heightmap}
               key={feature.id}
-              grass={grass}
+              texture={feature.type === "bunker" ? sand : grass}
               feature={feature}
               sampleTerrain={sampleRenderedTerrain}
               high={renderQuality === "high"}
@@ -6106,13 +6116,15 @@ function CourseWorld({
           evening={evening}
         />
       </group>
-    </>
+    </CourseSurfaceDetail>
   );
 }
 
 function PuttingSurfaceMesh({ surface }: { surface: CourseTwinPuttingSurface }) {
+  const relief = useSurfaceRelief();
   const geometry = useMemo(() => {
     const positions = new Float32Array(surface.width * surface.height * 3);
+    const uv = new Float32Array(surface.width * surface.height * 2);
     const indices: number[] = [];
     const xSpan = surface.localBounds.maxX - surface.localBounds.minX;
     const zSpan = surface.localBounds.maxZ - surface.localBounds.minZ;
@@ -6125,6 +6137,9 @@ function PuttingSurfaceMesh({ surface }: { surface: CourseTwinPuttingSurface }) 
         positions[positionIndex + 1] = surface.elevationsM[sampleIndex] + 0.012;
         positions[positionIndex + 2] =
           surface.localBounds.minZ + (row / (surface.height - 1)) * zSpan;
+        uv[sampleIndex * 2] = positions[positionIndex] / pbrSurfaceAssets.green.metresPerTile;
+        uv[sampleIndex * 2 + 1] =
+          positions[positionIndex + 2] / pbrSurfaceAssets.green.metresPerTile;
         if (row < surface.height - 1 && column < surface.width - 1) {
           const nextRow = sampleIndex + surface.width;
           indices.push(
@@ -6140,6 +6155,7 @@ function PuttingSurfaceMesh({ surface }: { surface: CourseTwinPuttingSurface }) 
     }
     const mesh = new THREE.BufferGeometry();
     mesh.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    mesh.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     mesh.setIndex(indices);
     mesh.computeVertexNormals();
     return mesh;
@@ -6148,8 +6164,12 @@ function PuttingSurfaceMesh({ surface }: { surface: CourseTwinPuttingSurface }) 
   return (
     <mesh geometry={geometry} receiveShadow>
       <meshStandardMaterial
-        color="#4d8b3f"
-        roughness={0.93}
+        key={relief?.normalMap.uuid ?? "flat"}
+        color="#83ab62"
+        {...relief}
+        normalScale={[0.56, 0.56]}
+        roughness={1}
+        onBeforeCompile={courseGrassLighting}
         polygonOffset
         polygonOffsetFactor={-1}
       />
@@ -6245,6 +6265,7 @@ function BalancedTerrain({
   features: CourseTwinFeature[];
   onAimPoint: ((point: CourseTwinPoint) => void) | null;
 }) {
+  const relief = useSurfaceRelief();
   const loadedTexture = useTexture(imageryUrl);
   const sourceImage = loadedTexture.image as HTMLImageElement;
   const gl = useThree((state) => state.gl);
@@ -6298,8 +6319,10 @@ function BalancedTerrain({
       }
     >
       <meshStandardMaterial
-        key={grass?.uuid ?? "base"}
+        key={`${grass?.uuid ?? "base"}-${relief?.normalMap.uuid ?? "flat"}`}
         map={highDetailTexture ?? texture}
+        {...relief}
+        normalScale={[0.8, 0.8]}
         roughness={0.96}
         metalness={0}
         onBeforeCompile={(shader) => {
@@ -6316,6 +6339,15 @@ function BalancedTerrain({
           };
           shader.uniforms.courseGrass = { value: grass };
           shader.uniforms.grassStrength = { value: grass ? 1.0 : 0.0 };
+          shader.vertexShader =
+            "uniform vec2 courseTerrainSize;\n" +
+            shader.vertexShader.replace(
+              "#include <uv_vertex>",
+              `#include <uv_vertex>
+            #if defined(USE_NORMALMAP) && defined(USE_ROUGHNESSMAP)
+              vNormalMapUv = vRoughnessMapUv = vMapUv * courseTerrainSize / 2.25;
+            #endif`,
+            );
           shader.fragmentShader = shader.fragmentShader
             .replace(
               "#include <map_pars_fragment>",
@@ -6331,7 +6363,7 @@ function BalancedTerrain({
             )
             .replace("#include <map_fragment>", balancedCourseColour);
         }}
-        customProgramCacheKey={() => "course-balanced-turf-v6"}
+        customProgramCacheKey={() => "course-balanced-turf-v7"}
       />
     </mesh>
   );
@@ -6966,13 +6998,13 @@ function featherCourseTwinMask(source: HTMLCanvasElement, blurPx: number) {
 }
 
 function SemanticFeature({
-  grass,
+  texture,
   high,
   terrain,
   feature,
   sampleTerrain,
 }: {
-  grass: THREE.Texture | null;
+  texture: THREE.Texture | null;
   high: boolean;
   terrain?: CourseTwinTerrainAsset | null;
   feature: CourseTwinFeature;
@@ -6994,22 +7026,13 @@ function SemanticFeature({
   useEffect(() => () => geometry?.dispose(), [geometry]);
   return geometry ? (
     <mesh geometry={geometry} receiveShadow>
-      <SemanticTurfMaterial type={feature.type} high={high} grass={grass} />
+      {high ? (
+        <DetailedSemanticTurfMaterial type={feature.type} />
+      ) : (
+        <CutTurfMaterial texture={texture} type={feature.type} />
+      )}
     </mesh>
   ) : null;
-}
-
-function SemanticTurfMaterial({
-  type,
-  high,
-  grass,
-}: {
-  type: CourseTwinFeature["type"];
-  high: boolean;
-  grass: THREE.Texture | null;
-}) {
-  if (high) return <DetailedSemanticTurfMaterial type={type} />;
-  return <CutTurfMaterial texture={grass} type={type} />;
 }
 
 function DetailedSemanticTurfMaterial({ type }: { type: CourseTwinFeature["type"] }) {
@@ -7039,11 +7062,17 @@ function CutTurfMaterial({
   texture: THREE.Texture | null;
   type: CourseTwinFeature["type"];
 }) {
+  const sand = type === "bunker";
+  const relief = useSurfaceRelief(sand);
+  const strength = sand ? 1.45 : type === "tee" ? 0.87 : 0.56;
   return (
     <meshStandardMaterial
+      key={`${texture?.uuid ?? "base"}-${relief?.normalMap.uuid ?? "flat"}`}
       map={texture}
-      color={type === "bunker" ? "#ecd9b8" : type === "tee" ? "#759e4b" : "#89b65a"}
-      roughness={0.94}
+      color={sand ? "#e6d7b6" : type === "tee" ? "#6b954e" : "#83ab62"}
+      {...relief}
+      normalScale={[strength, strength]}
+      roughness={sand ? 0.97 : 1}
       polygonOffset
       polygonOffsetFactor={-1}
       polygonOffsetUnits={-2}
@@ -7154,9 +7183,10 @@ function InstancedVegetation({
     [placements, cameraPosition, cameraStart, sampleTerrain, clear, holes],
   );
   const enhanced = new URLSearchParams(location.search).get("scenery") !== "off";
+  const sun = useCourseSun();
   useLayoutEffect(() => {
-    drawWoodlandShade(mowing, terrainBounds, trees);
-  }, [mowing, terrainBounds, trees]);
+    drawWoodlandShade(mowing, terrainBounds, trees, sun);
+  }, [mowing, terrainBounds, trees, sun]);
   const crown = useProgressiveCourseImagery(
     enhanced && !tropical ? "/course-twins/common/oak-crown.webp" : null,
     gl,
@@ -7301,7 +7331,7 @@ function HoleGeometry({
       ) : null}
       {showNumber && !dimmed ? <HoleNumberMarker position={tee} number={hole.holeNumber} /> : null}
       {showPin ? <CourseMarker kind="flag" position={green} /> : null}
-      {selected ? <HoleFlag position={green} ground={sampleTerrain} /> : null}
+      {selected ? <HoleFlag position={green} ground={sampleTerrain} marker={showPin} /> : null}
     </group>
   );
 }

@@ -20,6 +20,46 @@ export type CourseTwinDeviceSignals = {
   viewportWidth: number;
 };
 
+/** Colour + depth, two half-float histories and a quarter-size bloom buffer
+ * cost just under 29 bytes per physical pixel. Reserve room for scenery. */
+export function courseTwinFilmPixelLimit(device: CourseTwinDeviceSignals, high: boolean) {
+  if (
+    device.saveData ||
+    device.reducedMotion ||
+    (device.deviceMemoryGb ?? Infinity) <= 4 ||
+    (device.hardwareConcurrency ?? Infinity) <= 4
+  )
+    return 0;
+  return high && device.viewportWidth >= 1024 ? 3_200_000 : 1_100_000;
+}
+
+/** Ignore loading, tab switches and isolated stalls. Stop allocating the
+ * optional buffers when a sustained run drops below real-time play. */
+export class CourseTwinFrameBudget {
+  private elapsed = 0;
+  private slow = 0;
+  private frames = 0;
+  private warmup = 0;
+  exceeded = false;
+
+  sample(seconds: number) {
+    if (this.exceeded || seconds <= 0 || seconds > 1) return;
+    // Ignore the first shader compiles and the initial terrain upload.
+    // Count frames, not time, so a few long uploads don't dominate a window.
+    if (this.warmup < 2) {
+      this.warmup += seconds;
+      return;
+    }
+    this.elapsed += Math.min(seconds, 0.2);
+    this.frames++;
+    if (seconds > 1 / 28) this.slow++;
+    if (this.elapsed >= 2.5) {
+      this.exceeded = this.slow / this.frames > 0.7;
+      this.elapsed = this.slow = this.frames = 0;
+    }
+  }
+}
+
 export function courseTwinRenderQuality(signals: CourseTwinDeviceSignals): CourseTwinRenderQuality {
   if (signals.override === "2d" || signals.override === "fallback") return "fallback";
   if (signals.override === "balanced") return "balanced";

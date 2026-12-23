@@ -6,14 +6,17 @@ import * as THREE from "three";
 import { useCourseSun } from "./course-twin-sunlight";
 import type { CourseTwinTerrainSampler } from "@/lib/course-twin-terrain";
 import { useProgressiveCourseImagery } from "./course-twin-progressive-texture";
+import { pinMarkerOpacity } from "./course-twin-markers";
 
 /** Real-world metre scale; the sewn hoist stays fixed while the free edge flutters. */
 export function HoleFlag({
   position,
   ground,
+  marker,
 }: {
   position: [number, number, number];
   ground: CourseTwinTerrainSampler;
+  marker: boolean;
 }) {
   const sun = useCourseSun();
   const [px, py, pz] = position;
@@ -47,16 +50,18 @@ export function HoleFlag({
   }, [px, py, pz, ground, sun]);
   useEffect(() => () => shadow.dispose(), [shadow]);
   const gl = useThree((state) => state.gl);
-  const logo = useProgressiveCourseImagery("/brand/lm-world-tour-logo.png", gl);
+  const logo = useProgressiveCourseImagery("/icons/lmwt-icon-192.png", gl);
   const pole = useRef<THREE.Group>(null);
+  const flag = useRef<THREE.Group>(null);
   const cloth = useRef<THREE.PlaneGeometry>(null);
   const print = useMemo(() => {
     if (!logo || !(logo.image instanceof HTMLImageElement)) return null;
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 640;
+    canvas.width = 512;
+    canvas.height = 320;
     const context = canvas.getContext("2d");
     if (!context) return null;
+    context.scale(0.5, 0.5);
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, 1024, 640);
     context.strokeStyle = "#c89b42";
@@ -82,11 +87,12 @@ export function HoleFlag({
   useFrame(({ clock, scene, camera, size }) => {
     // Subpixel geometry flickers in the approach view. Preserve the pin position
     // and height while keeping a narrow screen-space silhouette at distance.
-    if (pole.current && camera instanceof THREE.PerspectiveCamera) {
-      const distance = camera.position.distanceTo(pole.current.parent!.parent!.position);
+    if (flag.current && pole.current && camera instanceof THREE.PerspectiveCamera) {
+      const distance = camera.position.distanceTo(flag.current.position);
       const pixel =
-        (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) /
-        Math.max(1, size.height);
+        (2 * distance) / (Math.max(1, size.height) * camera.projectionMatrix.elements[5]);
+      flag.current.visible = !marker || pinMarkerOpacity(pixel) < 0.9;
+      if (!flag.current.visible) return;
       const width = THREE.MathUtils.clamp((pixel * 1.4) / 0.028, 1, 3.5);
       pole.current.scale.set(width, 1, width);
     }
@@ -110,7 +116,7 @@ export function HoleFlag({
   });
 
   return (
-    <group position={position} name="LM World Tour flagstick">
+    <group ref={flag} position={position} name="LM World Tour flagstick">
       <mesh geometry={shadow} renderOrder={9}>
         <shaderMaterial
           transparent
@@ -149,10 +155,11 @@ export function HoleFlag({
           <mesh position={[0.018, 2.58, 0]} castShadow receiveShadow>
             <planeGeometry ref={cloth} args={[1.05, 0.66, 24, 12]} />
             <meshStandardMaterial
+              key={print?.uuid ?? "plain"}
               map={print}
               emissiveMap={print}
               emissive="#ffeece"
-              emissiveIntensity={0.48}
+              emissiveIntensity={0.18}
               color="#ffffff"
               side={THREE.DoubleSide}
               roughness={0.93}

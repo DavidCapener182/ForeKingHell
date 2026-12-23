@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 
 /** Optional image lifetime is independent of React, including late loads after a course change. */
@@ -50,4 +50,18 @@ export function useProgressiveCourseImagery(
     return loadCourseTexture(url, gl, (texture) => setLoaded({ texture, url }), fallbackUrl);
   }, [url, gl, fallbackUrl]);
   return loaded?.url === url ? loaded.texture : null;
+}
+
+export function useTiledCourseColour(url: string | null, gl: THREE.WebGLRenderer) {
+  const texture = useProgressiveCourseImagery(url, gl);
+  const tile = useMemo(() => {
+    if (!texture) return null;
+    const copy = texture.clone();
+    copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
+    copy.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    copy.needsUpdate = true;
+    return copy;
+  }, [texture, gl]);
+  useEffect(() => () => tile?.dispose(), [tile]);
+  return tile;
 }

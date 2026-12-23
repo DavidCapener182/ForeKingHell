@@ -91,6 +91,7 @@ export function CourseTwinVisualProbe() {
         });
         state.scene.traverse(() => objects++);
         return {
+          pipeline: state.scene.userData.finish,
           sunlight,
           lod,
           dpr: state.gl.getPixelRatio(),

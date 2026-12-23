@@ -32,10 +32,8 @@ export const courseSkySample = `
   }
 `;
 
-/** Directional atmospheric scattering in the materials' existing fog pass.
- * This preserves MSAA and avoids another scene render or full-screen target.
- * Use view depth relative to the current zoom so an aerial green stays clear.
- */
+/** Mix air and reflected light in linear space. The lake camera, HDR buffer
+ * and direct-to-screen fallback then see the same atmospheric depth. */
 export function coursePerspective(shader: WebGLProgramParametersWithUniforms) {
   shader.uniforms.courseSun = { value: COURSE_SUN_DIRECTION };
   shader.vertexShader =
@@ -47,8 +45,8 @@ export function coursePerspective(shader: WebGLProgramParametersWithUniforms) {
     );
   shader.fragmentShader =
     "uniform vec3 courseSun;\nvarying vec3 vCourseLook;\n" +
-    shader.fragmentShader.replace(
-      "#include <fog_fragment>",
+    shader.fragmentShader.replace("#include <fog_fragment>", "").replace(
+      "#include <tonemapping_fragment>",
       `
     #if defined(USE_FOG) && !defined(FOG_EXP2)
       vec3 look = normalize(vCourseLook);
@@ -60,12 +58,14 @@ export function coursePerspective(shader: WebGLProgramParametersWithUniforms) {
       #endif
       float facingSun = max(dot(look,lightDir),0.);
       float scattering = pow(facingSun, 5.);
-      vec3 hazeColour = mix(vec3(0.72,0.78,0.84), vec3(1.0,0.84,0.63), scattering);
-      float haze = 1.0 - exp(-pathLength*(0.36 + 1.28*pathLength + 0.43*scattering));
+      float horizon = 1.0 - smoothstep(0.02,0.39,abs(look.y));
+      vec3 hazeColour = mix(vec3(0.42,0.58,0.72), vec3(1.0,0.67,0.39), scattering);
+      float haze = 1.0 - exp(-pathLength*(0.37 + 1.04*pathLength + 0.29*horizon + 0.53*scattering));
       float glare = pow(facingSun, 36.)*0.088 + pow(facingSun,240.)*0.22;
       gl_FragColor.rgb = mix(gl_FragColor.rgb,hazeColour,clamp(haze,0.,1.));
       gl_FragColor.rgb += glare * vec3(1.0,0.72,0.34) * smoothstep(3.,90.,distanceToEye);
     #endif
+    #include <tonemapping_fragment>
     `,
     );
 }
@@ -76,8 +76,8 @@ export function courseGrassLighting(shader: WebGLProgramParametersWithUniforms) 
   coursePerspective(shader);
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
-    `vec3 grassGlint = min(totalSpecular,vec3(0.15))*vec3(.21,.30,.10);
-    outgoingLight = totalDiffuse * vec3(0.82,1.04,0.91) + grassGlint + totalEmissiveRadiance;
+    `vec3 grassGlint = min(totalSpecular,vec3(0.16))*vec3(.28,.32,.24);
+    outgoingLight = totalDiffuse * vec3(0.86,0.97,0.90) + grassGlint + totalEmissiveRadiance;
     #include <opaque_fragment>`,
   );
 }

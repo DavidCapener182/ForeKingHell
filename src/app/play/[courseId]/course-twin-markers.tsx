@@ -10,6 +10,11 @@ type MarkerProps = {
   label?: string;
 };
 
+export function pinMarkerOpacity(metresPerPixel: number) {
+  const projected = 2.39 / Math.max(0.001, metresPerPixel);
+  return 1 - THREE.MathUtils.smoothstep(projected, 18, 30);
+}
+
 function markerArtwork(kind: MarkerProps["kind"], label: string) {
   const canvas = document.createElement("canvas");
   const width = kind === "carry" ? 116 : 40;
@@ -101,6 +106,14 @@ export function CourseMarker({ position, kind, label = "" }: MarkerProps) {
     if (!sprite.current) return;
     const scale = 2 / (size.height * camera.projectionMatrix.elements[5]);
     sprite.current.scale.set(width * scale, height * scale, 1);
+    // The actual flagstick takes over as it becomes legible, including
+    // when the player moves in close from the overhead or free camera.
+    if (kind === "flag") {
+      const distance = camera.position.distanceTo(sprite.current.position);
+      const opacity = pinMarkerOpacity(distance * scale);
+      sprite.current.visible = opacity > 0.01;
+      sprite.current.material.opacity = opacity;
+    }
   });
   return (
     <sprite
