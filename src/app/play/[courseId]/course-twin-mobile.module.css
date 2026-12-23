@@ -181,6 +181,11 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+/* This drawer scrolls its own contents. Vaul's offscreen drag backdrop
+   otherwise scrolls over the lower controls and intercepts Start. */
+.controlsPanel[data-vaul-drawer]::after {
+  display: none;
+}
 .controlsPanel :is(input, select):not([type="range"], [type="checkbox"], [type="radio"]) {
   min-height: 2.75rem;
   color: white;

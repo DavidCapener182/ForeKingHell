@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import postgres from "postgres";
 
 import { prepareFlightPathFixture } from "./flight-path-fixture";
 import {
@@ -742,6 +743,112 @@ test.describe("Course Twin", () => {
     expectBoxesNotToOverlap(boxes.holeHud, boxes.currentPlan);
     expectBoxesNotToOverlap(boxes.modeDock, boxes.currentPlan);
     expectBoxesNotToOverlap(boxes.currentPlan, boxes.holeNav);
+  });
+
+  test("starts Bootle's 18-hole My Bag round from the phone controls", async ({ page }, info) => {
+    test.setTimeout(120_000);
+    test.skip(!hasLocalAuthBypass, "Requires a disposable local golfer.");
+    const courseId = "9beb5429-67e4-4f4e-a187-adbe0df74b62";
+    localFixtures.set(
+      page,
+      await prepareFlightPathFixture(page, String(info.project.use.baseURL), true),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `/surface/companion?next=${encodeURIComponent(`/play/${courseId}?mode=play&quality=balanced`)}`,
+      { waitUntil: "domcontentloaded" },
+    );
+    await expectPageReady(page, /Bootle Golf Course/i);
+    await page.getByRole("button", { name: "Set up round" }).click();
+    const start = page.getByRole("button", { name: "Start 18-hole My Bag round" });
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect
+      .poll(() => readRoundLedger(page))
+      .toMatchObject({
+        mode: "play",
+        status: "in_progress",
+        holeCount: 18,
+        currentHole: 1,
+      });
+    const tray = page.locator("[data-course-twin-action-tray]");
+    const play = tray.getByRole("button", { name: /^Play / });
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    const label = tray.locator("[data-course-twin-shot-label]");
+    await expect(label).toContainText("Saved swing");
+    await expect(tray.getByRole("button", { name: "Full", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await play.click();
+    await expect(label).toContainText(/#\d+/);
+    await expect(label).not.toContainText("Scaled");
+    await expect.poll(async () => (await readRoundLedger(page)).version).toBeGreaterThan(1);
+  });
+
+  test("offers Plan on a planning-only course without starting an unsupported round", async ({
+    page,
+  }, info) => {
+    test.skip(!hasLocalAuthBypass, "Requires a disposable local golfer.");
+    const courseId = "4cdf3280-af61-44a4-9b7d-5953042f1cd9";
+    localFixtures.set(
+      page,
+      await prepareFlightPathFixture(page, String(info.project.use.baseURL), true),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      "/surface/companion?next=" +
+        encodeURIComponent("/play/" + courseId + "?mode=play&quality=balanced"),
+      { waitUntil: "domcontentloaded" },
+    );
+    await expectPageReady(page, /Blackwell Golf Club/i);
+    const tray = page.locator("[data-course-twin-action-tray]");
+    await expect(tray).toContainText("My Bag unavailable");
+    await expect(page.getByRole("button", { name: "Set up round" })).toHaveCount(0);
+    await tray.getByRole("button", { name: "Open Plan" }).click();
+    await expect.poll(() => readRuntimeMode(page)).toBe("strategy");
+  });
+
+  test("limits My Bag swings to the last three months on start and resume", async ({
+    page,
+  }, info) => {
+    test.skip(!hasLocalAuthBypass, "Requires the disposable local flight-path fixture.");
+    const fixture = await prepareFlightPathFixture(page, String(info.project.use.baseURL));
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const path = "/api/course-twins/9beb5429-67e4-4f4e-a187-adbe0df74b62/rounds";
+    try {
+      // All three were imported together, but only one was hit in the eligible window.
+      await sql`update fkh_shots set shot_at = case shot_number
+        when 1 then now() - interval '4 months'
+        when 2 then now() - interval '70 days'
+        else now() + interval '1 day' end
+        where session_id = ${fixture.sessionId!}`;
+      const created = await page.request.post(path, {
+        data: {
+          mode: "play",
+          holeCount: 18,
+          startingHole: 1,
+          rules: {
+            windSpeedMph: 0,
+            windDirectionDeg: 0,
+            greenRule: "automatic_putts",
+            mulligansAllowed: true,
+            competition: false,
+          },
+        },
+      });
+      expect(created.status()).toBe(201);
+      const round = await created.json();
+      expect(round.playShots).toMatchObject([{ shotNumber: 2, kind: "full" }]);
+      await sql`update fkh_shots set shot_at = now() - interval '4 months'
+        where session_id = ${fixture.sessionId!} and shot_number = 2`;
+      const resumed = await page.request.get(path);
+      expect(resumed.status()).toBe(200);
+      expect(await resumed.json()).toMatchObject({ id: round.id, playShots: [] });
+    } finally {
+      await sql.end();
+      await fixture();
+    }
   });
 
   test("starts, resumes and safely abandons a persisted My Bag round", async ({ page }) => {

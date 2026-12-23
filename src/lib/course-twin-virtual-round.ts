@@ -4,6 +4,7 @@ import type {
   CourseTwinPoint,
   CourseTwinReplayShot,
 } from "@/lib/course-twin-contract";
+import { courseTwinPlayShotCutoff } from "@/lib/course-twin-recent-shots";
 import type { CourseTwinSurface } from "@/lib/course-twin-surface";
 import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
 
@@ -27,13 +28,26 @@ export type CourseTwinRecordedShot = {
   spinAxisDeg: number | null;
 };
 
-/** Keep the club ID (including model/loft) and every measurement on one row. */
+const PLAY_SHOT_HALF_LIFE_MS = 30 * 24 * 60 * 60 * 1_000;
+
+export function recentCourseTwinPlayShots(
+  shots: readonly CourseTwinRecordedShot[],
+  now = new Date(),
+) {
+  const cutoff = courseTwinPlayShotCutoff(now).getTime();
+  return shots.filter((row) => {
+    const at = Date.parse(row.shotAt);
+    return at >= cutoff && at <= now.getTime();
+  });
+}
+
+/** Filter by date before deciding if a short shot needs a scaled full swing. */
 export function courseTwinShotPool(
   shots: readonly CourseTwinRecordedShot[],
   clubId: string | undefined,
   kind: CourseTwinVirtualShotKind,
 ) {
-  const clubShots = shots.filter((row) => row.clubId === clubId);
+  const clubShots = recentCourseTwinPlayShots(shots.filter((row) => row.clubId === clubId));
   const exact = clubShots.filter((row) => row.kind === kind);
   return exact.length || kind === "full" ? exact : clubShots.filter((row) => row.kind === "full");
 }
@@ -43,9 +57,23 @@ export function drawCourseTwinShot(
   previousId?: string,
   random: () => number = Math.random,
 ) {
+  // A round can stay open past the cutoff. Drop expired swings before repeat avoidance.
+  const now = new Date();
+  const recent = recentCourseTwinPlayShots(pool, now);
   const choices =
-    pool.length > 1 && previousId ? pool.filter((row) => row.id !== previousId) : pool;
-  return choices.length ? choices[Math.floor(random() * choices.length)] : null;
+    recent.length > 1 && previousId ? recent.filter((row) => row.id !== previousId) : recent;
+  if (!choices.length) return null;
+
+  // Weight the draw, never the measurements. A 30-day-old swing gets half today's weight.
+  const weights = choices.map(
+    (row) => 2 ** ((Date.parse(row.shotAt) - now.getTime()) / PLAY_SHOT_HALF_LIFE_MS),
+  );
+  let target = random() * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let index = 0; index < choices.length - 1; index++) {
+    target -= weights[index];
+    if (target < 0) return choices[index];
+  }
+  return choices[choices.length - 1];
 }
 
 export type CourseTwinVirtualShot = {
@@ -119,6 +147,22 @@ export function courseTwinSelectedShotKind(
     : courseTwinVirtualShotKind(remainingYd, lieSurface, clubType);
 }
 
+export function courseTwinShotSelection(
+  recordings: readonly CourseTwinRecordedShot[],
+  club: Pick<CourseTwinStrategyClub, "clubId" | "clubType"> | null | undefined,
+  remainingYd: number,
+  lieSurface: CourseTwinSurface,
+  choice?: CourseTwinVirtualShotKind | null,
+) {
+  const suggested = courseTwinSelectedShotKind(remainingYd, lieSurface, club?.clubType, choice);
+  const pool = courseTwinShotPool(recordings, club?.clubId, suggested);
+  // Just beyond 100 yd a wedge can offer Half and Full. If there is no
+  // measured half swing, prefer the actual full swing until the player opts in.
+  const preferFull =
+    !choice && Math.round(remainingYd) > 100 && suggested === "half" && pool[0]?.kind === "full";
+  return { kind: preferFull ? ("full" as const) : suggested, pool };
+}
+
 export function courseTwinVirtualClubOptions(
   clubs: CourseTwinStrategyClub[],
   remainingYd: number,
@@ -126,7 +170,6 @@ export function courseTwinVirtualClubOptions(
   lieSurface: CourseTwinSurface,
   choice?: CourseTwinVirtualShotKind | null,
 ) {
-  if (Math.round(remainingYd) > 100) return clubs;
   // A strategy profile may have distances but no trustworthy direction.
   // Check the saved swing before giving wedges priority over other clubs.
   const playable = clubs.filter((club) => {
@@ -135,6 +178,11 @@ export function courseTwinVirtualClubOptions(
   });
   // Keep the shot-type controls available when only a different kind has data.
   if (!playable.length) return clubs;
+  if (Math.round(remainingYd) > 100) {
+    // Keep clubs with older strategy numbers selectable but start with a
+    // playable club. Explicit selections remain under the player's control.
+    return [...playable, ...clubs.filter((club) => !playable.includes(club))];
+  }
   const scoringClubs = playable
     .filter((club) => isScoringClub(club.clubType))
     .sort((left, right) => left.shotModel.carryMedianYd - right.shotModel.carryMedianYd);

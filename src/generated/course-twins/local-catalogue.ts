@@ -326,10 +326,10 @@ export const localCourseTwinMetadataByCourseId: Record<string, LocalCourseTwinMe
   "9beb5429-67e4-4f4e-a187-adbe0df74b62": {
     courseId: "9beb5429-67e4-4f4e-a187-adbe0df74b62",
     name: "Bootle Golf Course (Bootle)",
-    grade: "C",
+    grade: "B",
     previewImageUrl: "/course-twins/bootle-golf-course-v1/imagery.jpg",
     mappedHoles: 18,
-    terrainResolutionM: 30,
+    terrainResolutionM: 2.4441771746380416,
   },
 };
 

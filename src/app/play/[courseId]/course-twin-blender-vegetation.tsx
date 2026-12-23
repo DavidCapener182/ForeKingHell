@@ -7,6 +7,7 @@ import { coursePerspective } from "./course-twin-atmosphere";
 import { courseWindShader } from "./course-twin-wind";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { partitionScenery, type SceneryInstance } from "@/lib/course-twin-scenery";
+import { meadowPatches } from "@/lib/course-twin-meadow";
 
 type Part = {
   geometry: THREE.BufferGeometry;
@@ -14,6 +15,54 @@ type Part = {
   depth?: THREE.MeshDepthMaterial;
 };
 type Library = { near: Part[]; mid: Part[]; dispose: () => void };
+
+/** The cutouts represent many leaves, rather than one flat opaque face.
+ * Shade the crown by its outward direction and transmit warm backlight. */
+function oakLighting(shader: THREE.WebGLProgramParametersWithUniforms, leaves: boolean) {
+  const varying = "varying vec3 vBranch;\n";
+  shader.vertexShader =
+    varying +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vBranch = mat3(instanceMatrix) * (position - vec3(0.,.58,0.));`,
+    );
+  shader.fragmentShader = varying + shader.fragmentShader;
+  if (leaves) {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        // The embedded small cutout has black transparent texels. Compensate
+        // for dark filtering along a leaf edge and at distant mip levels.
+        diffuseColor.rgb *= vec3(4.1,2.45,4.2) / max(.56,diffuseColor.a);`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `
+        vec3 sunDir = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
+        vec3 ray = normalize(vCourseLook);
+        vec3 outward = normalize(vBranch);
+        float rim = smoothstep(-.64,.92,dot(outward,sunDir));
+        float sky = smoothstep(-.7,1.,outward.y);
+        float through = pow(max(dot(ray,sunDir),0.),3.5);
+        vec3 bounced = mix(vec3(.23,.31,.36),vec3(.84,.79,.47),.55*rim+.45*sky);
+        vec3 translucent = vec3(.76,.53,.18)*through*(.16+.84*rim);
+        outgoingLight = totalDiffuse*.56 + totalSpecular*.24 + diffuseColor.rgb*(bounced+translucent);
+        #include <opaque_fragment>`,
+      );
+  } else {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+      #include <color_fragment>
+      vec2 bark = vBranch.xz + .017*sin(vBranch.y*vec2(9.,13.));
+      float ridges = sin(123.*bark.x+2.8*sin(23.*bark.y))*cos(71.*bark.y);
+      float fadeGrain = 1.0-smoothstep(.008,.04,length(fwidth(bark)));
+      diffuseColor.rgb *= vec3(1.68,1.91,2.08)*(1.+.28*fadeGrain*ridges);`,
+    );
+  }
+}
 
 async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): Promise<Library> {
   const scenes: THREE.Group[] = [];
@@ -73,11 +122,7 @@ async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): P
               material.side = THREE.DoubleSide;
               material.emissive.setRGB(0.05, 0.075, 0.018);
             }
-            if (asset === "park_oak" && material.map) {
-              material.emissiveMap = material.map;
-              material.emissive.setRGB(0.85, 0.72, 0.36);
-              material.alphaTest = 0.36;
-            }
+            if (asset === "park_oak" && material.map) material.alphaTest = 0.39;
             // Preserve exported opaque bark/paint/glass behaviour. Only cutout
             // foliage needs double-sided rendering and an alpha shadow mask.
             const cutout = material.alphaTest > 0 || /leaf|leaves|foliage/i.test(material.name);
@@ -94,12 +139,16 @@ async function loadLibrary(asset: string, signal: AbortSignal, high: boolean): P
           }
         }
         let depth: THREE.MeshDepthMaterial | undefined;
-        if (asset !== "parked_car" && object.material instanceof THREE.MeshStandardMaterial) {
+        if (object.material instanceof THREE.MeshStandardMaterial) {
+          const leaves = Boolean(object.material.map);
           object.material.onBeforeCompile = (shader) => {
-            courseWindShader(shader);
+            if (asset !== "parked_car") courseWindShader(shader);
             coursePerspective(shader);
+            if (asset === "park_oak") oakLighting(shader, leaves);
           };
-          object.material.customProgramCacheKey = () => "course-model-wind-v1";
+          object.material.customProgramCacheKey = () => `course-model-${asset}-${leaves}`;
+        }
+        if (asset !== "parked_car" && object.material instanceof THREE.MeshStandardMaterial) {
           depth = new THREE.MeshDepthMaterial({
             depthPacking: THREE.RGBADepthPacking,
             map: object.material.map,
@@ -138,6 +187,10 @@ export function BlenderVegetation({
   detail?: (instances: SceneryInstance[]) => ReactNode;
 }) {
   const [library, setLibrary] = useState<Library | null>(null);
+  const patches = useMemo(
+    () => (asset === "fescue" ? meadowPatches(instances) : []),
+    [asset, instances],
+  );
   const [partition, setPartition] = useState(() =>
     partitionScenery(instances, { x: 1e9, y: 0, z: 0 }, high),
   );
@@ -221,9 +274,17 @@ export function BlenderVegetation({
       }}
     >
       {asset === "fescue" && library
-        ? library[high ? "near" : "mid"].map((part, i) => (
-            <ModelInstances key={i} part={part} vehicles={false} instances={instances} />
-          ))
+        ? library[high ? "near" : "mid"].flatMap((part, i) =>
+            patches.map(([key, patch]) => (
+              <ModelInstances
+                key={i + "-" + key}
+                part={part}
+                vehicles={false}
+                instances={patch}
+                casts={high}
+              />
+            )),
+          )
         : null}
       {asset !== "fescue" && fallback(valid ? partition.far.map((i) => instances[i]) : instances)}
       {valid && detail?.([...partition.near, ...partition.mid].map((i) => instances[i]))}
@@ -247,10 +308,12 @@ function ModelInstances({
   part,
   instances,
   vehicles,
+  casts = true,
 }: {
   part: Part;
   instances: SceneryInstance[];
   vehicles: boolean;
+  casts?: boolean;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -283,7 +346,7 @@ function ModelInstances({
     <instancedMesh
       ref={ref}
       args={[part.geometry, part.material, instances.length]}
-      castShadow
+      castShadow={casts}
       customDepthMaterial={part.depth}
       receiveShadow
       dispose={null}

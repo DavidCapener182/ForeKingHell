@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fairwayMeadow, meadowClearance, clearsTeeView } from "./course-twin-meadow";
+import { fairwayMeadow, meadowClearance, clearsTeeView, meadowPatches } from "./course-twin-meadow";
 import type { CourseTwinFeature, CourseTwinHole } from "./course-twin-contract";
 
 const strip: CourseTwinFeature = {
@@ -26,6 +26,18 @@ const hole: CourseTwinHole = {
   centerline: [],
 };
 describe("Parkland scenery", () => {
+  it("keeps every grass tuft in a stable spatial batch, including west of the origin", () => {
+    const a = { x: -1, z: 2 },
+      b = { x: 1, z: 2 },
+      c = { x: -2, z: 3 },
+      d = { x: 1, z: 77 };
+    expect(meadowPatches([a, b, c, d])).toEqual([
+      ["-1,0", [a, c]],
+      ["0,0", [b]],
+      ["0,1", [d]],
+    ]);
+    expect(meadowPatches([])).toEqual([]);
+  });
   it("keeps planting off playing surfaces, roads and buildings across grid cells", () => {
     for (const type of ["tee", "green", "fairway", "bunker", "water"] as const) {
       const clear = meadowClearance([{ ...strip, type }], {

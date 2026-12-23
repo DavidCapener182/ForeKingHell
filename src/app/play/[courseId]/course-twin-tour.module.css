@@ -85,7 +85,6 @@
     left: var(--safe-left);
     right: auto;
     padding: 0;
-    background: var(--surface, rgb(5 30 24 / 88%));
   }
   .tools span {
     display: none;

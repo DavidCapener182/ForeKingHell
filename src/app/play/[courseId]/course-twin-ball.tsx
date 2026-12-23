@@ -12,7 +12,6 @@ import {
 } from "@/lib/course-twin-physics";
 import type { CourseTwinTerrainSampler } from "@/lib/course-twin-terrain";
 import { useCourseSun } from "./course-twin-sunlight";
-import { COURSE_SUN_DIRECTION } from "@/lib/course-twin-shadow-fit";
 
 type TrackingProps = {
   simulation: CourseTwinReplaySimulation;
@@ -178,21 +177,12 @@ export function FlightRibbon({
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const SHADOW_AZIMUTH = -Math.atan2(COURSE_SUN_DIRECTION.z, COURSE_SUN_DIRECTION.x);
 
 /** A pair of soft penumbras on the local tangent. The course-wide shadow
  * texels are larger than a golf ball, particularly on a mobile GPU. */
-export function ContactShadow({
-  size,
-  stretch = 1,
-  opacity = 0.64,
-}: {
-  size: number;
-  stretch?: number;
-  opacity?: number;
-}) {
+function ContactShadow({ size, opacity = 0.64 }: { size: number; opacity?: number }) {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[size * stretch, size, 1]} renderOrder={10}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[size, size, 1]} renderOrder={10}>
       <planeGeometry args={[2, 2]} />
       <shaderMaterial
         transparent
@@ -273,6 +263,9 @@ export function CourseTwinBall({
   const sphere = useRef<THREE.Mesh>(null);
   const contact = useRef<THREE.Group>(null);
   const cast = useRef<THREE.Group>(null);
+  const ellipse = useRef<THREE.Group>(null);
+  const slopeRotation = useMemo(() => new THREE.Quaternion(), []);
+  const localLight = useMemo(() => new THREE.Vector3(), []);
   const axis = useMemo(() => new THREE.Vector3(), []);
   const normal = useMemo(() => new THREE.Vector3(), []);
   const cameraSpace = useMemo(() => new THREE.Vector3(), []);
@@ -326,12 +319,25 @@ export function CourseTwinBall({
     base.quaternion.setFromUnitVectors(UP, normal);
     base.position.set(p.x, floor + 0.002, p.z);
     base.scale.setScalar(radius * (1 - Math.min(1, gap / 0.22)));
-    const shift = (gap + BALL_RADIUS_M) / sun.y;
+    // Intersect the ray through the ball with the local slope. The
+    // projection of a sphere is an ellipse stretched along that tangent.
+    const incidence = normal.dot(sun);
+    if (!ellipse.current || incidence <= 0) {
+      shadow.visible = false;
+      return;
+    }
+    const stretch = 1 / Math.max(0.18, incidence);
+    const shift = (gap + BALL_RADIUS_M) * normal.y * stretch;
+    localLight.copy(sun).applyQuaternion(slopeRotation.copy(base.quaternion).invert());
+    ellipse.current.rotation.y = -Math.atan2(localLight.z, localLight.x);
+    ellipse.current.scale.x = stretch;
     const sx = p.x - sun.x * shift,
       sz = p.z - sun.z * shift;
     shadow.position.set(sx, ground(sx, sz) + 0.002, sz);
     shadow.quaternion.copy(base.quaternion);
-    shadow.scale.setScalar(radius * (1 - Math.min(1, gap / 0.95)));
+    shadow.scale.setScalar(
+      radius * (1 - Math.min(1, gap / 0.95)) * THREE.MathUtils.smoothstep(incidence, 0, 0.15),
+    );
   });
   return (
     <group name="Golf ball">
@@ -339,8 +345,8 @@ export function CourseTwinBall({
         <ContactShadow size={1.75} opacity={0.86} />
       </group>
       <group ref={cast}>
-        <group rotation={[0, SHADOW_AZIMUTH, 0]}>
-          <ContactShadow size={1.36} stretch={3.25} opacity={0.54} />
+        <group ref={ellipse}>
+          <ContactShadow size={1.36} opacity={0.54} />
         </group>
       </group>
       <mesh ref={sphere} renderOrder={28}>

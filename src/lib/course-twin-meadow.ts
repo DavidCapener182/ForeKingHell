@@ -10,6 +10,19 @@ type Context = {
   parking: { ring: CourseTwinPoint[] }[];
 };
 
+/** One bounding sphere per patch lets each camera cull the grass independently.
+ * Build once per hole. The mirror must still see patches behind the main camera. */
+export function meadowPatches<T extends { x: number; z: number }>(tufts: T[]) {
+  const patches = new Map<string, T[]>();
+  for (const tuft of tufts) {
+    const key = `${Math.floor(tuft.x / 56)},${Math.floor(tuft.z / 56)}`;
+    const patch = patches.get(key);
+    if (patch) patch.push(tuft);
+    else patches.set(key, [tuft]);
+  }
+  return Array.from(patches);
+}
+
 // Filter nearby polygons first. Some course packages include thousands of buildings.
 export function meadowClearance(features: CourseTwinFeature[], context: Context | null) {
   const index = new Map<string, CourseTwinFeature[]>();

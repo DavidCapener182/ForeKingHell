@@ -192,6 +192,9 @@ export function CourseTwinTee({
           <mesh geometry={shade} renderOrder={8}>
             <shaderMaterial
               transparent
+              polygonOffset
+              polygonOffsetFactor={-2}
+              polygonOffsetUnits={-3}
               depthWrite={false}
               side={THREE.DoubleSide}
               forceSinglePass

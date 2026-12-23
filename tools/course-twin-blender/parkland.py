@@ -77,45 +77,63 @@ def mesh(name, verts, faces, mat, textured=False):
 
 
 def oak(near):
-    rng = random.Random(363)
+    # The fork and canopy silhouette are shared between levels, so switching
+    # detail does not move a limb across the golfer's sightline.
+    skeleton = random.Random(363)
+    sprays = random.Random(544)
     wood, faces, cards, quads = [], [], [], []
 
-    def branch(start, end, r1, r2):
-        axis = (end-start).normalized()
-        u = axis.orthogonal().normalized()
-        v = axis.cross(u)
-        base = len(wood)
-        n = 7 if near else 4
-        for point, radius in [(start, r1), (end, r2)]:
-            for k in range(n):
-                a = math.tau*k/n
-                wood.append(point + radius*(math.cos(a)*u+math.sin(a)*v))
-        for k in range(n):
-            i, j = base+k, base+(k+1)%n
-            faces.append((i, j, j+n, i+n))
+    def limb(points, radii, sides):
+        # Carry an orthogonal frame along the bend without twisting the bark.
+        frame = Vector((1,0,0))
+        for i, point in enumerate(points):
+            tangent = (points[min(i+1,len(points)-1)] - points[max(i-1,0)]).normalized()
+            frame = (frame - tangent * tangent.dot(frame)).normalized()
+            across = tangent.cross(frame)
+            base = len(wood)
+            for k in range(sides):
+                a = math.tau*k/sides
+                radius = radii[i]*(1+.085*math.sin(3*a+i*.47))
+                wood.append(point + radius*(math.cos(a)*frame+math.sin(a)*across))
+            if i:
+                for k in range(sides):
+                    j, l = base+k, base+(k+1)%sides
+                    faces.append((j-sides,l-sides,l,j))
 
-    trunk = Vector((0,0,.28))
-    branch(Vector((0,0,-.035)), trunk, .042, .024)
-    branch(trunk, Vector((.02,0,.82)), .025, .007)
-    for k in range(21):
-        a = k*2.4
-        arm = Vector((math.cos(a), math.sin(a), 0))
-        h = .4+.48*k/20
-        extent = .32*math.sqrt(max(.02,1-((h-.53)/.36)**2))
-        fork = arm*extent*.48 + Vector((0,0,h-.14))
-        branch(Vector((0,0,max(.2,h-.28))), fork, .017, .01)
-        crown = arm*extent+Vector((0,0,h))
-        branch(fork, crown, .01, .003)
-        for j in range(15 if near else 7):
-            angle = j*2.4+a
-            tilt = rng.uniform(-1.45, 1.45)
-            size = rng.uniform(.088,.16) * (1 if near else 1.22)
-            u = Vector((math.cos(angle), math.sin(angle),0))*size
-            v = Vector((-math.sin(angle)*math.sin(tilt),math.cos(angle)*math.sin(tilt),math.cos(tilt)))*size
-            centre = crown + Vector([rng.uniform(-.07,.07) for _ in range(3)])
+    def spray(crown, scale, angle):
+        for j in range(13 if near else 6):
+            a = angle + j*2.4
+            tilt = sprays.uniform(-1.34,1.34)
+            r = scale * sprays.uniform(.54,1.05) * (1 if near else 1.25)
+            u = Vector((math.cos(a),math.sin(a),0))*r
+            v = Vector((-math.sin(a)*math.sin(tilt),math.cos(a)*math.sin(tilt),math.cos(tilt)))*r
+            centre = crown + Vector([sprays.uniform(-.54,.54)*scale for _ in range(3)])
             quads.append(tuple(range(len(cards),len(cards)+4)))
             cards.extend([centre-u-v,centre+u-v,centre+u+v,centre-u+v])
-    mesh("Forked trunk", wood, faces, bark)
+
+    stem = [Vector(p) for p in [(0,0,-.04),(.003,0,.028),(-.006,.004,.13),
+            (.012,.002,.26),(-.008,-.015,.41),(.028,-.036,.59),(-.014,-.01,.84)]]
+    limb(stem, [.043,.029,.022,.019,.014,.009,.003], 10 if near else 6)
+    for k in range(15):
+        a = k*2.4 + skeleton.uniform(-.36,.36)
+        arm = Vector((math.cos(a), math.sin(a), 0))
+        side = Vector((-math.sin(a), math.cos(a), 0))
+        h = .36+.49*k/14 + skeleton.uniform(-.045,.045)
+        extent = skeleton.uniform(.24,.37)*math.sqrt(max(.04,1-((h-.54)/.42)**2))
+        base = stem[2 if k == 0 else 3 if k<5 else 4 if k<11 else 5]
+        knee = base + arm*.054 + Vector((0,0,(h-base.z)*.36))
+        fork = arm*extent*.57 + Vector((0,0,h-skeleton.uniform(.074,.136)))
+        limb([base,knee,fork],[.014,.010,.0064],7 if near else 4)
+        for j in [-1,0,1]:
+            reach = extent * (1.0 if j == 0 else skeleton.uniform(.58,.92))
+            crown = arm*reach + side*j*.107 + Vector((0,0,h+skeleton.uniform(-.075,.074)))
+            elbow = (fork+crown)*.5 + side*skeleton.uniform(-.039,.039) - Vector((0,0,.029))
+            limb([fork,elbow,crown],[.0062,.0039,.0013],4 if near else 3)
+            spray(crown, skeleton.uniform(.092,.145), a+j)
+    spray(stem[-1], .139, 0)
+    trunk = mesh("Forked trunk", wood, faces, bark)
+    for poly in trunk.data.polygons:
+        poly.use_smooth = True
     mesh("Oak crown", cards, quads, leaves, True)
 
 
