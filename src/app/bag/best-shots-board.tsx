@@ -1,4 +1,6 @@
 "use client";
+import { PersonalBestReveal } from "@/components/app/personal-best-reveal";
+import type { PersonalBestComparison } from "@/lib/personal-best-comparison";
 import { PbMetricToggle } from "./pb-metric-toggle";
 import { ShotEvidenceSheet } from "@/app/shots/shot-evidence-sheet";
 
@@ -15,10 +17,12 @@ import styles from "./best-shots-board.module.css";
 type Metric = "carry" | "total";
 
 export function BestShotsBoard({
+  comparisons = [],
   carryShots,
   totalShots,
   preferredUnits,
 }: {
+  comparisons?: PersonalBestComparison[];
   carryShots: LongestShot[];
   totalShots: LongestShot[];
   preferredUnits: DistanceUnitPreference;
@@ -37,6 +41,9 @@ export function BestShotsBoard({
   const records = metric === "carry" ? carryShots : totalShots;
   const selected = records.find((shot) => shot.clubId === club.clubId);
   const value = selected ? distance(selected, metric) : null;
+  const pair = comparisons.find(
+    (item) => item.current.id === selected?.id && item.metric === metric,
+  );
   const largest = Math.max(1, ...records.map((shot) => distance(shot, metric) ?? 0));
 
   function select(clubId: string, nextMetric: Metric) {
@@ -67,6 +74,7 @@ export function BestShotsBoard({
         </label>
       </div>
       <HighlightCarousel
+        autoPlay={!pair}
         label="Club distance highlights"
         selectedIndex={allClubs.findIndex((item) => item.clubId === club.clubId)}
         onSelected={(index) => {
@@ -93,6 +101,12 @@ export function BestShotsBoard({
           ),
         }))}
       />
+
+      {pair && (
+        <div className="rounded-2xl border bg-card p-4 sm:p-5">
+          <PersonalBestReveal key={metric + pair.current.id} pair={pair} unit={preferredUnits} />
+        </div>
+      )}
 
       <div className={styles.workspace}>
         <div className={styles.clubBoard}>

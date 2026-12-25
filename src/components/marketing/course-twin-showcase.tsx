@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ResponsiveDetailPanel } from "@/components/app/responsive-detail-panel";
-import { useEffect, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 
+import { useClientReady } from "@/hooks/use-client-ready";
 import { trackPlausibleEvent } from "@/lib/analytics";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,8 @@ import {
 } from "./course-twin/course-twin-static-fallback";
 import { Reveal, useInViewOnce } from "./reveal";
 import styles from "./cinematic.module.css";
+
+const CourseTwinReveal = lazy(() => import("./course-twin/course-twin-reveal"));
 
 type RuntimeCapability = {
   canLoad: boolean;
@@ -29,6 +32,7 @@ const initialCapability: RuntimeCapability = {
 export function CourseTwinShowcase() {
   const { ref, isVisible } = useInViewOnce<HTMLElement>("280px 0px");
   const [requested, setRequested] = useState(false);
+  const ready = useClientReady();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [Runtime, setRuntime] = useState<ComponentType | null>(null);
   const [capability, setCapability] = useState(initialCapability);
@@ -100,9 +104,19 @@ export function CourseTwinShowcase() {
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         title="Course Twin example plan"
-        description="A modelled 3 Wood plan with a readable target, common miss and expected carry. No gesture or animation is required."
+        description={
+          <span className="sr-only">
+            Compare a driver and a 3 Wood on the same illustrative hole. Use the view buttons or
+            drag to reveal the plan.
+          </span>
+        }
+        className="data-[side=right]:w-[min(48rem,94vw)] data-[side=right]:sm:max-w-[48rem] data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&_[data-slot=drawer-header]]:flex-row-reverse [&_[data-slot=drawer-header]]:items-center [&_[data-slot=drawer-header]]:justify-between [&_[data-slot=drawer-header]]:gap-2 [&_[data-slot=drawer-header]]:py-2"
       >
-        <CourseTwinStaticFallback mode="data-saving" />
+        <Suspense
+          fallback={<Skeleton className="h-72 w-full" aria-label="Loading the example hole" />}
+        >
+          <CourseTwinReveal />
+        </Suspense>
       </ResponsiveDetailPanel>
       <div className={styles.courseTwinStage}>
         <Reveal className={styles.courseTwinCopy} from="left">
@@ -136,6 +150,9 @@ export function CourseTwinShowcase() {
             <Button
               className={styles.twinAction}
               variant="outline"
+              disabled={!ready}
+              aria-haspopup="dialog"
+              aria-expanded={detailsOpen}
               onClick={() => setDetailsOpen(true)}
             >
               Explore the example plan

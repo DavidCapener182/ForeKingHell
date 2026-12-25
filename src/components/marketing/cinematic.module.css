@@ -1,4 +1,6 @@
 .page {
+  /* Keep the fixed reading indicator and header beneath portalled drawers. */
+  isolation: isolate;
   --cinema-ink: oklch(18% 0.035 157);
   --cinema-forest: oklch(25% 0.07 157);
   --cinema-forest-deep: oklch(15% 0.045 157);

@@ -1,0 +1,56 @@
+.award {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding-top: 1.25rem;
+  border-radius: 1rem;
+  background: #093d31;
+  color: #fffce9;
+}
+.award::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid #eac170;
+  pointer-events: none;
+}
+.award > svg:first-child {
+  color: #eac170;
+}
+.award p {
+  padding-inline: 0.75rem;
+}
+.distance {
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  font-size: clamp(2rem, 10vw, 3.5rem);
+  line-height: 1.2;
+  margin-block: 0.2rem 0.55rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .award::after {
+    animation: edge var(--duration-medium) var(--ease-smooth-out) both;
+  }
+  .distance {
+    animation: value var(--duration-fast) var(--ease-smooth-out) both;
+  }
+}
+@keyframes edge {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes value {
+  from {
+    opacity: 0.6;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

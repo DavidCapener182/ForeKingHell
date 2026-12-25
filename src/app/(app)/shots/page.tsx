@@ -269,7 +269,7 @@ export default async function ShotsPage({ searchParams }: { searchParams: Search
         >
           <p className="text-sm font-medium">
             {savedShots.length
-              ? "Showing the exact shot behind your record"
+              ? "Showing the exact shot selected"
               : "This shot is unavailable in your account"}
           </p>
           <Link
@@ -976,7 +976,7 @@ function buildShotFilterSummary(
   sessionSummaries: Array<{ id: string; fileName: string | null; date: Date }>,
 ) {
   const summary: string[] = [];
-  if (filters.shotId) summary.push("Selected record shot");
+  if (filters.shotId) summary.push("Selected shot");
   const session = sessionSummaries.find((item) => item.id === filters.sessionId);
   if (filters.q) summary.push(`Search ${filters.q}`);
   if (filters.club && clubsForFilter.includes(filters.club))

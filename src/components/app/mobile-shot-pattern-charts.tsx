@@ -1,9 +1,10 @@
 "use client";
 
+import { PinnedSwing, SwingNavigator, useSwingPin } from "@/components/app/swing-comparison";
 import { LandingContours } from "@/components/visuals/landing-contours";
 import { csvCell } from "@/lib/csv";
 import { ShotTimeFilter, allShotTimes, withinShotTime } from "@/components/visuals/shot-time-range";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { normalizeClubType } from "@/lib/club-type";
 import styles from "./mobile-shot-pattern-charts.module.css";
 import { TodaySelectedShotRail } from "@/app/today/today-selected-shot-rail";
@@ -115,9 +116,9 @@ export function MobileShotPatternCharts({
     defaultToAllClubs && clubs.length > 1 ? "all" : defaultShotPatternClub(clubs, preferredClub),
   );
   const [trustedOnly, setTrustedOnly] = useState(!defaultToAllShots);
-  const [selectedShot, setSelectedShot] = useState<ShotPatternPoint | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   function inspect(point: ShotPatternPoint) {
-    setSelectedShot(point);
+    setSelectedId(point.id);
     setFlightMode("shots");
     setDrawerOpen(true);
   }
@@ -134,6 +135,12 @@ export function MobileShotPatternCharts({
     () => filterShotPatternPoints({ points: timedPoints, club, trustedOnly }),
     [club, timedPoints, trustedOnly],
   );
+  const { pinned, setPinId } = useSwingPin(selected);
+  const selectedShot = selected.find((point) => point.id === selectedId);
+  if (selectedId && !selectedShot) {
+    setSelectedId(null);
+    setDrawerOpen(false);
+  }
   const trustedSelection = useMemo(
     () => filterShotPatternPoints({ points: timedPoints, club, trustedOnly: true }),
     [club, timedPoints],
@@ -215,6 +222,7 @@ export function MobileShotPatternCharts({
               course={course}
               apexLimit={apexLimit}
               selectedId={selectedShot?.id}
+              pinnedId={pinned?.id}
               onSelect={inspect}
             />
           ) : (
@@ -222,6 +230,7 @@ export function MobileShotPatternCharts({
               course={course}
               apexScale={apexLimit}
               selectedShotId={selectedShot?.id}
+              pinnedShotId={pinned?.id}
               onSelectShot={(id) => {
                 const shot = selected.find((s) => s.id === id);
                 if (shot) inspect(shot);
@@ -251,6 +260,7 @@ export function MobileShotPatternCharts({
               course={course}
               apexLimit={apexLimit}
               selectedId={selectedShot?.id}
+              pinnedId={pinned?.id}
               onSelect={inspect}
             />
           ) : (
@@ -258,6 +268,7 @@ export function MobileShotPatternCharts({
               course={course}
               apexScale={apexLimit}
               selectedShotId={selectedShot?.id}
+              pinnedShotId={pinned?.id}
               onSelectShot={(id) => {
                 const shot = selected.find((s) => s.id === id);
                 if (shot) inspect(shot);
@@ -372,6 +383,7 @@ export function MobileShotPatternCharts({
         }
       />
 
+      {pinned && <PinnedSwing shot={pinned} onClear={() => setPinId(null)} />}
       {chartFirst && chart}
       {chartFirst && !hasFlight && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -415,7 +427,18 @@ export function MobileShotPatternCharts({
       {!compact ? <AccessibleShotTable points={selected} onSelect={inspect} /> : null}
 
       <ShotDetailDrawer
-        shot={drawerOpen ? (selected.find((point) => point.id === selectedShot?.id) ?? null) : null}
+        shot={drawerOpen ? (selectedShot ?? null) : null}
+        comparison={
+          selectedShot && (
+            <SwingNavigator
+              shots={selected}
+              current={selectedShot}
+              pinned={pinned}
+              setPinId={setPinId}
+              onSelect={inspect}
+            />
+          )
+        }
         detail={details.find((detail) => detail.id === selectedShot?.id)}
         correctionClubs={correctionClubs}
         onOpenChange={setDrawerOpen}
@@ -434,10 +457,12 @@ function MobileShotPatternVisual({
   onSelect,
   course,
   selectedId,
+  pinnedId,
   apexLimit,
 }: {
   course: boolean;
   selectedId?: string;
+  pinnedId?: string;
   apexLimit: number;
   points: ShotPatternPoint[];
   trustedPoints: ShotPatternPoint[];
@@ -456,11 +481,13 @@ function MobileShotPatternVisual({
       onSelect={onSelect}
       course={course}
       selectedId={selectedId}
+      pinnedId={pinnedId}
     />
   ) : (
     <MobileFlightVisual
       course={course}
       selectedId={selectedId}
+      pinnedId={pinnedId}
       maxCarry={dispersionScale.maxCarryYd}
       maxApex={apexLimit}
       points={points}
@@ -478,9 +505,11 @@ function MobileDispersionVisual({
   onSelect,
   course,
   selectedId,
+  pinnedId,
 }: {
   course: boolean;
   selectedId?: string;
+  pinnedId?: string;
   points: ShotPatternPoint[];
   trustedPoints: ShotPatternPoint[];
   dispersionScale: DispersionScale;
@@ -663,14 +692,17 @@ function MobileDispersionVisual({
             className="cursor-pointer outline-none focus-visible:stroke-[var(--focus-ring)] focus-visible:stroke-[4px]"
             onClick={() => onSelect(point)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") onSelect(point);
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect(point);
+              }
             }}
           >
             <title>{`${point.clubLabel}: ${formatMeasure(point.carryYd, "yd")} carry, ${formatSigned(point.sideCarryYd)}`}</title>
           </circle>
         ))}
         {trustedSummary.medianSideYd !== null && trustedSummary.medianCarryYd !== null ? (
-          <g aria-label="Median landing">
+          <g aria-label="Median landing" pointerEvents="none">
             <circle
               cx={x(trustedSummary.medianSideYd)}
               cy={y(trustedSummary.medianCarryYd)}
@@ -690,6 +722,23 @@ function MobileDispersionVisual({
             </text>
           </g>
         ) : null}
+        {landing
+          .filter((point) => point.id === pinnedId)
+          .map((point) => (
+            <rect
+              key={point.id}
+              data-pinned-landing={point.id}
+              x={x(point.sideCarryYd) - 10}
+              y={y(point.carryYd) - 10}
+              width={20}
+              height={20}
+              rx={3}
+              fill="none"
+              stroke="var(--mobile-chart-axis)"
+              strokeWidth={3}
+              pointerEvents="none"
+            />
+          ))}
       </svg>
       <div className="grid grid-cols-3 border-t bg-card text-[10px] font-medium text-muted-foreground">
         <ChartKey
@@ -715,11 +764,13 @@ function MobileFlightVisual({
   onSelect,
   course,
   selectedId,
+  pinnedId,
   maxCarry,
   maxApex,
 }: {
   course: boolean;
   selectedId?: string;
+  pinnedId?: string;
   maxCarry: number;
   maxApex: number;
   points: ShotPatternPoint[];
@@ -824,8 +875,17 @@ function MobileFlightVisual({
                 d={`M ${x(0)} ${y(0)} Q ${x(carry / 2)} ${y(2 * apex)} ${x(carry)} ${y(0)}`}
                 fill="none"
                 stroke={mobileClubColor(point.clubType)}
-                strokeWidth={flightMode === "average" || point.id === selectedId ? 4 : 2}
-                strokeOpacity={flightMode === "average" || point.id === selectedId ? 0.95 : 0.55}
+                strokeDasharray={point.id === pinnedId ? "6 4" : undefined}
+                strokeWidth={
+                  flightMode === "average" || point.id === selectedId || point.id === pinnedId
+                    ? 4
+                    : 2
+                }
+                strokeOpacity={
+                  flightMode === "average" || point.id === selectedId || point.id === pinnedId
+                    ? 0.95
+                    : 0.55
+                }
                 strokeLinecap="round"
               />
               <circle
@@ -1071,11 +1131,13 @@ function AccessibleShotTable({
 
 function ShotDetailDrawer({
   shot,
+  comparison,
   onOpenChange,
   detail,
   correctionClubs,
 }: {
   shot: ShotPatternPoint | null;
+  comparison: React.ReactNode;
   detail?: ShotMasterDetailRow;
   correctionClubs: Array<{ value: string; label: string }>;
   onOpenChange: (open: boolean) => void;
@@ -1083,32 +1145,43 @@ function ShotDetailDrawer({
   return (
     <Drawer open={Boolean(shot)} onOpenChange={onOpenChange} repositionInputs={false}>
       <DrawerContent
-        className="max-h-[90dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]"
+        className="overflow-y-auto pb-[env(safe-area-inset-bottom)] data-[vaul-drawer-direction=bottom]:max-h-[90dvh] sm:mx-auto sm:max-w-2xl [&>*]:shrink-0"
         data-shot-detail-drawer
       >
-        <DrawerHeader className="text-left">
-          <div className="flex items-start justify-between gap-3">
-            <span>
+        <DrawerHeader className="sticky top-0 z-10 bg-card px-4 py-2 text-left">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 text-left">
               <DrawerTitle>
                 {shot ? `${shot.clubLabel} · shot ${shot.shotNumber ?? "detail"}` : "Shot detail"}
               </DrawerTitle>
-              <DrawerDescription>Measured values used by this session chart.</DrawerDescription>
-            </span>
+              <DrawerDescription className="sr-only">
+                Measured values used by this session chart.
+              </DrawerDescription>
+            </div>
             {shot ? (
               <Badge variant={shot.trusted ? "secondary" : "outline"}>
                 {shot.trusted ? "Trusted" : "Unusual"}
               </Badge>
             ) : null}
+            <DrawerClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0"
+                aria-label="Close shot details"
+              >
+                <X aria-hidden />
+              </Button>
+            </DrawerClose>
           </div>
         </DrawerHeader>
-        <DrawerClose asChild>
-          <Button type="button" variant="outline" className="mx-4 mb-3 min-h-11">
-            Close shot details
-          </Button>
-        </DrawerClose>
+        {comparison && <div className="px-4 pb-3">{comparison}</div>}
         {shot && detail ? (
           <div className="px-4 pb-4">
             <TodaySelectedShotRail
+              key={shot.id}
+              embedded
               shot={{
                 ...shot,
                 launchDirectionDeg: shot.launchDirectionDeg ?? null,
@@ -1124,7 +1197,10 @@ function ShotDetailDrawer({
           <div className="grid grid-cols-2 gap-2 px-4 pb-4">
             <ShotMetric label="Carry" value={formatMeasure(shot.carryYd, "yd")} />
             <ShotMetric label="Total" value={formatMeasure(shot.totalYd ?? null, "yd")} />
-            <ShotMetric label="Lateral" value={formatSigned(shot.sideCarryYd)} />
+            <ShotMetric
+              label="Lateral"
+              value={shot.alignmentFlagged ? "Under review" : formatSigned(shot.sideCarryYd)}
+            />
             <ShotMetric label="Apex" value={formatMeasure(shot.apexFt, "ft")} />
             <ShotMetric label="Launch" value={formatMeasure(shot.launchAngleDeg, "°")} />
             <ShotMetric

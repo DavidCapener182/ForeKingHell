@@ -26,7 +26,8 @@ export function CompanionAppShell({
   profile?: MobileNavProfile;
   isAdmin?: boolean;
 }) {
-  const pathname = usePathname();
+  // The server sees the internal rewrite, while the browser sees the public route.
+  const pathname = usePathname().replace(/^\/companion-runtime(?=\/)/, "");
   const immersive = isMobileImmersiveRoute(pathname);
   const heroRoute = isMobileCompanionHeroRoute(pathname);
   const level = calculateUserLevel(totalXp);

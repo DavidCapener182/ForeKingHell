@@ -103,7 +103,9 @@ export async function prepareFlightPathFixture(
         }
       }
       if (stockExclusion) {
-        await tx`update fkh_shots set carry_yd = carry_yd / 2, total_yd = total_yd / 2 where id = (select id from fkh_shots where session_id = ${sessionId} order by id limit 1)`;
+        // Distance alone never excludes a full swing. Make the final shot a measured pitch.
+        await tx`update fkh_shots set shot_category = 'pitch', carry_yd = carry_yd / 2, total_yd = total_yd / 2
+          where id = (select id from fkh_shots where session_id = ${sessionId} order by shot_number desc limit 1)`;
       }
       if (secondSession) {
         const baselineSessionId = randomUUID();

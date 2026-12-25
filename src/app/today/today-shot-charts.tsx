@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useId, useMemo, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { PinnedSwing, SwingNavigator, useSwingPin } from "@/components/app/swing-comparison";
 import { UntitledSelect } from "@/components/untitled-ui/form-controls";
 import { ShotTimeFilter, allShotTimes, withinShotTime } from "@/components/visuals/shot-time-range";
 import { CoursePlotBackdrop } from "@/components/visuals/course-plot-backdrop";
@@ -208,6 +209,7 @@ export function TodayShotCharts({
         color: colorForClub(shot.clubType),
       }));
   }, [selectedClub, shots, showOutliers, timeRange]);
+  const { pinned, setPinId } = useSwingPin(visibleShots);
   const progressClubs = clubGroups.flatMap((club) => {
     const status = statusByClub.get(club.clubType);
     return status
@@ -221,6 +223,7 @@ export function TodayShotCharts({
     setSelectedShotId(null);
   };
   const selectedShot = visibleShots.find((shot) => shot.id === selectedShotId) ?? null;
+  if (selectedShotId && !selectedShot) setSelectedShotId(null);
   const longestTotalShot = visibleShots.reduce<ChartPoint | null>((best, shot) => {
     return isNumber(shot.totalYd) && shot.totalYd > (best?.totalYd ?? 0) ? shot : best;
   }, null);
@@ -458,6 +461,7 @@ export function TodayShotCharts({
             />
           </div>
         </details>
+        {pinned && !selectedShot && <PinnedSwing shot={pinned} onClear={() => setPinId(null)} />}
         <div
           data-today-chart-layout
           className={cn(
@@ -490,6 +494,7 @@ export function TodayShotCharts({
               dispersionLayout="portrait"
               mode="dispersion"
               selectedShotId={selectedShotId}
+              pinnedShotId={pinned?.id}
               onSelectShot={inspectShot}
             />
           </ChartPanel>
@@ -522,13 +527,22 @@ export function TodayShotCharts({
               mode="trajectory"
               trajectoryView={trajectoryView}
               selectedShotId={selectedShotId}
+              pinnedShotId={pinned?.id}
               onSelectShot={inspectShot}
             />
           </ChartPanel>
           {selectedShot ? (
             <Suspense fallback={null}>
               <TodaySelectedShotRail
-                key={selectedShot.id}
+                comparison={
+                  <SwingNavigator
+                    shots={visibleShots}
+                    current={selectedShot}
+                    pinned={pinned}
+                    setPinId={setPinId}
+                    onSelect={(shot) => inspectShot(shot.id)}
+                  />
+                }
                 shot={selectedShot}
                 correctionClubs={correctionClubs}
                 onClose={() => setSelectedShotId(null)}
@@ -561,6 +575,7 @@ export function SharedShotPatternVisual({
   mode,
   trajectoryView = "shots",
   selectedShotId = null,
+  pinnedShotId,
   onSelectShot,
 }: {
   shots: Array<
@@ -574,6 +589,7 @@ export function SharedShotPatternVisual({
   dispersionLayout?: DispersionLayout;
   trajectoryView?: TrajectoryView;
   selectedShotId?: string | null;
+  pinnedShotId?: string;
   onSelectShot?: (shotId: string) => void;
 }) {
   const chartPoints = shots.map((shot) => ({
@@ -591,6 +607,7 @@ export function SharedShotPatternVisual({
       course={course}
       layout={dispersionLayout}
       selectedShotId={selectedShotId}
+      pinnedShotId={pinnedShotId}
       onSelectShot={onSelectShot}
     />
   ) : (
@@ -601,6 +618,7 @@ export function SharedShotPatternVisual({
       apexLimit={apexScale}
       view={trajectoryView}
       selectedShotId={selectedShotId}
+      pinnedShotId={pinnedShotId}
       onSelectShot={onSelectShot}
     />
   );
@@ -944,6 +962,7 @@ function DispersionChart({
   course,
   layout,
   selectedShotId,
+  pinnedShotId,
   onSelectShot,
 }: {
   shots: ChartPoint[];
@@ -951,6 +970,7 @@ function DispersionChart({
   course: boolean;
   layout: DispersionLayout;
   selectedShotId: string | null;
+  pinnedShotId?: string;
   onSelectShot?: (shotId: string) => void;
 }) {
   const plotClipId = useId();
@@ -1164,6 +1184,23 @@ function DispersionChart({
           </g>
         );
       })}
+      {points
+        .filter((point) => point.id === pinnedShotId)
+        .map((point) => (
+          <rect
+            key={point.id}
+            data-pinned-landing={point.id}
+            x={xScale(point.sideCarryYd!) - 11}
+            y={yScale(point.carryYd!) - 11}
+            width={22}
+            height={22}
+            rx={3}
+            fill="none"
+            stroke="#a45908"
+            strokeWidth={3}
+            pointerEvents="none"
+          />
+        ))}
       {clubAverages.map((average) => {
         const x = xScale(average.sideYd);
         const y = yScale(average.carryYd);
@@ -1298,6 +1335,7 @@ function TrajectoryChart({
   carryLimit,
   apexLimit,
   selectedShotId,
+  pinnedShotId,
   onSelectShot,
 }: {
   shots: ChartPoint[];
@@ -1306,6 +1344,7 @@ function TrajectoryChart({
   carryLimit?: number;
   apexLimit?: number;
   selectedShotId: string | null;
+  pinnedShotId?: string;
   onSelectShot?: (shotId: string) => void;
 }) {
   const points = shots.filter(hasTrajectoryData);
@@ -1406,6 +1445,7 @@ function TrajectoryChart({
         const controlX = xScale(carry / 2);
         const controlY = yScale(2 * apex);
         const selected = shot.id === selectedShotId;
+        const pinned = view === "shots" && shot.id === pinnedShotId;
         const selectable = view === "shots" && Boolean(onSelectShot);
         const path = `M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`;
 
@@ -1437,9 +1477,10 @@ function TrajectoryChart({
             <path
               d={path}
               fill="none"
-              stroke={shot.color}
-              strokeWidth={selected ? 4 : view === "averages" ? 1.25 : 1.8}
-              strokeOpacity={selected ? 0.95 : view === "averages" ? 0.16 : 0.34}
+              stroke={pinned ? "#a45908" : shot.color}
+              strokeDasharray={pinned ? "9 6" : undefined}
+              strokeWidth={selected || pinned ? 4 : view === "averages" ? 1.25 : 1.8}
+              strokeOpacity={selected || pinned ? 0.95 : view === "averages" ? 0.16 : 0.34}
               strokeLinecap="round"
               pointerEvents="none"
             />

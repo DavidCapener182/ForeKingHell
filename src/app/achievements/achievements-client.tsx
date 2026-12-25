@@ -1,4 +1,5 @@
 "use client";
+import { PersonalBestReveal } from "@/components/app/personal-best-reveal";
 import { formatUnlockDate, shortMonthNames, unlockDayKey } from "./unlock-date";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -1225,8 +1226,12 @@ export function AchievementCard({
   achievement: AchievementView;
   focused: boolean;
 }) {
+  const openRecord =
+    focused &&
+    achievement.unlocked &&
+    Boolean(achievement.source?.personalBest || achievement.source?.recordedBestOnly);
   return (
-    <Dialog>
+    <Dialog key={openRecord ? "record" : "catalogue"} defaultOpen={openRecord}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -1241,12 +1246,16 @@ export function AchievementCard({
           <AchievementCardBody achievement={achievement} />
         </button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className={achievement.source?.personalBest ? "sm:max-w-lg" : undefined}>
+        <DialogHeader className="pr-9">
           <DialogTitle>{achievement.displayName}</DialogTitle>
           <DialogDescription>{achievement.displayDescription}</DialogDescription>
         </DialogHeader>
-        <AchievementCardBody achievement={achievement} />
+        {achievement.unlocked && achievement.source?.personalBest ? (
+          <PersonalBestReveal pair={achievement.source.personalBest} award />
+        ) : (
+          <AchievementCardBody achievement={achievement} />
+        )}
         <p className="text-sm">
           Category: {categoryLabels[achievement.category] ?? achievement.category} ·{" "}
           {achievement.unlocked

@@ -1,10 +1,12 @@
 "use client";
 
+import { MAX_TARGET_YD, MIN_TARGET_YD } from "@/lib/bag-target-ladder";
+
 import Image from "next/image";
 import { yardsToDisplay, distanceUnitLabel, type DistanceUnitPreference } from "@/lib/units";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Lightbulb, Minus, Plus, ShieldCheck, Target } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -32,8 +34,7 @@ const numberFormatter = new Intl.NumberFormat("en-GB", {
 });
 
 const TARGET_PRESETS = [120, 150, 175, 200, 300];
-const MIN_TARGET_YD = 40;
-const MAX_TARGET_YD = 650;
+
 const STEP_YD = 5;
 const TARGET_DISTANCE_IMAGE_SRC = "/assets/generated/target-distance-fairway-panel.png";
 type PlayableTargetRow = TargetDistanceRow & {
@@ -68,7 +69,7 @@ function clampTarget(value: number) {
     return 150;
   }
 
-  return Math.min(MAX_TARGET_YD, Math.max(MIN_TARGET_YD, Math.round(value)));
+  return Math.min(MAX_TARGET_YD, Math.max(MIN_TARGET_YD, Math.round(value * 100) / 100));
 }
 
 function isDriver(row: TargetDistanceRow) {
@@ -330,6 +331,16 @@ export function TargetDistanceSelector({
   initialTargetYd?: number;
   preferredUnits?: DistanceUnitPreference;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The Clubs tools load on demand, after the browser may have tried to follow the fragment.
+  useEffect(() => {
+    if (window.location.hash !== "#bag-target-planner") return;
+    const frame = requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialTargetYd]);
   const [targetYd, setTargetYd] = useState(() => clampTarget(initialTargetYd));
   const unit = distanceUnitLabel(preferredUnits);
   const factor = yardsToDisplay(1, preferredUnits);
@@ -386,7 +397,12 @@ export function TargetDistanceSelector({
             <Target className="size-6" />
           </div>
           <div className="min-w-0 flex-1 basis-48">
-            <h2 className="text-2xl font-semibold tracking-normal text-foreground">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              id="bag-target-planner"
+              className="scroll-mt-28 text-2xl font-semibold tracking-normal text-foreground"
+            >
               Target distance selector
             </h2>
             <p className="mt-1 text-base text-muted-foreground">{description}</p>
