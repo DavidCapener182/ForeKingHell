@@ -1,4 +1,7 @@
 import { achievementRewardKey, isAchievementRewardCandidateEligible } from "./benchmark-evidence";
+import { recordedBest, type PersonalBestComparison } from "@/lib/personal-best-comparison";
+import { recordEligibility } from "@/lib/shot-records";
+import type { ShotReviewStatus } from "@/lib/shot-review";
 import { directionalMetricSql } from "@/lib/directional-confidence-sql";
 import { revalidatePath } from "next/cache";
 import { and, count, desc, eq, gte, inArray, like, lt, sql } from "drizzle-orm";
@@ -29,6 +32,7 @@ import {
   ACHIEVEMENT_REGISTRY_VERSION,
   ACHIEVEMENTS,
   GENERATED_CLUB_METRIC_ACHIEVEMENTS,
+  GENERATED_CLUB_PERSONAL_BEST_ACHIEVEMENTS,
   getAchievement,
 } from "./registry";
 import { evaluateAllAchievementCandidates } from "./evaluator";
@@ -59,6 +63,8 @@ export type AchievementSourceStat = {
 };
 
 export type AchievementSourceView = {
+  personalBest?: PersonalBestComparison;
+  recordedBestOnly?: boolean;
   kind: "shot" | "round" | "session" | "stock" | "progress" | "speed" | "unknown";
   title: string;
   detail: string;
@@ -79,6 +85,9 @@ type AchievementUnlockRow = {
 };
 
 type AchievementSourceShot = {
+  reviewStatus: ShotReviewStatus;
+  qualityTag: string | null;
+  shotCategory: string | null;
   id: string;
   sessionId: string;
   clubId: string;
@@ -281,6 +290,8 @@ export async function evaluateRoundAchievementsForSession(sessionId: string, act
 }
 
 export async function getAchievementPageData(userId?: string): Promise<AchievementPageData> {
+  // The profile projection never receives private swing pairs or stock distances.
+  const personalView = userId === undefined;
   userId ??= await requireCurrentUserId();
   const db = getDb();
   const [
@@ -360,8 +371,9 @@ export async function getAchievementPageData(userId?: string): Promise<Achieveme
       .where(eq(achievementSyncState.userId, userId))
       .limit(1),
   ]);
-  const sourceRowsForView = selectSourceRowsForView(unlockRows);
+  const sourceRowsForView = selectSourceRowsForView(unlockRows, personalView);
   const sourceMaps = await loadAchievementSourceMaps(userId, sourceRowsForView);
+  const pairs = personalView ? await personalBestPairs(sourceRowsForView, sourceMaps) : [];
   const sourceByAchievementId = new Map(
     sourceRowsForView
       .map((unlock) => {
@@ -369,6 +381,33 @@ export async function getAchievementPageData(userId?: string): Promise<Achieveme
         const source = achievement
           ? buildAchievementSourceView(achievement, unlock, sourceMaps)
           : null;
+        const metric = personalView ? personalBestMetric(unlock.achievementId) : null;
+        if (source && metric) {
+          const pair = pairs.find(
+            (p) => p.metric === metric && p.current.id === unlock.sourceShotId,
+          );
+          if (pair) {
+            source.personalBest = pair;
+            if (source.href === "/shots") {
+              source.href = `/shots?sessionId=${encodeURIComponent(pair.current.sessionId)}&shotId=${encodeURIComponent(pair.current.id)}`;
+            }
+          } else {
+            // The earlier shot may have been removed or reclassified since this award.
+            const club = personalBestsById.get(unlock.achievementId);
+            const saved = club && recordedBest(unlock.metadataJson, club.clubType);
+            if (saved) {
+              source.recordedBestOnly = true;
+              source.href = null;
+              source.title = `${formatClubType(club.clubType)} · ${metric} at unlock`;
+              source.detail =
+                "The original swings are unavailable for comparison. These are the values saved with the award.";
+              source.stats = [
+                { label: "Best at unlock", value: formatYards(saved.value)! },
+                { label: "Previous best", value: formatYards(saved.previousBest)! },
+              ];
+            }
+          }
+        }
         return source ? ([unlock.achievementId, source] as const) : null;
       })
       .filter((entry): entry is readonly [string, AchievementSourceView] => Boolean(entry)),
@@ -472,13 +511,52 @@ export async function getAchievementPageData(userId?: string): Promise<Achieveme
   };
 }
 
-function selectSourceRowsForView(unlockRows: AchievementUnlockRow[]) {
+const personalBestsById = new Map(
+  GENERATED_CLUB_PERSONAL_BEST_ACHIEVEMENTS.map((entry) => [entry.id, entry]),
+);
+
+function personalBestMetric(id: string) {
+  const pb = personalBestsById.get(id);
+  return pb?.metric === "carryYd"
+    ? ("carry" as const)
+    : pb?.metric === "totalYd"
+      ? ("total" as const)
+      : null;
+}
+
+async function personalBestPairs(rows: AchievementUnlockRow[], sources: AchievementSourceMaps) {
+  const candidates = rows.flatMap((row) => {
+    const metric = personalBestMetric(row.achievementId);
+    const shot = row.sourceShotId ? sources.shotsById.get(row.sourceShotId) : null;
+    if (
+      !metric ||
+      !shot ||
+      (row.sourceSessionId !== null && row.sourceSessionId !== shot.sessionId) ||
+      personalBestsById.get(row.achievementId)?.clubType !== shot.clubType ||
+      row.metadataJson?.clubType !== shot.clubType ||
+      !recordEligibility(shot).trustedEligible
+    )
+      return [];
+    return [{ shot, metric, unlock: row.metadataJson }];
+  });
+  if (!candidates.length) return [];
+  const { getPersonalBestComparisons } = await import("@/lib/longest-shot-data");
+  return getPersonalBestComparisons(candidates);
+}
+
+function selectSourceRowsForView(unlockRows: AchievementUnlockRow[], personalView: boolean) {
   const selectedRowsByAchievementId = new Map<string, AchievementUnlockRow>();
 
   for (const row of unlockRows.slice(0, 10)) {
     selectedRowsByAchievementId.set(row.achievementId, row);
   }
 
+  if (personalView) {
+    for (const row of unlockRows) {
+      if (personalBestMetric(row.achievementId))
+        selectedRowsByAchievementId.set(row.achievementId, row);
+    }
+  }
   return [...selectedRowsByAchievementId.values()];
 }
 
@@ -604,6 +682,9 @@ async function loadAchievementSourceMaps(
             id: shots.id,
             sessionId: shots.sessionId,
             clubId: shots.clubId,
+            reviewStatus: shots.reviewStatus,
+            qualityTag: shots.qualityTag,
+            shotCategory: shots.shotCategory,
             shotAt: shots.shotAt,
             clubType: shots.clubType,
             shotNumber: shots.shotNumber,
@@ -632,7 +713,14 @@ async function loadAchievementSourceMaps(
           .from(shots)
           .innerJoin(sessions, eq(shots.sessionId, sessions.id))
           .innerJoin(clubs, eq(shots.clubId, clubs.id))
-          .where(and(eq(shots.userId, userId), inArray(shots.id, sourceShotIds)))
+          .where(
+            and(
+              eq(shots.userId, userId),
+              eq(sessions.userId, userId),
+              eq(clubs.userId, userId),
+              inArray(shots.id, sourceShotIds),
+            ),
+          )
       : Promise.resolve([]),
     sourceSessionIds.length > 0
       ? db

@@ -139,6 +139,10 @@ export function importFieldIssueCount(metadata: unknown) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
+export function isStockImportShot(row: PersistedImportShotTriageInput) {
+  return persistedImportShotBucket(row) === "stock_quality";
+}
+
 function persistedImportShotBucket(row: PersistedImportShotTriageInput): ImportShotTriageBucket {
   const reviewStatus = normalize(row.reviewStatus);
   const qualityTag = normalize(row.qualityTag);

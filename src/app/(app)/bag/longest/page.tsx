@@ -1,6 +1,7 @@
 import { LongestEvidenceViews } from "@/app/bag/longest-evidence-views";
 import Link from "next/link";
 import { ArrowLeft, Upload } from "lucide-react";
+import { getPersonalBestComparisons } from "@/lib/longest-shot-data";
 import { getLongestShots } from "@/lib/longest-shot-data";
 import { BestShotsBoard } from "@/app/bag/best-shots-board";
 
@@ -88,6 +89,14 @@ export default async function LongestShotsPage() {
     getCurrentUserPreferences(),
   ]);
   const preferredUnits = preferences.preferredUnits;
+  const comparisons = await getPersonalBestComparisons([
+    ...carryShots
+      .filter((shot) => shot.recordTrust === "trusted")
+      .map((shot) => ({ shot, metric: "carry" as const })),
+    ...longestShots
+      .filter((shot) => shot.recordTrust === "trusted")
+      .map((shot) => ({ shot, metric: "total" as const })),
+  ]);
 
   return (
     <PageShell contentClassName="gap-6">
@@ -115,6 +124,7 @@ export default async function LongestShotsPage() {
           />
 
           <BestShotsBoard
+            comparisons={comparisons}
             carryShots={carryShots}
             totalShots={longestShots}
             preferredUnits={preferredUnits}

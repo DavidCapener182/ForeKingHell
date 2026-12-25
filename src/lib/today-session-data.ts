@@ -2,7 +2,7 @@ import {
   withDirectionalConfidence,
   type SessionDataConfidence,
 } from "@/lib/session-data-confidence";
-import { and, asc, desc, eq, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, notInArray, sql } from "drizzle-orm";
 
 import { clubEquipmentHistory, clubs, sessions, shots } from "@/db/schema";
 import { getDb } from "@/db/client";
@@ -12,6 +12,7 @@ import {
   type PerformanceEquipmentPeriod,
 } from "@/lib/performance-shot-adapter";
 import { clubSortValue, formatClubType, isTrackedClubType } from "@/lib/club-format";
+import { isStockImportShot } from "@/lib/import-result-triage";
 import { requireCurrentUserId } from "@/lib/current-user";
 import {
   detectShotDataIntegrityIssue,
@@ -20,6 +21,8 @@ import {
 import type { ShotReviewStatus } from "@/lib/shot-review";
 import { normaliseSourceRawJson } from "@/lib/source-raw-json";
 import {
+  MIN_PREVIOUS_SHOTS_FOR_VERDICT,
+  MIN_TODAY_SHOTS_FOR_VERDICT,
   isCleanPracticeShot,
   isComparisonShot,
   isRawComparisonShot,
@@ -31,13 +34,13 @@ const APP_TIME_ZONE = "Europe/London";
 const PREVIOUS_SHOT_LIMIT_PER_CLUB = 50;
 const PROGRESS_HISTORY_SHOT_LIMIT = 300;
 const PROGRESS_HISTORY_DAYS = 180;
-const MIN_TODAY_SHOTS_FOR_VERDICT = 3;
-const MIN_PREVIOUS_SHOTS_FOR_VERDICT = 5;
 
 export type TodayPracticeFilters = {
   date?: string;
   sessionId?: string;
   scope?: "session" | "day";
+  /** Read the complete saved upload, comparing only full practice shots with earlier practice. */
+  importReceipt?: boolean;
   practiceOnly?: boolean;
   includeClubProgress?: boolean;
   /** Views using their own progress history do not read a second comparison window. */
@@ -289,9 +292,11 @@ export async function getTodayPracticeData(
   }
 
   const bounds = dayBounds(dateKey);
-  const allTodayRows = toShotRows(await fetchPracticeRowsForBounds(db, userId, bounds)).filter(
-    (shot) => !practiceOnly || !isRoundSessionType(shot.sessionType),
-  );
+  const receiptId =
+    filters.importReceipt && filters.scope !== "day" ? filters.sessionId : undefined;
+  const allTodayRows = toShotRows(
+    await fetchPracticeRowsForBounds(db, userId, bounds, receiptId),
+  ).filter((shot) => !practiceOnly || !isRoundSessionType(shot.sessionType));
 
   const scopeToSession = filters.scope !== "day";
   // An explicit empty session must not borrow measurements from another upload that day.
@@ -331,7 +336,13 @@ export async function getTodayPracticeData(
   ];
   const [previousRows, progressRows, equipment] = await Promise.all([
     filters.includePreviousComparison !== false && comparisonClubTypes.length
-      ? buildPreviousPracticeRowsQuery(db, userId, bounds.start, comparisonClubTypes)
+      ? buildPreviousPracticeRowsQuery(
+          db,
+          userId,
+          bounds.start,
+          comparisonClubTypes,
+          receiptId ? { receiptId } : "legacy",
+        )
       : [],
     filters.includeClubProgress && comparisonClubTypes.length
       ? buildPreviousPracticeRowsQuery(db, userId, bounds.start, comparisonClubTypes, "progress")
@@ -376,6 +387,7 @@ export async function getTodayPracticeData(
       filteredTodayRows,
       previousRows: toShotRows(previousRows),
       filters: { sessionId, club },
+      importReceipt: Boolean(receiptId),
     }),
     clubProgress,
   };
@@ -385,6 +397,7 @@ async function fetchPracticeRowsForBounds(
   db: ReturnType<typeof getDb>,
   userId: string,
   bounds: { start: Date; end: Date },
+  receiptId?: string,
 ) {
   return db
     .select(practiceShotSelect)
@@ -396,8 +409,9 @@ async function fetchPracticeRowsForBounds(
         eq(shots.userId, userId),
         eq(sessions.userId, userId),
         eq(clubs.userId, userId),
-        gte(shots.shotAt, bounds.start),
-        lt(shots.shotAt, bounds.end),
+        receiptId
+          ? eq(shots.sessionId, receiptId)
+          : and(gte(shots.shotAt, bounds.start), lt(shots.shotAt, bounds.end)),
       ),
     )
     .orderBy(asc(sessions.date), asc(sessions.fileName), asc(shots.shotNumber));
@@ -408,7 +422,7 @@ export function buildPreviousPracticeRowsQuery(
   userId: string,
   before: Date,
   clubTypes: string[],
-  usage: "legacy" | "progress" = "legacy",
+  usage: "legacy" | "progress" | { receiptId: string } = "legacy",
 ) {
   const progress = usage === "progress";
   const from = new Date(before.getTime() - PROGRESS_HISTORY_DAYS * 86_400_000);
@@ -432,6 +446,12 @@ export function buildPreviousPracticeRowsQuery(
         eq(clubs.userId, userId),
         lt(shots.shotAt, before),
         inArray(shots.clubType, clubTypes),
+        typeof usage === "object"
+          ? and(
+              ne(shots.sessionId, usage.receiptId),
+              notInArray(sessions.type, [...roundSessionTypes]),
+            )
+          : undefined,
         progress
           ? and(gte(shots.shotAt, from), notInArray(sessions.type, [...roundSessionTypes]))
           : shotEvidenceSqlPredicate(),
@@ -591,7 +611,9 @@ function buildTodayPracticeData({
   filteredTodayRows,
   previousRows,
   filters,
+  importReceipt,
 }: {
+  importReceipt?: boolean;
   dateKey: string;
   bounds: { start: Date; end: Date };
   allTodayRows: ShotRow[];
@@ -615,9 +637,12 @@ function buildTodayPracticeData({
     .filter(isCleanPracticeShot)
     .map(withDirectionalConfidence);
   const cleanAllTodayRows = allTodayRows.filter(isCleanPracticeShot).map(withDirectionalConfidence);
-  const comparisonShots = cleanTodayRows.filter(isComparisonShot);
+  const comparable = (shot: ShotRow) =>
+    isComparisonShot(shot) &&
+    (!importReceipt || (!isRoundSessionType(shot.sessionType) && isStockImportShot(shot)));
+  const comparisonShots = cleanTodayRows.filter(comparable);
   const rawComparisonShots = filteredTodayRows.filter(isRawComparisonShot);
-  const previousByClub = groupBy(previousRows.filter(isComparisonShot), (shot) => shot.clubType);
+  const previousByClub = groupBy(previousRows.filter(comparable), (shot) => shot.clubType);
   const todayByClub = groupBy(comparisonShots, (shot) => shot.clubType);
   const rawTodayByClub = groupBy(rawComparisonShots, (shot) => shot.clubType);
   const allTimeRows = [...previousRows, ...cleanAllTodayRows].filter(

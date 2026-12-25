@@ -4,7 +4,7 @@ import { and, count, desc, eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/db/client";
 import { importFiles, importRows, sessions, shots } from "@/db/schema";
-import { formatClubType, formatCompanionClubType } from "@/lib/club-format";
+import { formatClubType } from "@/lib/club-format";
 import { requireCurrentUserId } from "@/lib/current-user";
 import {
   formatImportTriagePath,
@@ -15,6 +15,7 @@ import {
 import { getPracticePlanReviewForSourceSession } from "@/lib/practice-planner";
 import { buildShotPatternPoints, shotPatternConfidence } from "@/lib/shot-pattern-chart-data";
 import { companionReviewRoute } from "@/lib/session-review-route";
+import { describeImportChange, importChanges } from "@/lib/import-changes";
 import { getTodayPracticeData } from "@/lib/today-session-data";
 import { mobileSessionVerdict } from "@/lib/mobile-session-review";
 
@@ -34,9 +35,15 @@ export async function getCompanionImportResult(sessionId: string) {
     .limit(1);
   if (!session) return null;
 
+  const reviewHref = companionReviewRoute(session);
+  const isRound = reviewHref.startsWith("/rounds/");
+
   const [data, practiceReview, rawCountRows, importFileRows, persistedShotRows] = await Promise.all(
     [
-      getTodayPracticeData({ sessionId }),
+      getTodayPracticeData({
+        sessionId,
+        importReceipt: !isRound,
+      }),
       getPracticePlanReviewForSourceSession(userId, sessionId),
       getDb()
         .select({
@@ -76,10 +83,16 @@ export async function getCompanionImportResult(sessionId: string) {
   const patternPoints = buildShotPatternPoints(sessionShots, {
     trustedShotIds: new Set(data.shots.map((shot) => shot.id)),
   });
-  const comparisons = data.clubComparisons.map((comparison) => ({
-    ...comparison,
-    clubLabel: formatCompanionClubType(comparison.clubType),
-  }));
+  const changes = triage.confirmationCount || isRound ? [] : importChanges(data);
+  const comparisons = changes
+    .filter((club) => club.carry || club.miss)
+    .map((club) => ({
+      clubType: club.clubType,
+      clubLabel: club.label,
+      verdict: club.verdict,
+      score: club.score,
+      summary: describeImportChange(club),
+    }));
   const improved =
     comparisons
       .filter((comparison) => comparison.verdict === "better")
@@ -105,8 +118,8 @@ export async function getCompanionImportResult(sessionId: string) {
 
   return {
     session,
-    reviewHref: companionReviewRoute(session),
-    isRound: companionReviewRoute(session).startsWith("/rounds/"),
+    reviewHref,
+    isRound,
     shotCount: triage.totalShotCount,
     clubCount: new Set(sessionShots.map((shot) => shot.clubType)).size,
     rawRowCount: Number(rawCountRows[0]?.value ?? 0),
@@ -119,7 +132,10 @@ export async function getCompanionImportResult(sessionId: string) {
     sourceStatus: importFileRows[0]?.status ?? "saved",
     parseVersion: importFileRows[0]?.parseVersion ?? `${session.source}-v1`,
     verdict: data.overall,
-    sessionVerdict: mobileSessionVerdict(comparisons),
+    changes,
+    sessionVerdict: triage.confirmationCount
+      ? "Review your saved shots."
+      : mobileSessionVerdict(comparisons),
     confidence,
     practiceReview,
     improved,

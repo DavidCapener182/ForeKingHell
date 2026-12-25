@@ -39,10 +39,10 @@
 }
 
 @media (max-width: 40rem) {
-  .dialog {
+  /* The modal animation owns transform. Anchor near the safe top without a second vertical offset. */
+  .dialog:global(.t-modal) {
     top: max(1rem, env(safe-area-inset-top));
-    transform: translateX(-50%);
-    translate: 0 0;
+    translate: -50% 0;
     width: calc(100% - 2rem);
     max-width: none;
   }

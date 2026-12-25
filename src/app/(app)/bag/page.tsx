@@ -6,6 +6,8 @@ import { DriverDevelopmentPanel } from "@/components/analysis/driver-development
 import { directionalMetricSql } from "@/lib/directional-confidence-sql";
 import { BestShotsEntry } from "@/components/app/best-shots-entry";
 import { MobileBagDistanceExplorer } from "@/app/bag/mobile-bag-distance-explorer";
+import { plannerTarget } from "@/lib/bag-target-ladder";
+import { BagTargetLadder } from "@/app/bag/bag-target-ladder";
 import { MobileBagLadder } from "@/app/bag/mobile-bag-ladder";
 import { getMobileQuickBag } from "@/lib/mobile-quick-bag-data";
 import Link from "next/link";
@@ -150,7 +152,7 @@ import {
   getPerformanceEvidenceData,
 } from "@/lib/performance-intelligence-data";
 import { buildEvidenceBenchmarkRows } from "@/lib/benchmark-evidence";
-import { comparableBagStock } from "@/lib/bag-performance-stock";
+import { bagStockReview, comparableBagStock } from "@/lib/bag-performance-stock";
 import type { PerformanceIntelligence } from "@/lib/performance-intelligence";
 
 import styles from "./bag-page.module.css";
@@ -245,6 +247,7 @@ type PageProps = {
     tab?: string | string[];
     clubId?: string | string[];
     view?: string | string[];
+    targetYd?: string | string[];
   }>;
 };
 
@@ -374,6 +377,7 @@ async function BagWorkbenchPage({
   });
   const shotPatternOverlays = buildShotPatternOverlaySummaries(bag);
   const confidenceHeatMaps = buildConfidenceHeatMaps(bag);
+  const target = plannerTarget(resolvedSearchParams.targetYd);
   const targetDistanceRows = buildTargetDistanceRows(bag, gappingRows);
   const peerBenchmarkSummary =
     benchmarkRows.length > 0 && peerBenchmarksLoaded
@@ -394,7 +398,10 @@ async function BagWorkbenchPage({
         );
   const maxDisplayCarry = maxVisualCarryYd(gappingRows);
   const bagDoctorFindings = buildBagDoctorFindings(gappingRows);
-  const stockFilterClubs = bag.filter((club) => club.stock.stockExclusionReasons.length > 0);
+  const stockFilterClubs = bag.flatMap((club) => {
+    const review = bagStockReview(club.id, club.shots, intelligence);
+    return review.omitted ? [{ ...club, review }] : [];
+  });
   const weakestClub = findWeakestClub(stockConfidenceClubs);
   const biggestOpportunity = smartBagBuilder.suggestions[0] ?? null;
   const currentGapRisk = buildCurrentGapRisk(gappingRows);
@@ -449,6 +456,10 @@ async function BagWorkbenchPage({
                     label: "Distances",
                     content: (
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+                        <BagTargetLadder
+                          clubs={quickBagClubs}
+                          preferredUnits={preferences.preferredUnits}
+                        />
                         <div className={surface === "companion" ? undefined : styles.phoneExplorer}>
                           <MobileBagLadder clubs={quickBagClubs} />
                           <MobileBagDistanceExplorer clubs={quickBagClubs} />
@@ -490,13 +501,15 @@ async function BagWorkbenchPage({
                           }
                         />
                         <BagSupportingEvidence
+                          key={target ?? "default"}
+                          defaultOpen={target !== null}
                           title="Club supporting tools"
                           description="Find your longest shot, match a target yardage or filter stock swings."
                         >
                           <PersonalBestSnapshotPanel clubs={bag} />
                           <TargetDistanceSelector
                             rows={targetDistanceRows}
-                            initialTargetYd={150}
+                            initialTargetYd={target ?? 150}
                             preferredUnits={preferences.preferredUnits}
                           />
                           {stockFilterClubs.length > 0 ? (
@@ -612,10 +625,12 @@ async function BagWorkbenchPage({
 }
 
 function BagSupportingEvidence({
+  defaultOpen = false,
   title,
   description,
   children,
 }: {
+  defaultOpen?: boolean;
   title: string;
   description: string;
   children: React.ReactNode;
@@ -625,7 +640,7 @@ function BagSupportingEvidence({
       data-bag-supporting-evidence
       className="overflow-hidden rounded-xl border border-border bg-muted/20"
     >
-      <Collapsible>
+      <Collapsible defaultOpen={defaultOpen}>
         <div className="p-4">
           <CollapsibleTrigger
             type="button"
@@ -2008,11 +2023,13 @@ function BagStickySummary({ rows }: { rows: GappingRow[] }) {
   );
 }
 
+type ReviewedBagClub = BagClub & { review: ReturnType<typeof bagStockReview> };
+
 function StockFilterPanel({
   clubs,
   correctionClubs,
 }: {
-  clubs: BagClub[];
+  clubs: ReviewedBagClub[];
   correctionClubs: Array<{ value: string; label: string }>;
 }) {
   return (
@@ -2061,22 +2078,18 @@ function StockFilterCards({
   correctionClubs,
   compact = false,
 }: {
-  clubs: BagClub[];
+  clubs: ReviewedBagClub[];
   correctionClubs: Array<{ value: string; label: string }>;
   compact?: boolean;
 }) {
   const sortedClubs = [...clubs]
-    .sort((left, right) => right.stock.stockExclusionCount - left.stock.stockExclusionCount)
+    .sort((left, right) => right.review.omitted - left.review.omitted)
     .slice(0, compact ? 4 : clubs.length);
 
   return (
     <div className={compact ? "grid gap-2" : "grid gap-3 lg:grid-cols-2 xl:grid-cols-4"}>
       {sortedClubs.map((club) => {
-        const usedIds = new Set(
-          selectStockYardageShots(club.shots, RECENT_SHOTS_PER_CLUB, {
-            clubType: club.type,
-          }).filteredShots.map((shot) => shot.id),
-        );
+        const { usedIds, omitted, reasons } = club.review;
         return (
           <article
             key={club.id}
@@ -2086,13 +2099,13 @@ function StockFilterCards({
               <div>
                 <p className="text-base font-semibold">{formatClubType(club.type)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {club.stock.sampleSize} used · {club.stock.stockExclusionCount} not used
+                  {usedIds.size} used · {omitted} not used
                 </p>
               </div>
               <StatusPill tone="sky">{formatMetric(club.stock.personalBestCarryYd)} PB</StatusPill>
             </div>
             <p className="mt-3 text-sm leading-5 text-muted-foreground">
-              {formatStockExclusionReasons(club.stock.stockExclusionReasons)}
+              {formatStockExclusionReasons(reasons)}
             </p>
             <div className="mt-3">
               <StockSampleReview
@@ -4748,7 +4761,7 @@ function formatSignedPercent(value: number) {
   return `${value > 0 ? "+" : ""}${numberFormatter.format(value)}%`;
 }
 
-function formatStockExclusionReasons(reasons: BagClub["stock"]["stockExclusionReasons"]) {
+function formatStockExclusionReasons(reasons: Array<{ label: string; count: number }>) {
   if (reasons.length === 0) {
     return "No exclusions in the current best-stock sample.";
   }

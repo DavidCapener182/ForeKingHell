@@ -2,6 +2,9 @@ import { isTrackedClubType } from "@/lib/club-format";
 import { isShotEvidenceEligible } from "@/lib/shot-review";
 import type { TodayPracticeShot } from "@/lib/today-session-data";
 
+export const MIN_TODAY_SHOTS_FOR_VERDICT = 3;
+export const MIN_PREVIOUS_SHOTS_FOR_VERDICT = 5;
+
 export function isComparisonShot(shot: TodayPracticeShot) {
   if (!isCleanPracticeShot(shot)) {
     return false;

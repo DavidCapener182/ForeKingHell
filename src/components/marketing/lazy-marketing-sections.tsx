@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { lazy, Suspense } from "react";
 
 import { MarketingFaq } from "./marketing-faq";
 
@@ -9,9 +10,11 @@ const SampleProductTour = dynamic(
     import("@/components/marketing/sample-product-tour").then((module) => module.SampleProductTour),
   { ssr: false, loading: MarketingSectionPlaceholder },
 );
-const CourseTwinShowcase = dynamic(() =>
-  import("@/components/marketing/course-twin-showcase").then((module) => module.CourseTwinShowcase),
-);
+// Keep the WebGL runtime and example plan out of the landing page's preload list.
+const CourseTwinShowcase = lazy(async () => {
+  const { CourseTwinShowcase } = await import("@/components/marketing/course-twin-showcase");
+  return { default: CourseTwinShowcase };
+});
 const ScrollProductStory = dynamic(
   () =>
     import("@/components/marketing/scroll-product-story").then(
@@ -25,7 +28,11 @@ export function LazySampleProductTour() {
 }
 
 export function LazyCourseTwinShowcase() {
-  return <CourseTwinShowcase />;
+  return (
+    <Suspense fallback={<MarketingSectionPlaceholder />}>
+      <CourseTwinShowcase />
+    </Suspense>
+  );
 }
 
 export function LazyMarketingFaq() {

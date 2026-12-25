@@ -1,3 +1,4 @@
+import { ImportChanges } from "@/app/import/import-changes";
 import { ImportAllowanceSummary } from "@/app/import/import-allowance-panel";
 import Link from "next/link";
 import { ImportResultShotReview } from "@/app/import/import-result-shot-review";
@@ -32,7 +33,7 @@ export default async function ImportResultCompanionPage({
   const result = await getCompanionImportResult(sessionId);
   if (!result) return <ImportResultRecovery />;
   const needsConfirmation = result.triage.confirmationCount > 0;
-  const needsBaseline = !result.needsWork || result.needsWork.verdict === "new";
+  const needsBaseline = !result.needsWork;
 
   return (
     <PageShell>
@@ -94,21 +95,24 @@ export default async function ImportResultCompanionPage({
           />
         ) : null}
 
-        {!result.isRound ? (
+        {!result.isRound && !needsConfirmation ? (
           <MobileSection title="What changed">
+            {result.changes?.length > 0 && <ImportChanges clubs={result.changes} />}
             <MobileGroupedList>
-              <MobileListRow
-                icon={CheckCircle2}
-                label={
-                  result.improved
-                    ? `What improved · ${result.improved.clubLabel}`
-                    : "Baseline building"
-                }
-                detail={
-                  result.improved?.summary ??
-                  "Another comparable session is needed before claiming an improvement."
-                }
-              />
+              {(result.improved || needsBaseline) && (
+                <MobileListRow
+                  icon={CheckCircle2}
+                  label={
+                    result.improved
+                      ? `What improved · ${result.improved.clubLabel}`
+                      : "Baseline building"
+                  }
+                  detail={
+                    result.improved?.summary ??
+                    "Another comparable session is needed before claiming an improvement."
+                  }
+                />
+              )}
               <MobileListRow
                 icon={Target}
                 label={
@@ -117,7 +121,9 @@ export default async function ImportResultCompanionPage({
                 detail={
                   needsBaseline
                     ? "Repeat a measured block to build a reliable comparison."
-                    : result.needsWork?.summary
+                    : result.needsWork?.clubType === result.improved?.clubType
+                      ? "Repeat the same block next time to see if the improvement holds."
+                      : result.needsWork?.summary
                 }
               />
               {!result.isRound ? (

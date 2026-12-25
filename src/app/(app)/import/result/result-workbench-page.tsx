@@ -1,3 +1,7 @@
+import { ImportChanges } from "@/app/import/import-changes";
+import { importChanges } from "@/lib/import-changes";
+import { getTodayPracticeData } from "@/lib/today-session-data";
+import { isRoundSessionType } from "@/lib/round-sessions";
 import { ImportAllowanceSummary } from "@/app/import/import-allowance-panel";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -83,6 +87,12 @@ export default async function ImportResultWorkbenchPage({ searchParams }: Import
             </AlertDescription>
           </Alert>
         ) : null}
+        {result.changes && (
+          <section className="grid gap-3" aria-label="What changed">
+            <h2 className="text-lg font-semibold">What changed</h2>
+            <ImportChanges clubs={result.changes} />
+          </section>
+        )}
         {result.practiceReview ? (
           <ImportPracticeReview review={result.practiceReview} sessionId={result.id} />
         ) : (
@@ -285,9 +295,14 @@ async function getImportResultData(sessionId: string) {
     getPracticePlanReviewForSourceSession(userId, session.id),
   ]);
   const triage = summarizePersistedImportShots(sessionShotRows);
+  const changes =
+    isRoundSessionType(session.type) || triage.confirmationCount > 0
+      ? null
+      : importChanges(await getTodayPracticeData({ sessionId, importReceipt: true }));
 
   return {
     ...session,
+    changes,
     shotCount: triage.totalShotCount,
     clubCount: new Set(sessionShotRows.map((shot) => shot.clubId)).size,
     rawRowCount: Number(rowStats[0]?.rawRowCount ?? 0),
