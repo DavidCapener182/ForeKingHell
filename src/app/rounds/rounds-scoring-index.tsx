@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useClientReady } from "@/hooks/use-client-ready";
 import { useRoundUrlFilter } from "./round-url-filter";
-import { comparableScoringRounds, roundHistoryScore } from "@/lib/round-history-evidence";
-import { LabEvidenceList } from "@/app/simulator-lab/lab-evidence";
+import { ScoringTrend } from "./scoring-trend";
 import { useMemo } from "react";
 import { ChevronRight, Search } from "lucide-react";
 
@@ -47,22 +46,6 @@ export function RoundsScoringIndex({ rounds }: { rounds: RoundsWorkspaceRound[] 
   return (
     <section className="grid min-w-0 gap-4" data-rounds-scoring-index>
       <ScoringTrend rounds={visibleRounds} />
-      <label className="grid gap-1 text-sm">
-        Round type
-        <select
-          className="min-h-11 rounded-lg border bg-background px-3"
-          disabled={!ready}
-          value={roundType}
-          onChange={(event) => setRoundType(event.target.value)}
-        >
-          <option value="all">All rounds</option>
-          <option value="real">Real</option>
-          <option value="simulator">Simulator</option>
-          <option value="scorecard-only">Scorecard only</option>
-          <option value="shot-linked">Shot-linked</option>
-        </select>
-      </label>
-
       <section
         className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm"
         aria-labelledby="round-history-title"
@@ -79,18 +62,36 @@ export function RoundsScoringIndex({ rounds }: { rounds: RoundsWorkspaceRound[] 
               Score, handicap impact and the lesson from every round.
             </p>
           </div>
-          <label className="relative w-full sm:w-64">
-            <span className="sr-only">Search rounds</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              disabled={!ready}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search course, tee or date"
-              className="h-10 pl-9"
-            />
-          </label>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {" "}
+            <label className="grid min-w-0 gap-1 text-sm">
+              <span className="sr-only">Round type</span>
+              <select
+                className="min-h-11 rounded-lg border bg-background px-3"
+                disabled={!ready}
+                value={roundType}
+                onChange={(event) => setRoundType(event.target.value)}
+              >
+                <option value="all">All rounds</option>
+                <option value="real">Real</option>
+                <option value="simulator">Simulator</option>
+                <option value="scorecard-only">Scorecard only</option>
+                <option value="shot-linked">Shot-linked</option>
+              </select>
+            </label>
+            <label className="relative min-w-0 flex-1 sm:min-w-56">
+              <span className="sr-only">Search rounds</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                disabled={!ready}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Course, tee or date"
+                className="min-h-11 pl-9"
+              />
+            </label>
+          </div>
         </div>
 
         <div
@@ -243,103 +244,6 @@ export function RoundsScoringIndex({ rounds }: { rounds: RoundsWorkspaceRound[] 
   );
 }
 
-function ScoringTrend({ rounds }: { rounds: RoundsWorkspaceRound[] }) {
-  const anchor = rounds.find(
-    (round) =>
-      [9, 18].includes(round.scorecardHoles.length) &&
-      roundHistoryScore(round.scorecardHoles, round.roundStatus).complete,
-  );
-  const points = anchor
-    ? comparableScoringRounds(
-        rounds,
-        anchor.type === "real_round" ? "course" : "simulator",
-        anchor.scorecardHoles.length,
-      )
-    : [];
-  const values = points.map((round) => round.toPar as number);
-  const minimum = values.length > 0 ? Math.min(...values) : 0;
-  const maximum = values.length > 0 ? Math.max(...values) : 0;
-  const range = Math.max(maximum - minimum, 4);
-  const latest = points.at(-1) ?? null;
-  const first = points[0] ?? null;
-  const change = latest && first ? (latest.toPar as number) - (first.toPar as number) : null;
-
-  return (
-    <section
-      className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm"
-      aria-labelledby="scoring-trend-title"
-      data-scoring-trend
-    >
-      <div className="min-w-0">
-        <div className="flex items-baseline justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              Scoring trend
-            </p>
-            <h2 id="scoring-trend-title" className="mt-1 text-lg font-semibold tracking-tight">
-              {trendHeadline(change, points.length)}
-            </h2>
-          </div>
-          {latest ? (
-            <p className="shrink-0 text-right">
-              <span className="block text-2xl font-semibold tabular-nums">{latest.toParLabel}</span>
-              <span className="text-xs text-muted-foreground">latest</span>
-            </p>
-          ) : null}
-        </div>
-        <div
-          className="mt-3 flex h-16 items-end gap-1.5"
-          role="img"
-          aria-label={trendAriaLabel(points)}
-        >
-          {points.length > 0 ? (
-            points.map((round) => {
-              const normalized = ((round.toPar as number) - minimum) / range;
-              const height = 20 + normalized * 44;
-              return (
-                <span
-                  key={round.id}
-                  className="group relative min-w-0 flex-1 rounded-t-sm bg-primary/25 transition-colors hover:bg-primary/45"
-                  style={{ height: `${height}px` }}
-                  title={`${round.dateLabel}: ${round.toParLabel}`}
-                >
-                  <span className="absolute inset-x-0 top-0 h-1 rounded-full bg-primary" />
-                </span>
-              );
-            })
-          ) : (
-            <span className="self-center text-sm text-muted-foreground">
-              Add completed scorecards to start the trend.
-            </span>
-          )}
-        </div>
-      </div>
-      <p className="text-sm leading-6 text-muted-foreground">
-        {points.length > 0
-          ? `Score to par across the latest ${points.length} completed ${anchor?.scorecardHoles.length}-hole ${anchor?.type === "real_round" ? "course" : "simulator"} ${points.length === 1 ? "round" : "rounds"}. Lower bars are better.`
-          : "Scores appear here once par and a completed total are available."}
-      </p>
-      <LabEvidenceList
-        title="Comparable scoring points"
-        rows={points.map((round) => ({
-          id: round.id,
-          title: roundTitle(round),
-          summary: `${round.dateLabel} · ${round.typeLabel} · ${round.scorecardHoles.length} holes · ${round.toParLabel}`,
-          href: `/rounds/${round.id}`,
-          fields: [
-            { label: "Score", value: String(round.totalScore) },
-            { label: "To par", value: round.toParLabel },
-            { label: "Date", value: round.dateLabel },
-            { label: "Source type", value: round.typeLabel },
-            { label: "Tee", value: round.teeName ?? "Not recorded" },
-            { label: "Evidence", value: round.dataLabel },
-          ],
-        }))}
-      />
-    </section>
-  );
-}
-
 function ImpactBadge({ round }: { round: RoundsWorkspaceRound }) {
   return (
     <Badge
@@ -355,20 +259,6 @@ function ImpactBadge({ round }: { round: RoundsWorkspaceRound }) {
       {round.handicapImpactLabel}
     </Badge>
   );
-}
-
-function trendHeadline(change: number | null, count: number) {
-  if (count < 2 || change === null)
-    return count === 1 ? "First scoring point" : "No scoring trend yet";
-  if (Math.abs(change) < 0.5) return "Scoring is holding steady";
-  return change < 0
-    ? `${Math.abs(change).toFixed(0)} shots better across this view`
-    : `${Math.abs(change).toFixed(0)} shots higher across this view`;
-}
-
-function trendAriaLabel(rounds: RoundsWorkspaceRound[]) {
-  if (rounds.length === 0) return "No completed scoring rounds available.";
-  return rounds.map((round) => `${round.dateLabel}, ${round.toParLabel}`).join("; ");
 }
 
 function roundTitle(round: RoundsWorkspaceRound) {

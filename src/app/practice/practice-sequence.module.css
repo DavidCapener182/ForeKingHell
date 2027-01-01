@@ -126,16 +126,7 @@
       background-color 0.16s ease;
   }
 }
-@container (max-width: 19rem) {
-  .strip {
-    gap: 0.2rem;
-  }
-  .strip button {
-    flex-basis: 2.5rem;
-    min-width: 2.5rem;
-  }
-}
-@container (max-width: 16rem) {
+@container (max-width: 18.5rem) {
   .strip {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
