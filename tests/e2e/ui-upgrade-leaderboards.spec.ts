@@ -74,36 +74,27 @@ test("Leaderboards keep full scope filters and player details on both surfaces",
           ).toBeVisible();
           await expect(detail.getByText("This month: shots", { exact: true })).toBeVisible();
           await detail.getByRole("button", { name: "Close details", exact: true }).click();
-          await controls.getByRole("button", { name: /Filters \(/ }).click();
-          const drawer = page.getByRole("dialog");
-          await drawer
-            .getByRole("combobox", { name: "Leaderboard period", exact: true })
-            .selectOption("all-time");
-          await drawer
-            .getByRole("combobox", { name: "Leaderboard sort by", exact: true })
-            .selectOption("player");
-          await drawer.getByRole("button", { name: "Apply", exact: true }).click();
-        } else {
-          await controls
-            .getByRole("combobox", { name: "Leaderboard period", exact: true })
-            .selectOption("all-time");
-          await controls
-            .getByRole("combobox", { name: "Leaderboard sort by", exact: true })
-            .selectOption("player");
-          await controls.getByRole("button", { name: "Apply filters", exact: true }).click();
         }
+        const filterButton = controls.getByRole("button", { name: /^Filters/ });
+        const drawer = page.getByRole("dialog", { name: "Leaderboard filters" });
+        await filterButton.click();
+        await drawer.getByRole("combobox", { name: "Leaderboard period" }).selectOption("all-time");
+        await drawer.getByRole("combobox", { name: "Leaderboard sort by" }).selectOption("player");
+        await drawer.getByRole("button", { name: "Apply filters" }).click();
         await expect(controls.getByRole("status")).toContainText("Total XP");
         await expect(page).toHaveURL(/sort=player/);
         await page.reload();
         await page.addStyleTag({ content: "nextjs-portal {pointer-events:none !important;}" });
         await expect(controls.getByRole("status")).toContainText("All time");
-        await controls
+        await filterButton.click();
+        await drawer
           .getByRole("textbox", { name: "Search golfers", exact: true })
           .fill("nonexistent-synthetic-player");
-        await controls.getByRole("button", { name: "Apply filters", exact: true }).click();
+        await drawer.getByRole("button", { name: "Apply filters", exact: true }).click();
         await expect(controls.getByRole("status")).toContainText("0 golfers");
         await expect(page).toHaveURL(/q=nonexistent-synthetic-player/);
-        await controls.getByRole("button", { name: "Clear all", exact: true }).click();
+        await filterButton.click();
+        await drawer.getByRole("button", { name: "Clear all", exact: true }).click();
         await expect(controls.getByRole("status")).toContainText("1 golfer ·");
         for (const [name, title] of [
           ["Challenges", "Challenge leaderboards"],

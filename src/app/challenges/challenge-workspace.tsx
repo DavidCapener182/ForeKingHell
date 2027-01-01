@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import type { ChallengeListItem } from "@/lib/challenges";
 import { createChallengeAction, joinChallengeAction } from "@/app/challenges/actions";
@@ -26,25 +27,44 @@ const date = (value: Date | string | null) =>
         timeZone: "UTC",
       }).format(new Date(value))
     : "Open ended";
-function finished(c: ChallengeListItem) {
+function timeLeft(end: Date | null, now: number) {
+  if (!end) return "Open ended";
+  const minutes = Math.ceil((new Date(end).getTime() - now) / 60000);
+  if (minutes <= 0) return "Ended";
+  if (minutes < 60) return minutes + " min";
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours + " hr";
+  const days = Math.floor(hours / 24);
+  return days + (days === 1 ? " day" : " days");
+}
+
+function hasEnded(c: ChallengeListItem, now: number) {
   return (
     ["completed", "closed", "expired", "cancelled"].includes(c.status) ||
-    Boolean(c.endsAt && new Date(c.endsAt).getTime() <= Date.now())
+    Boolean(c.endsAt && new Date(c.endsAt).getTime() <= now)
   );
 }
 export function ChallengeWorkspace({
+  initialTime,
   challenges,
   templates,
   freePlan,
   initialTab,
   initialQuery,
 }: {
+  initialTime: number;
   challenges: ChallengeListItem[];
   templates: Template[];
   freePlan: boolean;
   initialTab: string;
   initialQuery: string;
 }) {
+  const [now, setNow] = useState(initialTime);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(tick);
+  }, []);
+  const finished = (c: ChallengeListItem) => hasEnded(c, now);
   const router = useRouter();
   const ready = useClientReady();
   const [pending, startTransition] = useTransition();
@@ -84,17 +104,18 @@ export function ChallengeWorkspace({
     });
   return (
     <section className="grid min-w-0 gap-4" data-challenge-workspace>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <form
-          className="flex min-w-0 flex-wrap items-end gap-2"
+          className="flex min-w-0 flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             navigate(active);
           }}
         >
-          <label className="grid gap-1 text-sm font-medium">
-            Search challenges
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Search challenges</span>
             <Input
+              placeholder="Search challenges"
               aria-label="Search challenges"
               type="search"
               value={query}
@@ -121,10 +142,6 @@ export function ChallengeWorkspace({
         </form>
         <CreateChallenge templates={templates} freePlan={freePlan} />
       </div>
-      <p className="text-sm text-muted-foreground">
-        Showing {challenges.length} {challenges.length === 1 ? "challenge" : "challenges"} (up to
-        80). Join and record qualifying shots to compete.
-      </p>
       <UntitledTabs
         label="Challenge status"
         selectedKey={active}
@@ -145,16 +162,15 @@ export function ChallengeWorkspace({
                         .toLowerCase()
                         .includes(initialQuery.toLowerCase()),
                     )
-                    .map((c, i) => (
+                    .map((c) => (
                       <article
                         key={c.id}
                         className="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
                         data-challenge-row
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-sm text-muted-foreground">
-                              {key === "active" && i === 0 ? "Current challenge · " : ""}
                               {c.templateName} · {finished(c) ? "Ended" : c.status}
                             </p>
                             <h2 className="break-words text-lg font-semibold">{c.title}</h2>
@@ -171,66 +187,91 @@ export function ChallengeWorkspace({
                             Rules
                           </Button>
                         </div>
-                        <p className="break-words text-sm">{c.description ?? c.rulesSummary}</p>
-                        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                        <dl
+                          className="grid grid-cols-3 divide-x rounded-lg bg-muted/65 py-3 text-center text-xs tabular-nums sm:text-sm [&_dd]:mt-1 [&_dd]:font-semibold sm:[&_dd]:text-lg [&>div]:px-1.5"
+                          data-challenge-scoring
+                        >
+                          <Fact label="Target" value={c.targetLabel} />
                           <Fact
-                            label="Evidence"
-                            value={`${c.viewerEvidenceCount} / ${c.evidenceTargetCount} qualifying shots`}
-                          />
-                          <Fact
-                            label={
-                              finished(c)
-                                ? "Recorded result after close"
-                                : "Current qualifying result"
-                            }
-                            value={c.viewerScoreLabel ?? "No qualifying result"}
-                          />
-                          <Fact
-                            label={finished(c) ? "Recorded rank" : "Provisional rank"}
-                            value={c.viewerRank ? `#${c.viewerRank}` : "Not ranked"}
-                          />
-                          <Fact
-                            label="Proof"
-                            value={c.viewerVerificationLabel ?? c.evidenceRequirement}
-                          />
-                          <Fact
-                            label="Window (UTC)"
-                            value={`${date(c.startsAt)} — ${date(c.endsAt)}`}
-                          />
-                          <Fact
-                            label="Target to beat"
+                            label={finished(c) ? "Recorded result after close" : "Your best"}
                             value={
-                              c.leader
-                                ? `${c.leader.scoreLabel} · ${c.leader.displayName}`
-                                : "Set the first qualifying result"
+                              c.viewerScoreLabel ??
+                              (finished(c) ? "No qualifying result" : "Unscored")
                             }
                           />
-                          <Fact label="Visibility" value={c.visibility} />
                           <Fact
-                            label="Scoring"
-                            value={`${c.scoringDirection === "asc" ? "Lower" : "Higher"} qualifying result wins`}
+                            label={finished(c) ? "Ended" : "Time left"}
+                            value={
+                              finished(c)
+                                ? c.endsAt
+                                  ? date(c.endsAt)
+                                  : "Closed"
+                                : timeLeft(c.endsAt, now)
+                            }
                           />
-                          <Fact label="Field" value={`${c.participantCount} players`} />
                         </dl>
-                        {key === "active" ? (
-                          <div>
-                            <label className="text-sm" htmlFor={`evidence-${c.id}`}>
-                              Qualifying evidence collected
-                            </label>
-                            <progress
-                              id={`evidence-${c.id}`}
-                              className="block h-3 w-full"
-                              max={Math.max(1, c.evidenceTargetCount)}
-                              value={Math.min(
-                                Math.max(1, c.evidenceTargetCount),
-                                c.viewerEvidenceCount,
+                        {key === "active" && (
+                          <div
+                            className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center"
+                            data-challenge-qualification
+                          >
+                            <div>
+                              {c.viewerEvidenceCount >= c.evidenceTargetCount ? (
+                                <>
+                                  <strong className="flex items-center gap-1.5 text-sm text-[var(--status-success-foreground)]">
+                                    <CheckCircle2 className="size-4" aria-hidden />
+                                    Qualified
+                                  </strong>
+                                  <p className="mt-1 text-sm text-muted-foreground">
+                                    {c.viewerEvidenceCount} qualifying{" "}
+                                    {c.viewerEvidenceCount === 1 ? "shot" : "shots"} ·{" "}
+                                    {c.evidenceTargetCount} required
+                                  </p>
+                                  {!c.viewerScoreLabel && (
+                                    <p className="mt-1 text-sm">
+                                      Shot minimum met. Check the scoring rules for a valid result.
+                                    </p>
+                                  )}
+                                </>
+                              ) : (
+                                <>
+                                  <label
+                                    className="text-sm font-medium"
+                                    htmlFor={`evidence-${c.id}`}
+                                  >
+                                    {c.viewerEvidenceCount} / {c.evidenceTargetCount} qualifying
+                                    shots
+                                  </label>
+                                  <progress
+                                    id={`evidence-${c.id}`}
+                                    className="mt-1 block h-2 w-full accent-primary"
+                                    max={Math.max(1, c.evidenceTargetCount)}
+                                    value={c.viewerEvidenceCount}
+                                  />
+                                </>
                               )}
-                            />
+                            </div>
+                            <span className="text-sm">
+                              {c.viewerRank ? "Provisional rank #" + c.viewerRank : "Not ranked"}
+                            </span>
                           </div>
-                        ) : null}
-                        <div className="flex flex-wrap gap-2">
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          {c.leader ? (
+                            <>
+                              Leader · {c.leader.displayName} · {c.leader.scoreLabel} ·{" "}
+                            </>
+                          ) : null}
+                          {finished(c) && c.viewerRank ? (
+                            <>Recorded rank #{c.viewerRank} · </>
+                          ) : null}
+                          {c.participantCount} {c.participantCount === 1 ? "player" : "players"} ·{" "}
+                          {c.viewerVerificationLabel ?? c.evidenceRequirement}
+                          {!finished(c) && c.endsAt ? <> · Closes {date(c.endsAt)} UTC</> : null}
+                        </p>
+                        <div className="flex flex-wrap gap-2 [&_a]:max-w-full [&_a]:whitespace-normal">
                           {key === "available" || key === "closed" ? (
-                            <JoinChallenge challenge={c} />
+                            <JoinChallenge challenge={c} finished={finished} />
                           ) : key === "active" ? (
                             <Button asChild className="min-h-11">
                               <Link href={`/import?challengeId=${c.id}`}>
@@ -260,6 +301,7 @@ export function ChallengeWorkspace({
             ) : null,
         }))}
       />
+      <p className="text-xs text-muted-foreground">Showing up to 80 challenges.</p>
       {pending ? <p role="status">Loading challenge view…</p> : null}
       <ResponsiveDetailPanel
         open={!!rules}
@@ -277,6 +319,7 @@ export function ChallengeWorkspace({
         {rules ? (
           <div className="grid gap-4">
             <dl className="grid gap-3 text-sm">
+              {rules.description && <Fact label="Description" value={rules.description} />}
               <Fact
                 label="Scoring"
                 value={`${rules.scoringDirection === "asc" ? "Lower" : "Higher"} qualifying result wins`}
@@ -310,7 +353,13 @@ function Fact({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-function JoinChallenge({ challenge }: { challenge: ChallengeListItem }) {
+function JoinChallenge({
+  challenge,
+  finished,
+}: {
+  challenge: ChallengeListItem;
+  finished: (challenge: ChallengeListItem) => boolean;
+}) {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const ready = useClientReady();

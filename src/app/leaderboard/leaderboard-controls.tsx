@@ -5,7 +5,7 @@ import { ResponsiveDetailPanel } from "@/components/app/responsive-detail-panel"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useClientReady } from "@/hooks/use-client-ready";
-import styles from "@/app/course-records/course-record-board.module.css";
+import { SlidersHorizontal } from "lucide-react";
 export function LeaderboardPlayerControls({
   activeTab,
   period,
@@ -56,7 +56,7 @@ export function LeaderboardPlayerControls({
     router.push(`/leaderboard?${url}`);
   }
   const fields = (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       {(
         [
           [
@@ -138,72 +138,83 @@ export function LeaderboardPlayerControls({
       ))}
     </div>
   );
-  const count =
-    Number(period !== "all-time") + Number(provider !== "all") + Number(verification !== "all");
+  const count = [
+    period !== "all-time",
+    provider !== "all",
+    verification !== "all",
+    query.trim(),
+    sort !== "rank" || dir !== "asc",
+  ].filter(Boolean).length;
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+      className="flex min-w-0 items-center justify-between gap-3"
       data-leaderboard-player-controls
     >
-      <p role="status" className="text-sm">
-        {resultCount} {resultCount === 1 ? "golfer" : "golfers"} ·{" "}
-        {activeTab === "public" ? "Global" : "Friends"} ·{" "}
-        {period === "monthly" ? monthLabel : "All time"} · Ranking:{" "}
-        {period === "monthly" ? "Monthly" : "Total"} XP
-      </p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          apply();
-        }}
-        className="grid gap-3"
-      >
-        <label className="grid gap-1 text-sm font-medium">
-          Search golfers
-          <Input
-            disabled={!ready}
-            value={draft.q}
-            onChange={(event) => setDraft({ ...draft, q: event.target.value })}
-            placeholder="Name in loaded standings"
-          />
-        </label>
-        <div className={styles.desktop}>{fields}</div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={!ready}>
-            Apply filters
-          </Button>
-          <Button type="button" variant="outline" disabled={!ready} onClick={() => apply(true)}>
-            Clear all
-          </Button>
-          <div className={styles.mobile}>
-            <Button type="button" variant="outline" disabled={!ready} onClick={() => setOpen(true)}>
-              Filters ({count})
-            </Button>
-          </div>
-        </div>
-      </form>
-      <p className="text-xs text-muted-foreground">
-        Source: {provider} · Evidence: {verification}. Search filters loaded standings and preserves
-        original ranks; public results are limited to the first 100 public profile candidates.
+      <p role="status" className="min-w-0 break-words text-sm">
+        <span className="font-semibold">
+          {activeTab === "public" ? "Global" : "Friends"} ·{" "}
+          {period === "monthly" ? monthLabel : "All time"}
+        </span>
+        <span className="block text-muted-foreground sm:ml-2 sm:inline">
+          {resultCount} {resultCount === 1 ? "golfer" : "golfers"} ·{" "}
+          {period === "monthly" ? "Monthly" : "Total"} XP
+          {query && <> · “{query}”</>}
+        </span>
       </p>
       <ResponsiveDetailPanel
         open={open}
-        onOpenChange={setOpen}
-        title="Leaderboard filters"
-        description="Choose the same audience, period and evidence controls available on desktop."
-      >
-        <div className="grid gap-4 pb-4">
-          {fields}
-          <Button onClick={() => apply()}>Apply</Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              setDraft({ ...draft, period: "all-time", provider: "all", verification: "all" })
-            }
-          >
-            Reset filters
+        onOpenChange={(next) => {
+          if (next)
+            setDraft({ tab: activeTab, period, provider, verification, q: query, sort, dir });
+          setOpen(next);
+        }}
+        trigger={
+          <Button type="button" variant="outline" disabled={!ready} className="min-h-11">
+            <SlidersHorizontal aria-hidden /> Filters{count > 0 ? " (" + count + ")" : ""}
           </Button>
-        </div>
+        }
+        title="Leaderboard filters"
+        description="Search keeps original ranks. Source and evidence refine the shot data shown alongside XP."
+        footer={
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" form="board-filters" className="min-h-11 flex-1">
+              Apply filters
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => apply(true)}
+            >
+              Clear all
+            </Button>
+          </div>
+        }
+      >
+        <form
+          id="board-filters"
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+          className="grid gap-4 py-3"
+        >
+          <label className="grid gap-1 text-sm font-medium">
+            Search golfers
+            <Input
+              value={draft.q}
+              onChange={(event) => setDraft({ ...draft, q: event.target.value })}
+              placeholder="Name in loaded standings"
+              className="min-h-11"
+            />
+          </label>
+          {fields}
+          {draft.tab === "public" && (
+            <p className="text-sm text-muted-foreground">
+              Global results cover up to 100 public profile candidates.
+            </p>
+          )}
+        </form>
       </ResponsiveDetailPanel>
     </section>
   );

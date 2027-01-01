@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { VisitRank } from "@/app/leaderboard/visit-rank";
+import standings from "@/app/leaderboard/standings.module.css";
 import { ArrowDown, ArrowUp, ArrowUpDown, ShieldCheck, Target, Trophy } from "lucide-react";
 import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 
@@ -237,15 +239,14 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   const data = await getLeaderboardData(activeTab, filters, period);
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-4" data-leaderboard-workspace>
+      <div className="grid min-w-0 gap-3" data-leaderboard-workspace>
         <>
           <LeaderboardCompetitionHeader
             activeTab={activeTab}
             period={period}
             monthStart={data.monthStart}
-            playerCount={data.players.length}
           />
-          <nav aria-label="Leaderboard boards" className="flex flex-wrap gap-2">
+          <nav aria-label="Leaderboard boards" className={standings.boards}>
             {(
               [
                 ["friends", "Friends"],
@@ -646,25 +647,66 @@ async function PlayerLeaderboard({
     player.displayName.toLowerCase().includes(query.toLowerCase()),
   );
   const title = activeTab === "public" ? "Global leaderboard" : "Friends leaderboard";
-  const resultLabel = period === "monthly" ? "Monthly XP" : "Total XP";
+  const index = players.findIndex((player) => player.isCurrentUser);
+  const viewer = players[index];
+  const next = players[index - 1];
+  const score = viewer ? scoreForPeriod(viewer, period) : 0;
+  const gap = next ? scoreForPeriod(next, period) - score : 0;
+  const previous = Math.max(0, index - 1);
+  const board = [
+    viewer?.userId,
+    activeTab,
+    period === "monthly" ? monthStart.toISOString().slice(0, 7) : period,
+    filters.provider,
+    filters.verification,
+  ].join(":");
 
   return (
     <section className="grid gap-4">
+      {viewer && !query.trim() ? (
+        <aside aria-label="Your standing" data-personal-standing className={standings.position}>
+          <div className={standings.rank}>
+            <span>Your rank</span>
+            <strong>#{index + 1}</strong>
+          </div>
+          <div className={standings.result}>
+            <strong>{integerFormatter.format(score)} XP</strong>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {next ? (
+                gap > 0 ? (
+                  <>
+                    {integerFormatter.format(gap)} XP behind #{index} · {next.displayName}
+                  </>
+                ) : (
+                  <>
+                    Level on XP with #{index} · {next.displayName}
+                  </>
+                )
+              ) : players.length === 1 ? (
+                "Only golfer on this board"
+              ) : score === scoreForPeriod(players[1], period) ? (
+                "Joint highest XP"
+              ) : (
+                "Leading the field"
+              )}
+            </p>
+            <VisitRank key={board} board={board} rank={index + 1} />
+          </div>
+          {players.length > 1 ? (
+            <ol aria-label="Nearby ranks" className={standings.neighbours}>
+              {players.slice(previous, index + 2).map((player, offset) => (
+                <li key={player.userId} aria-current={player.isCurrentUser || undefined}>
+                  <span>#{previous + offset + 1}</span>
+                  <span>{player.isCurrentUser ? "You" : player.displayName}</span>
+                  <span>{integerFormatter.format(scoreForPeriod(player, period))} XP</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </aside>
+      ) : null}
       <DataPanel id="full-leaderboard" className="overflow-hidden">
-        <SectionHeader
-          title={title}
-          description={`${resultLabel} standings for opted-in golfers. Rank movement appears only when a prior ranking snapshot exists.`}
-          action={
-            <div className="text-right">
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                Period
-              </p>
-              <p className="mt-1 text-sm font-semibold">
-                {period === "monthly" ? formatMonth(monthStart) : "All time"}
-              </p>
-            </div>
-          }
-        />
+        <h2 className="sr-only">{title}</h2>
         <CardContent>
           <DesktopTableWorkbenchControls
             viewKey={`leaderboard-${activeTab}`}
@@ -1253,12 +1295,10 @@ function LeaderboardCompetitionHeader({
   activeTab,
   period,
   monthStart,
-  playerCount,
 }: {
   activeTab: LeaderboardTab;
   period: LeaderboardPeriod;
   monthStart: Date;
-  playerCount: number;
 }) {
   const showsPlayers = activeTab === "friends" || activeTab === "public";
   const periodLabel = period === "monthly" ? formatMonth(monthStart) : "All time";
@@ -1272,11 +1312,6 @@ function LeaderboardCompetitionHeader({
         </span>
       }
       title="Leaderboards"
-      description={
-        showsPlayers
-          ? `${playerCount} ${playerCount === 1 ? "player" : "players"} · Rank changes appear when a previous ranking is available.`
-          : undefined
-      }
       actions={
         <Button asChild variant="outline">
           <Link href="/profile" prefetch={false}>

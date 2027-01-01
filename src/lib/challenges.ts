@@ -64,6 +64,7 @@ export type ChallengeListItem = {
   viewerVerificationLabel: string | null;
   viewerEvidenceCount: number;
   evidenceTargetCount: number;
+  targetLabel: string;
   evidenceRequirement: string;
   difficulty: "Starter" | "Progressing" | "Stretch";
   rulesSummary: string;
@@ -166,6 +167,7 @@ export async function getChallengesPageData() {
 
   return {
     templates,
+    observedAt: Date.now(),
     challenges: items,
     active: items.filter((item) => item.status === "open"),
     mine: items.filter((item) => item.viewerJoined),
@@ -768,6 +770,7 @@ async function hydrateChallengeListItems(
         viewerVerificationLabel: viewerAttempt?.verificationLabel ?? null,
         viewerEvidenceCount,
         evidenceTargetCount,
+        targetLabel: challengeTargetLabel(challenge, template),
         evidenceRequirement: challengeEvidenceRequirement(challenge, template),
         difficulty: challengeDifficulty(evidenceTargetCount),
         rulesSummary: challengeRulesSummary(challenge, template),
@@ -791,6 +794,30 @@ function challengeDifficulty(minimumEvidence: number): ChallengeListItem["diffic
   if (minimumEvidence <= 5) return "Starter";
   if (minimumEvidence <= 12) return "Progressing";
   return "Stretch";
+}
+
+function challengeTargetLabel(challenge: ChallengeRow, template: ChallengeTemplateRow) {
+  const rules = normalizedRules(challenge, template);
+  switch (challengeTemplateKind(template)) {
+    case "straightest_drive":
+      return "Centre line";
+    case "wedge_ladder":
+      return ladderTargets(rules).join(" · ") + " yd";
+    case "wedge_window":
+      return targetRange(rules, [50, 90]).join("–") + " yd";
+    case "consistency":
+      return "Tightest carry";
+    case "longest_drive":
+      return "Longest drive";
+    case "closest_to_pin": {
+      const target = ruleNumber(rules, "targetYards", ruleNumber(rules, "targetYardage", 0));
+      return target > 0 ? target + " yd" : "Closest to line";
+    }
+    case "practice_streak":
+      return "Most days";
+    default:
+      return "See rules";
+  }
 }
 
 function challengeEvidenceRequirement(challenge: ChallengeRow, template: ChallengeTemplateRow) {

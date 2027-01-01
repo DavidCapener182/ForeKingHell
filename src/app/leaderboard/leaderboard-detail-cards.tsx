@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { ResponsiveDetailPanel } from "@/components/app/responsive-detail-panel";
 import { Button } from "@/components/ui/button";
@@ -16,25 +17,25 @@ export function LeaderboardDetailCards({ rows, empty }: { rows: BoardCard[]; emp
   const row = rows.find((item) => item.id === selected);
   return (
     <>
-      <div className="grid gap-3">
+      <div className="divide-y">
         {rows.length ? (
           rows.map((item) => (
-            <article
-              key={item.id}
-              className={`rounded-xl border p-4 ${item.personal ? "border-primary bg-primary/5" : ""}`}
-            >
-              <h3 className="break-words font-semibold">
-                {item.title}
-                {item.personal ? " · You" : ""}
-              </h3>
-              <p className="mt-2 text-lg font-semibold">{item.result}</p>
-              <Button
-                variant="outline"
-                className="mt-3 w-full"
+            <article key={item.id} className={item.personal ? "bg-primary/5" : undefined}>
+              <button
+                type="button"
+                className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg px-2 py-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`View details for ${item.title}`}
                 onClick={() => setSelected(item.id)}
               >
-                View details<span className="sr-only"> for {item.title}</span>
-              </Button>
+                <span className="break-words font-semibold">
+                  {item.title}
+                  {item.personal ? " · You" : ""}
+                </span>
+                <span className="max-w-28 break-words text-right font-semibold tabular-nums">
+                  {item.result}
+                </span>
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
             </article>
           ))
         ) : (

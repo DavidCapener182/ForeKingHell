@@ -1,5 +1,6 @@
 "use client";
-import { useTransition, type ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { UntitledTabs } from "@/components/untitled-ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -25,10 +26,34 @@ export function TournamentIndexControls({
   const router = useRouter();
   const [pending, start] = useTransition();
   const ready = useClientReady();
+  const [showFilters, setShowFilters] = useState(false);
   return (
     <section className="grid min-w-0 gap-4" data-tournament-directory>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <p className="min-w-0 break-words text-sm">
+          {courseId
+            ? (courses.find((c) => c.courseId === courseId)?.courseName ??
+              "Selected course unavailable")
+            : "All courses"}
+          {q && <> · “{q}”</>} ·{" "}
+          {sort === "name" ? "Event name" : sort === "closing" ? "Closing soonest" : "Start date"}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={!ready || pending}
+          aria-expanded={showFilters}
+          aria-controls="event-filters"
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <SlidersHorizontal aria-hidden /> Filters
+        </Button>
+      </div>
       <form
-        className="min-w-0"
+        id="event-filters"
+        hidden={!showFilters}
+        className="min-w-0 rounded-xl border bg-card p-4"
         key={`${courseId}:${q}:${sort}`}
         onSubmit={(event) => {
           event.preventDefault();
@@ -36,6 +61,7 @@ export function TournamentIndexControls({
           new FormData(event.currentTarget).forEach((v, k) => {
             if (typeof v === "string" && v) params.set(k, v);
           });
+          setShowFilters(false);
           start(() => router.push("/tournaments?" + params, { scroll: false }));
         }}
       >
@@ -72,6 +98,7 @@ export function TournamentIndexControls({
               defaultValue={sort}
               className="min-h-11 rounded-md border bg-background px-2"
             >
+              {active === "active" && <option value="closing">Closing soonest</option>}
               <option value="date">Start date</option>
               <option value="name">Event name</option>
             </select>
@@ -81,22 +108,15 @@ export function TournamentIndexControls({
             type="button"
             variant="outline"
             className="min-h-11"
-            onClick={() =>
-              start(() => router.push(`/tournaments?tab=${active}`, { scroll: false }))
-            }
+            onClick={() => {
+              setShowFilters(false);
+              start(() => router.push(`/tournaments?tab=${active}`, { scroll: false }));
+            }}
           >
             Clear filters
           </Button>
         </fieldset>
       </form>
-      <p className="text-sm text-muted-foreground">
-        Current course:{" "}
-        {courseId
-          ? (courses.find((c) => c.courseId === courseId)?.courseName ??
-            "Selected course unavailable")
-          : "All available courses"}
-        .
-      </p>
       <UntitledTabs
         label="Tournament status"
         selectedKey={active}

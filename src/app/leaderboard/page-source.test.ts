@@ -134,7 +134,9 @@ describe("leaderboard mobile state", () => {
   it("keeps mobile filters and rank evidence aligned with desktop", () => {
     expect(controls).toContain('title="Leaderboard filters"');
     expect(controls).toContain("<ResponsiveDetailPanel");
-    expect(controls).toContain("<div className={styles.desktop}>{fields}</div>");
+    expect(controls).toContain('form="board-filters"');
+    expect(controls).toContain('id="board-filters"');
+    expect(controls).toContain("Search golfers");
     expect(controls).toContain("{fields}");
     expect(controls).toContain("original ranks");
     expect(source).toContain("rankByUserId.get(player.userId)");
