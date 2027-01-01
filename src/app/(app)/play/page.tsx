@@ -1,4 +1,6 @@
-import Image from "next/image";
+import type { ReactNode } from "react";
+import { HoleBook } from "@/app/play/hole-book";
+import { playHoles } from "@/lib/play-hole-plan";
 import { CourseScenePhoto } from "@/app/course-twins/course-scene-photo";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -33,9 +35,9 @@ import { getDb } from "@/db/client";
 import { courses, holes, sessions, teeSets, weatherSnapshots } from "@/db/schema";
 import { getCourseStrategyData } from "@/lib/course-strategy-data";
 import { listAvailableCourseTwins } from "@/lib/course-twin-data";
-import { getOptionalMobileCoursePreview } from "@/lib/mobile-course-preview";
+import { getOptionalPlayManifest } from "@/lib/mobile-course-preview";
 import { getRequestAppSurface } from "@/lib/app-surface-server";
-import { requireCurrentUserId } from "@/lib/current-user";
+import { requireCurrentUserId, getCurrentUserPreferences } from "@/lib/current-user";
 import {
   activeRoundStrategy,
   companionCourseReadiness,
@@ -58,14 +60,16 @@ export default async function PlayCompanionPage({
   searchParams: Promise<{ courseId?: string; teeSetId?: string }>;
 }) {
   const userId = await requireCurrentUserId();
-  const [params, cookieStore, twins, availableCourses, activeRound, surface] = await Promise.all([
-    searchParams,
-    cookies(),
-    listAvailableCourseTwins(userId),
-    getPlayCourses(userId),
-    getInProgressRound(userId),
-    getRequestAppSurface(),
-  ]);
+  const [params, cookieStore, twins, availableCourses, activeRound, surface, preferences] =
+    await Promise.all([
+      searchParams,
+      cookies(),
+      listAvailableCourseTwins(userId),
+      getPlayCourses(userId),
+      getInProgressRound(userId),
+      getRequestAppSurface(),
+      getCurrentUserPreferences(),
+    ]);
   const requestedCourseId = params.courseId ?? cookieStore.get(SELECTED_COURSE_COOKIE)?.value;
   const availableRequestedCourseId = availableCourses.some(
     (course) => course.id === requestedCourseId,
@@ -98,14 +102,24 @@ export default async function PlayCompanionPage({
     selectedTee.id !== fallbackRecentRound?.teeSetId,
   );
   const twin = twins.find((course) => course.courseId === selected?.id) ?? null;
-  const [strategyData, cachedWeather, recentCourseRounds, preview] = selected
+  const bookTee =
+    selected &&
+    (!activeRound ||
+      (activeRound.courseId === selected.id && activeRound.teeSetId === selectedTee?.id))
+      ? selectedTee
+      : null;
+  const [strategyData, cachedWeather, recentCourseRounds, manifest, teeHoles] = selected
     ? await Promise.all([
-        getCourseStrategyData(selected.id, selectedTee?.id, "latest-reliable"),
-        getCachedCourseWeather(userId, selected.id),
+        activeRound ? null : getCourseStrategyData(selected.id, selectedTee?.id, "latest-reliable"),
+        activeRound ? null : getCachedCourseWeather(userId, selected.id),
         getRecentCourseRounds(userId, selected.id),
-        twin && !activeRound ? getOptionalMobileCoursePreview(userId, selected.id) : null,
+        twin && (!activeRound || bookTee) ? getOptionalPlayManifest(userId, selected.id) : null,
+        bookTee ? getBookHoles(selected.id, bookTee.id) : [],
       ])
-    : [null, null, [], null];
+    : [null, null, [], null, []];
+  const preview = manifest?.terrain.imagery ?? null;
+  const layouts = playHoles(teeHoles, manifest, activeRound?.scorecardJson);
+  const live = activeRound ? activeRoundStrategy(activeRound) : null;
   const { strategyReady: mappedStrategyReady } = companionCourseReadiness({
     holeCount: strategyData?.strategies.length ?? 0,
     teeCount: selectedTee ? 1 : 0,
@@ -137,6 +151,18 @@ export default async function PlayCompanionPage({
   const strategyHref = selected
     ? `/courses/strategy?courseId=${selected.id}${selectedTee ? `&teeSetId=${selectedTee.id}` : ""}`
     : "/courses/strategy";
+  const book =
+    layouts.length || live ? (
+      <HoleBook
+        key={[activeRound?.id, bookTee?.id, live?.currentHole].join("-")}
+        holes={layouts.length ? layouts : [{ holeNumber: live?.currentHole ?? 1 }]}
+        units={preferences.preferredUnits}
+        currentHole={live?.currentHole}
+        strategyHref={
+          live ? live.href : bookTee && strategies.length ? `${strategyHref}&hole=1` : null
+        }
+      />
+    ) : null;
   const startRoundHref = selected
     ? `/rounds/new?courseId=${selected.id}${selectedTee ? `&teeSetId=${selectedTee.id}` : ""}`
     : "/rounds/new";
@@ -198,10 +224,11 @@ export default async function PlayCompanionPage({
           <MobileLargeTitle title="Play" />
 
           {activeRound ? (
-            <ActiveRoundMobile round={activeRound} />
+            <RoundInProgress round={activeRound} book={book} />
           ) : selected ? (
             <>
               <SelectedCourseMobile
+                book={book}
                 course={selected}
                 tee={selectedTee}
                 teeIsDefault={teeIsDefault}
@@ -277,9 +304,10 @@ export default async function PlayCompanionPage({
       ) : (
         <section className="grid" data-play-desktop-command-centre>
           {activeRound ? (
-            <ActiveRoundDesktop round={activeRound} />
+            <RoundInProgress round={activeRound} book={book} desktop />
           ) : selected ? (
             <DesktopPreRoundCommandCentre
+              book={book}
               course={selected}
               preview={preview}
               tee={selectedTee}
@@ -308,6 +336,7 @@ export default async function PlayCompanionPage({
 }
 
 function SelectedCourseMobile({
+  book,
   course,
   tee,
   teeIsDefault,
@@ -321,6 +350,7 @@ function SelectedCourseMobile({
   startRoundHref,
 }: {
   course: PlayCourse;
+  book: ReactNode;
   tee: PlayTee | null;
   teeIsDefault: boolean;
   strategyReady: boolean;
@@ -334,7 +364,7 @@ function SelectedCourseMobile({
 }) {
   return (
     <Card className="gap-0 overflow-hidden py-0" data-selected-course>
-      <CourseScenePhoto courseId={twinGrade ? course.id : null}>
+      <CourseScenePhoto courseId={!book && twinGrade ? course.id : null}>
         <div className={styles.courseHeading}>
           <p>Selected course</p>
           <h2>{course.name}</h2>
@@ -352,6 +382,7 @@ function SelectedCourseMobile({
           </span>
         </div>
       </CourseScenePhoto>
+      {book}
       <div className="grid gap-1.5 p-3 pb-2" data-primary-action>
         <Button asChild className="min-h-12 w-full rounded-xl text-[15px]">
           <Link href={strategyHref} prefetch={false}>
@@ -431,64 +462,138 @@ function SelectedCourseMobile({
   );
 }
 
-function ActiveRoundMobile({ round }: { round: ActiveRound }) {
+function RoundInProgress({
+  round,
+  book,
+  desktop = false,
+}: {
+  round: ActiveRound;
+  book: ReactNode;
+  desktop?: boolean;
+}) {
   const summary = summarizeScorecard(round.scorecardJson);
-  const scorecard = round.scorecardJson ?? [];
-  const { currentHole, href: strategyHref } = activeRoundStrategy(round);
-
+  const { currentHole } = activeRoundStrategy(round);
+  const Title = desktop ? "h1" : "h2";
   return (
-    <section className={styles.activeRound} data-active-round aria-label="Round in progress">
-      <CourseScenePhoto courseId={round.courseId} activeHole={currentHole}>
-        <div className={styles.courseHeading}>
-          <p>Round in progress · Hole {currentHole}</p>
-          <h2>{round.courseName ?? "Current round"}</h2>
-          <span>{round.teeName ?? "Tee not recorded"}</span>
+    <section
+      data-active-round
+      aria-label="Round in progress"
+      className="premium-card min-w-0 overflow-hidden rounded-2xl border bg-card"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 lg:px-6 lg:py-5">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-primary">
+            Round in progress · Hole {currentHole}
+          </p>
+          <Title className="mt-1 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] lg:text-2xl">
+            {round.courseName ?? "Current round"}
+          </Title>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {round.teeName ?? "Tee not recorded"}
+          </p>
         </div>
-      </CourseScenePhoto>
-      <p className="text-xs text-muted-foreground">
-        Saved round · local pending edits are checked when you resume.
-      </p>
-      <div className={styles.activeRoundMetrics}>
-        <div>
-          <strong>{summary.scoreLabel}</strong>
-          <span>strokes</span>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+          {[
+            ["Scored", summary.progressLabel],
+            ["Strokes", summary.scoreLabel],
+            ["To par", summary.toParLabel],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <p className="text-xs font-medium text-muted-foreground">{label}</p>
+              <strong className="text-lg font-semibold lg:text-2xl">{value}</strong>
+            </div>
+          ))}
         </div>
-        <div>
-          <strong>{summary.toParLabel}</strong>
-          <span>to par</span>
-        </div>
-        <div>
-          <strong>{scorecard.filter((hole) => hole.score != null).length}</strong>
-          <span>holes scored</span>
-        </div>
-      </div>
-      <Button asChild className="min-h-12 w-full" data-primary-action>
-        <Link href={`/rounds/${round.id}`}>
-          <Flag aria-hidden />
-          Continue Round
-        </Link>
-      </Button>
-      <div className={styles.activeRoundActions}>
-        {strategyHref ? (
-          <Button asChild variant="ghost">
-            <Link href={strategyHref}>
-              <MapPinned aria-hidden />
-              Strategy
+      </header>
+      <div className="grid min-w-0 items-start lg:grid-cols-[minmax(0,1fr)_minmax(15rem,24%)] lg:border-t">
+        {book}
+        <div className="grid gap-2 border-t p-3 lg:border-0 lg:p-5">
+          <Button asChild className="min-h-12 w-full" data-primary-action>
+            <Link href={`/rounds/${round.id}`}>
+              <Flag aria-hidden />
+              Continue Round
             </Link>
           </Button>
-        ) : null}
-        <Button asChild variant="ghost">
-          <Link href="/quick-bag">
-            <ShieldCheck aria-hidden />
-            Quick Bag
-          </Link>
-        </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/quick-bag">
+              <ShieldCheck aria-hidden />
+              Quick Bag
+            </Link>
+          </Button>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Saved round · local pending edits are checked when you resume.
+          </p>
+          {desktop && round.scorecardJson?.length ? (
+            <RoundSplit scorecard={round.scorecardJson} />
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RoundSplit({ scorecard }: { scorecard: NonNullable<ActiveRound["scorecardJson"]> }) {
+  const nines = [
+    { label: "Front nine", holes: scorecard.filter((h) => h.holeNumber > 0 && h.holeNumber <= 9) },
+    { label: "Back nine", holes: scorecard.filter((h) => h.holeNumber > 9 && h.holeNumber <= 18) },
+  ].filter(({ holes }) => holes.length > 0);
+  if (!nines.length) return null;
+  return (
+    <section
+      className="mt-2 space-y-4 border-t pt-4 text-sm tabular-nums"
+      aria-label="Scoring by nine"
+    >
+      {nines.map(({ label, holes }) => {
+        const summary = summarizeScorecard(holes);
+        const scored = holes.filter((h) => typeof h.score === "number").length;
+        return (
+          <div key={label}>
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="font-semibold">{label}</span>
+              <span className="text-xs text-muted-foreground">
+                {scored} of {holes.length}
+              </span>
+            </div>
+            <div className="my-2 flex gap-1" aria-hidden>
+              {[...holes]
+                .sort((a, b) => a.holeNumber - b.holeNumber)
+                .map((h) => (
+                  <span
+                    key={h.holeNumber}
+                    className={
+                      h.score == null
+                        ? "h-1.5 flex-1 rounded-full bg-muted"
+                        : "h-1.5 flex-1 rounded-full bg-primary"
+                    }
+                  />
+                ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {scored
+                ? summary.scoreLabel +
+                  " strokes" +
+                  (summary.toParLabel === "—" ? "" : " · " + summary.toParLabel + " to par")
+                : "Not started"}
+            </p>
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-x-3 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-3 rounded-full border border-primary" />
+          Under par
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-3 border border-[var(--status-warning-foreground)]" />
+          Over par
+        </span>
       </div>
     </section>
   );
 }
 
 function DesktopPreRoundCommandCentre({
+  book,
   course,
   preview,
   tee,
@@ -508,6 +613,7 @@ function DesktopPreRoundCommandCentre({
   recentRounds,
 }: {
   course: PlayCourse;
+  book: ReactNode;
   preview: { url: string; attribution: string } | null;
   tee: PlayTee | null;
   strategyReady: boolean;
@@ -572,19 +678,9 @@ function DesktopPreRoundCommandCentre({
         </p>
       )}
       <div className="grid min-h-[25rem] gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(22rem,0.7fr)]">
-        <Card className="relative min-h-[25rem] overflow-hidden border-0 bg-slate-950 py-0 text-white ring-0">
-          <Image
-            src="/assets/landing/final-green-desktop.avif"
-            alt=""
-            fill
-            sizes="(min-width: 1280px) 55vw, 100vw"
-            className="object-cover"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-r from-[#03241f]/95 via-[#03241f]/80 to-[#03241f]/45"
-          />
-          <div className="relative flex h-full max-w-xl flex-col justify-between p-8">
+        <Card className="min-w-0 gap-0 overflow-hidden bg-[#103f32] py-0 text-white">
+          {book}
+          <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-wrap gap-2">
               <span className="rounded-full border border-white/20 bg-black/20 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
                 {tee?.name ?? "Tee not selected"}
@@ -600,7 +696,7 @@ function DesktopPreRoundCommandCentre({
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300">
                 Caddie call
               </p>
-              <h2 className="mt-3 text-3xl font-semibold leading-tight">
+              <h2 className="mt-2 text-xl font-semibold leading-tight">
                 {firstPlan
                   ? `Open with ${firstPlan.recommendedClub} and favour ${firstPlan.safeTarget.toLowerCase()}.`
                   : "Finish the course setup before choosing the opening line."}
@@ -788,58 +884,6 @@ function DesktopPreRoundCommandCentre({
   );
 }
 
-function ActiveRoundDesktop({ round }: { round: ActiveRound }) {
-  const summary = summarizeScorecard(round.scorecardJson);
-
-  return (
-    <Card className="relative min-h-[34rem] overflow-hidden border-0 bg-slate-950 py-0 text-white ring-0">
-      <Image
-        src="/assets/generated/course-twin-premium-desktop.webp"
-        alt="Aerial golf-hole planning view"
-        fill
-        sizes="(min-width: 1024px) calc(100vw - 18rem), 1px"
-        className="object-cover opacity-60"
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/75 to-slate-950/20" />
-      <div className="relative flex min-h-[24rem] flex-col justify-center p-5 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">
-          Active round · Hole {activeRoundStrategy(round).currentHole}
-        </p>
-        <h1 className="mt-4 break-words text-3xl font-semibold tracking-tight">
-          {round.courseName ?? "Current round"}
-        </h1>
-        <p className="mt-2 text-sm text-white/70">
-          Saved round · local pending edits are checked when you resume.
-        </p>
-        <p className="mt-3 text-lg text-white/65">{round.teeName ?? "Tee not recorded"}</p>
-        <div className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-y border-white/10 py-5">
-          <DarkMetric label="Progress" value={summary.progressLabel} />
-          <DarkMetric label="Score" value={summary.scoreLabel} />
-          <DarkMetric label="To par" value={summary.toParLabel} />
-        </div>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Button asChild className="min-h-12 px-6 text-base">
-            <Link href={`/rounds/${round.id}`}>
-              <Flag aria-hidden />
-              Continue Round
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant="outline"
-            className="min-h-12 border-white/20 bg-white/10 px-5 text-white hover:bg-white/15 hover:text-white"
-          >
-            <Link href="/quick-bag">
-              <ShieldCheck aria-hidden />
-              Quick Bag
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 function ReadinessPanel({ items, desktop = false }: { items: ReadinessItem[]; desktop?: boolean }) {
   return (
     <ul
@@ -924,15 +968,6 @@ function DesktopBrief({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DarkMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-medium text-white/50">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
 function PlayEmptyState() {
   return (
     <AppEmptyState
@@ -965,7 +1000,13 @@ function summarizeScorecard(scorecard: ActiveRound["scorecardJson"]) {
   return {
     progressLabel: `${scored.length} hole${scored.length === 1 ? "" : "s"}`,
     scoreLabel: String(score),
-    toParLabel: toPar === 0 ? "E" : toPar > 0 ? `+${toPar}` : String(toPar),
+    toParLabel: scored.some((h) => !h.par)
+      ? "—"
+      : toPar === 0
+        ? "E"
+        : toPar > 0
+          ? `+${toPar}`
+          : String(toPar),
   };
 }
 
@@ -1014,6 +1055,23 @@ async function getPlayCourses(userId: string) {
     .groupBy(courses.id, courses.name)
     .orderBy(asc(courses.name));
   return rows.map((row) => ({ ...row, holeCount: Number(row.holeCount ?? 0) }));
+}
+
+async function getBookHoles(courseId: string, teeSetId: string) {
+  return getDb()
+    .select({
+      holeNumber: holes.holeNumber,
+      par: holes.par,
+      yards: holes.yards,
+      teeLat: holes.teeLat,
+      teeLng: holes.teeLng,
+      greenLat: holes.greenLat,
+      greenLng: holes.greenLng,
+      centerlineGeojson: holes.centerlineGeojson,
+    })
+    .from(holes)
+    .where(and(eq(holes.courseId, courseId), eq(holes.teeSetId, teeSetId)))
+    .orderBy(asc(holes.holeNumber));
 }
 
 async function getCourseTees(courseId: string) {

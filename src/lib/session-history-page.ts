@@ -24,8 +24,13 @@ export async function getSessionHistoryPage(
   // historyPage is shared by companion and workbench surface switches.
   const pageSize = HISTORY_PAGE_SIZE;
   const db = getDb();
-  const [catalog] = await db.execute<{ total: number; sources: string[]; clubs: string[] }>(sql`
-    select count(*)::int as total, coalesce(array_agg(distinct s.source), array[]::text[]) as sources,
+  const [catalog] = await db.execute<{
+    total: number;
+    sources: string[];
+    clubs: string[];
+    units: string;
+  }>(sql`
+    select count(*)::int as total, (select preferred_units from fkh_users where id=${userId}) as units, coalesce(array_agg(distinct s.source), array[]::text[]) as sources,
       (select coalesce(array_agg(distinct sh.club_type), array[]::text[]) from fkh_shots sh
        join fkh_sessions own on own.id = sh.session_id and own.user_id = ${userId}
        where sh.user_id = ${userId} and ${eligible}) as clubs
@@ -77,6 +82,7 @@ export async function getSessionHistoryPage(
   const rows = ids.length
     ? await getRecentSessionHistory(userId, pageSize, {
         includeShotPatterns,
+        units: catalog?.units === "metres" ? "metres" : "yards",
         sessionIds: ids.map((row) => row.id),
       })
     : [];

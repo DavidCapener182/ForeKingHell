@@ -25,10 +25,12 @@ export function TodaySelectedShotRail({
   correctionClubs = [],
   comparison,
   embedded = false,
+  comparing = false,
 }: {
   shot: TodayChartShot;
   comparison?: React.ReactNode;
   embedded?: boolean;
+  comparing?: boolean;
   onClose: () => void;
   correctionClubs?: Array<{ value: string; label: string }>;
 }) {
@@ -130,6 +132,7 @@ export function TodaySelectedShotRail({
       >
         {comparison && <div className="border-b p-3">{comparison}</div>}
         <ShotRailBody
+          comparing={comparing}
           key={shot.id}
           shot={shot}
           onClose={onClose}
@@ -142,6 +145,7 @@ export function TodaySelectedShotRail({
 }
 
 function ShotRailBody({
+  comparing,
   shot,
   onClose,
   correctionClubs,
@@ -149,9 +153,10 @@ function ShotRailBody({
   shot: TodayChartShot;
   onClose: () => void;
   correctionClubs: Array<{ value: string; label: string }>;
+  comparing: boolean;
 }) {
   const [detailTab, setDetailTab] = useState<"overview" | "source" | "history">("overview");
-  const flight = flightProfile(shot, shot.clubLabel);
+  const flight = comparing ? null : flightProfile(shot, shot.clubLabel);
   const detail = shot.detail ?? null;
   const reviewLabel = detail ? selectedShotReviewLabel(detail.reviewStatus) : "Exclude from stats";
   return (

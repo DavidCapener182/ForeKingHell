@@ -1,72 +1,5 @@
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
-import postgres from "postgres";
-import { prepareFlightPathFixture } from "./flight-path-fixture";
-import { hasLocalAuthBypass } from "./helpers";
-
-type PracticeFixture = {
-  sessionId: string;
-  db: ReturnType<typeof postgres>;
-  open: (path: string) => Promise<void>;
-};
-
-const test = base.extend<{ practice: PracticeFixture }>({
-  practice: async ({ page, baseURL, isMobile }, runTest) => {
-    test.skip(!hasLocalAuthBypass, "Uses only disposable, signed-in practice fixtures.");
-    const cleanup = await prepareFlightPathFixture(
-      page,
-      baseURL!,
-      true,
-      false,
-      undefined,
-      false,
-      true,
-    );
-    const db = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
-    try {
-      await runTest({
-        sessionId: cleanup.sessionId!,
-        db,
-        open: async (path) => {
-          const surface = isMobile ? "companion" : "workbench";
-          await page.goto(`/surface/${surface}?next=${encodeURIComponent(path)}`, {
-            waitUntil: "domcontentloaded",
-          });
-          await expect(page).not.toHaveURL(/\/login/);
-        },
-      });
-    } finally {
-      await db.end();
-      await cleanup();
-    }
-  },
-});
-
-async function center(control: Locator) {
-  await control.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-}
-
-async function fits(control: Locator) {
-  await expect(control).toBeVisible();
-  await expect
-    .poll(() =>
-      control.evaluate(
-        (el) =>
-          el.scrollWidth <= el.clientWidth + 1 &&
-          document.documentElement.scrollWidth <= window.innerWidth + 1,
-      ),
-    )
-    .toBe(true);
-}
-
-async function dragRight(page: Page, slider: Locator) {
-  await center(slider);
-  const rect = (await slider.boundingBox())!;
-  const y = rect.y + rect.height / 2;
-  await page.mouse.move(rect.x + rect.width * 0.5, y);
-  await page.mouse.down();
-  await page.mouse.move(rect.x + rect.width * 0.85, y, { steps: 8 });
-  await page.mouse.up();
-}
+import { expect } from "@playwright/test";
+import { center, dragRight, fits, test } from "./lm-practice";
 
 test("Shot Patterns keeps a pin while stepping and closing the selected shot", async ({
   page,
@@ -89,6 +22,14 @@ test("Shot Patterns keeps a pin while stepping and closing the selected shot", a
   const comparison = navigator.locator("[data-swing-comparison]");
   await fits(comparison);
   await expect(comparison.locator("tbody tr")).toHaveCount(2);
+  await expect(comparison.locator('[data-swing-view="flight"]')).toBeVisible();
+  const landing = comparison.getByRole("button", { name: "Landing" });
+  await center(landing);
+  await landing.click();
+  await expect(comparison.locator('[data-swing-view="landing"]')).toBeVisible();
+  await expect(comparison.locator("svg")).toHaveCount(1);
+  await comparison.getByRole("button", { name: "Flight" }).click();
+  await expect(comparison.locator('[data-swing-view="flight"]')).toBeVisible();
   await navigator.getByRole("button", { name: "Unpin", exact: true }).click();
   await expect(comparison).toHaveCount(0);
   await navigator.getByRole("button", { name: "Pin swing" }).click();

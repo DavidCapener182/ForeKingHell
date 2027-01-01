@@ -1,4 +1,5 @@
 import "server-only";
+import { dashboardBagClubs } from "./bag-clubs";
 
 import { directionalMetricSql } from "@/lib/directional-confidence-sql";
 
@@ -64,7 +65,7 @@ export async function getDashboardData() {
     db.select({ value: count() }).from(shots).where(eq(shots.userId, userId)),
     db.select({ value: count() }).from(sessions).where(eq(sessions.userId, userId)),
     db
-      .select({ dashboardPins: users.dashboardPins })
+      .select({ dashboardPins: users.dashboardPins, preferredUnits: users.preferredUnits })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
@@ -365,6 +366,8 @@ export async function getDashboardData() {
   }));
 
   return {
+    bagClubs: dashboardBagClubs(allClubRows, bag, stockShotsByClubId),
+    bagUnits: profile?.preferredUnits === "metres" ? ("metres" as const) : ("yards" as const),
     dashboardPins: normalizeDashboardPins(profile?.dashboardPins),
     stats: {
       shotCount: shotCount?.value ?? 0,

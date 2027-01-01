@@ -427,6 +427,7 @@ export function MobileShotPatternCharts({
       {!compact ? <AccessibleShotTable points={selected} onSelect={inspect} /> : null}
 
       <ShotDetailDrawer
+        comparing={Boolean(pinned && pinned.id !== selectedShot?.id)}
         shot={drawerOpen ? (selectedShot ?? null) : null}
         comparison={
           selectedShot && (
@@ -1130,6 +1131,7 @@ function AccessibleShotTable({
 }
 
 function ShotDetailDrawer({
+  comparing,
   shot,
   comparison,
   onOpenChange,
@@ -1138,6 +1140,7 @@ function ShotDetailDrawer({
 }: {
   shot: ShotPatternPoint | null;
   comparison: React.ReactNode;
+  comparing: boolean;
   detail?: ShotMasterDetailRow;
   correctionClubs: Array<{ value: string; label: string }>;
   onOpenChange: (open: boolean) => void;
@@ -1182,6 +1185,7 @@ function ShotDetailDrawer({
             <TodaySelectedShotRail
               key={shot.id}
               embedded
+              comparing={comparing}
               shot={{
                 ...shot,
                 launchDirectionDeg: shot.launchDirectionDeg ?? null,

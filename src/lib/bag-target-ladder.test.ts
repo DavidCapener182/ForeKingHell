@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { QuickBagClub } from "@/app/quick-bag/quick-bag-client";
-import { buildTargetLadder, matchStockCarries, plannerTarget } from "./bag-target-ladder";
+import {
+  buildTargetLadder,
+  carryWindow,
+  matchStockCarries,
+  plannerTarget,
+} from "./bag-target-ladder";
 
 const iron: QuickBagClub = {
   id: "a",
@@ -71,6 +76,25 @@ describe("My Bag target ladder", () => {
     expect(matchStockCarries(ladder.rows, 147).inRange).toHaveLength(0);
   });
 
+  it("zooms around the target and the two closest measured bands only", () => {
+    const ladder = buildTargetLadder(
+      [
+        iron,
+        { ...iron, id: "second", label: "8 Iron", trustedCarryYd: 144, lowYd: 138, highYd: 151 },
+        { ...iron, id: "long", trustedCarryYd: 235, lowYd: 230, highYd: 240 },
+      ],
+      "yards",
+    )!;
+    const { nearest } = matchStockCarries(ladder.rows, 150);
+    const view = carryWindow(nearest, 150);
+    expect(view.rows.map((c) => c.id)).toEqual(["second", "a"]);
+    expect(view.rows.every((c) => c.inside)).toBe(true);
+    expect(view.min).toBeLessThan(138);
+    expect(view.max).toBeGreaterThan(160);
+    expect(view.max).toBeLessThan(230);
+    expect(carryWindow(nearest, 25).min).toBeLessThan(25);
+    expect(carryWindow(nearest, 420).max).toBeGreaterThan(420);
+  });
   it("does not infer a typical range from one measured carry", () => {
     const ladder = buildTargetLadder([{ ...iron, sampleSize: 1 }], "yards")!;
     expect(ladder.rows[0]?.range).toBeNull();

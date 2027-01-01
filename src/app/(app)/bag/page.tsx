@@ -509,6 +509,7 @@ async function BagWorkbenchPage({
                           <PersonalBestSnapshotPanel clubs={bag} />
                           <TargetDistanceSelector
                             rows={targetDistanceRows}
+                            clubs={quickBagClubs}
                             initialTargetYd={target ?? 150}
                             preferredUnits={preferences.preferredUnits}
                           />

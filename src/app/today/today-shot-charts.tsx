@@ -223,6 +223,7 @@ export function TodayShotCharts({
     setSelectedShotId(null);
   };
   const selectedShot = visibleShots.find((shot) => shot.id === selectedShotId) ?? null;
+  const comparing = Boolean(selectedShot && pinned && selectedShot.id !== pinned.id);
   if (selectedShotId && !selectedShot) setSelectedShotId(null);
   const longestTotalShot = visibleShots.reduce<ChartPoint | null>((best, shot) => {
     return isNumber(shot.totalYd) && shot.totalYd > (best?.totalYd ?? 0) ? shot : best;
@@ -467,7 +468,9 @@ export function TodayShotCharts({
           className={cn(
             "grid items-start gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]",
             selectedShot &&
-              "@min-[64rem]/today-charts:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_16rem]",
+              (comparing
+                ? "@min-[64rem]/today-charts:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)_minmax(22rem,34%)]"
+                : "@min-[64rem]/today-charts:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_16rem]"),
           )}
         >
           <ChartPanel
@@ -534,6 +537,7 @@ export function TodayShotCharts({
           {selectedShot ? (
             <Suspense fallback={null}>
               <TodaySelectedShotRail
+                comparing={comparing}
                 comparison={
                   <SwingNavigator
                     shots={visibleShots}

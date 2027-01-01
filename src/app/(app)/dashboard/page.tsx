@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InteractiveBag } from "@/app/dashboard/interactive-bag";
 import { DashboardSpotlight } from "@/app/dashboard/dashboard-spotlight";
 import { todayPlanAction } from "@/lib/mobile-today-briefing";
 import { getTodayRound } from "@/lib/today-round-data";
@@ -175,6 +176,7 @@ export default async function DashboardPage() {
       href: `/rounds/${data.latestRound.id}`,
     });
   const sections = [
+    ["bag-view", "3D bag"],
     ["practice", "Practice"],
     ["driver-speed", "Driver & speed"],
     ["club-progress", "Club trends"],
@@ -274,6 +276,7 @@ export default async function DashboardPage() {
             ))}
           </dl>
         )}
+        <InteractiveBag clubs={data.bagClubs} units={data.bagUnits} />
         <TodayClubTrendsPanel mode="dashboard" />
         {latestActivityRound ? <TodayRoundView round={latestActivityRound} /> : null}
         {latestActivityRound ? (

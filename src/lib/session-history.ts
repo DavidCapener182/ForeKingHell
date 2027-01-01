@@ -13,6 +13,8 @@ import {
   summarizeShotPattern,
   type ShotPatternPoint,
 } from "@/lib/shot-pattern-chart-data";
+import type { DistanceUnitPreference } from "./units";
+import { sessionLandingMaps } from "./session-landing-map";
 import { isShotEvidenceEligible } from "@/lib/shot-review";
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -34,7 +36,11 @@ const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
 export async function getRecentSessionHistory(
   userId: string,
   limit = 24,
-  options: { includeShotPatterns?: boolean; sessionIds?: string[] } = {},
+  options: {
+    includeShotPatterns?: boolean;
+    sessionIds?: string[];
+    units?: DistanceUnitPreference;
+  } = {},
 ): Promise<SessionTimelineItem[]> {
   const db = getDb();
   // A session can support several plans. Pick its latest linked result before
@@ -116,9 +122,12 @@ export async function getRecentSessionHistory(
   for (const shot of eligibleShots) {
     const point = buildShotPatternPoints([shot], { trustedShotIds })[0];
     if (!point) continue;
-    pointsBySession.set(shot.sessionId, [...(pointsBySession.get(shot.sessionId) ?? []), point]);
+    const list = pointsBySession.get(shot.sessionId) ?? [];
+    list.push(point);
+    pointsBySession.set(shot.sessionId, list);
   }
 
+  const landings = sessionLandingMaps(pointsBySession, options.units ?? "yards");
   return rows.map((row) => {
     const isRound = row.type === "round" || row.type === "real_round";
     const points = pointsBySession.get(row.id) ?? [];
@@ -174,6 +183,7 @@ export async function getRecentSessionHistory(
       importedEvidence: Boolean(row.rawUploadId || row.fileName || row.source !== "manual"),
       roundScoreLabel,
       evidenceConfidence: evidenceConfidence(shotCount, row.matchConfidence),
+      landings: landings.get(row.id),
       points: options.includeShotPatterns === false ? [] : points,
       importantMetrics: importantMetrics({ points, shotCount, roundScoreLabel }),
     } satisfies SessionTimelineItem;

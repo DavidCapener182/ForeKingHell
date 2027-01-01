@@ -13,7 +13,9 @@ import {
 import { SgPracticeDraftForm } from "@/app/strokes-gained/practice-draft-form";
 import Link from "next/link";
 import styles from "@/app/strokes-gained/strokes-gained.module.css";
-import Image from "next/image";
+import { ScoringHoles } from "@/app/strokes-gained/hole-breakdown";
+import { strokesByHole } from "@/lib/sg-by-hole";
+import type { DistanceUnitPreference } from "@/lib/units";
 import {
   AlertTriangle,
   BarChart3,
@@ -70,7 +72,7 @@ import {
   type DesktopWorkbenchColumn,
 } from "@/components/app/desktop-workbench";
 import { ChartAccessibleFallback } from "@/components/app/chart-accessible-fallback";
-import { requireCurrentUserId } from "@/lib/current-user";
+import { requireCurrentUserId, getCurrentUserPreferences } from "@/lib/current-user";
 import {
   DEFAULT_STROKES_GAINED_BASELINE_BUCKETS,
   summarizeStrokesGained,
@@ -202,11 +204,11 @@ const strokesGainedSuggestedViews: DesktopSavedViewSuggestion[] = [
 async function StrokesGainedPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const filters = normalizeStrokesGainedFilters(parseFilters(params));
-  const data = await getStrokesGainedHistory(
-    await requireCurrentUserId(),
-    filters,
-    Number(first(params.eventPage)) || 1,
-  );
+  const userId = await requireCurrentUserId();
+  const [data, preferences] = await Promise.all([
+    getStrokesGainedHistory(userId, filters, Number(first(params.eventPage)) || 1),
+    getCurrentUserPreferences(),
+  ]);
   const analysis = buildStrokesGainedAnalysis(data.events);
   const activeCategory =
     analysis.categories.find((category) => category.category === filters.category) ?? null;
@@ -384,7 +386,13 @@ async function StrokesGainedPage({ searchParams }: { searchParams: SearchParams 
         />
 
         <MainScoringLeak
-          summary={activeCategory ?? analysis.weakestCategory}
+          units={preferences.preferredUnits}
+          summary={
+            activeCategory ??
+            analysis.weakestCategory ??
+            analysis.categories.find((c) => c.pendingCount > 0) ??
+            null
+          }
           events={data.events}
           focusCategory={activeCategory}
         />
@@ -1172,6 +1180,7 @@ function PracticeThisFirstCard({
 }
 
 function MainScoringLeak({
+  units,
   summary,
   events,
   focusCategory,
@@ -1179,6 +1188,7 @@ function MainScoringLeak({
   summary: CategorySummary | null;
   events: StrokesGainedEvent[];
   focusCategory: CategorySummary | null;
+  units: DistanceUnitPreference;
 }) {
   const leakEvents = summary ? events.filter((event) => event.category === summary.category) : [];
   const hasData = summary !== null && summary.sampleSize > 0;
@@ -1197,7 +1207,7 @@ function MainScoringLeak({
   const sectionDescription = focusCategory
     ? "The selected category translated into the next scoring decision."
     : "The weakest category translated into practice priority.";
-  const artwork = summary ? scoringLeakArtwork(summary.category) : null;
+  const breakdown = strokesByHole(leakEvents, units);
 
   return (
     <DataPanel>
@@ -1222,49 +1232,28 @@ function MainScoringLeak({
             <p className="mt-1 text-sm leading-5 text-muted-foreground">{sectionDescription}</p>
           </div>
         </div>
-        <span
-          className={cn(
-            "hidden size-11 shrink-0 place-items-center rounded-lg border sm:grid",
-            hasLeak
-              ? "border-destructive/30 bg-destructive/10 text-destructive"
-              : hasGain
-                ? "border-[var(--status-success-border)] bg-[var(--status-success-surface)] text-[var(--status-success-foreground)]"
-                : "border-[var(--status-warning-border)] bg-[var(--status-warning-surface)] text-[var(--status-warning-foreground)]",
-          )}
-        >
-          <AlertTriangle className="size-5" />
-        </span>
       </div>
-      <CardContent className="grid gap-3 p-4 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="grid overflow-hidden rounded-lg border border-border bg-muted/30 sm:grid-cols-[minmax(15rem,0.85fr)_minmax(0,1.15fr)]">
-          {artwork ? (
-            <div className="relative mx-4 mt-4 aspect-[3/2] w-36 overflow-hidden sm:m-0 sm:min-h-44 sm:w-auto border-b border-border bg-[#77944C] sm:border-r sm:border-b-0">
-              <Image
-                src={artwork.src}
-                alt=""
-                fill
-                loading="eager"
-                fetchPriority="high"
-                sizes="(min-width: 1024px) 24vw, (min-width: 640px) 42vw, 144px"
-                className={cn("object-cover", artwork.className)}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/8 via-transparent to-white/10" />
-            </div>
-          ) : null}
-          <div className="p-4 sm:self-center">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-destructive">
+      <CardContent className="grid items-start gap-4 p-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+        {summary && leakEvents.length > 0 ? (
+          <ScoringHoles key={summary.category} data={breakdown} label={summary.label} />
+        ) : null}
+        <div className={cn("grid min-w-0 gap-3", !leakEvents.length && "md:col-span-2")}>
+          <div className="rounded-lg border border-border bg-muted/30 p-4">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
               Verdict
             </p>
             <p className="mt-2 text-xl font-bold leading-7 tracking-normal text-foreground">
               {summary && summary.sampleSize === 0
                 ? `${summary.label} cannot be judged yet.`
                 : hasLeak && summary
-                  ? `${summary.label} shots are costing `
+                  ? `${summary.label} shots lost `
                   : hasGain && summary
                     ? `${summary.label} is gaining `
                     : "No negative category has separated yet."}
               {hasLeak && summary ? (
-                <span className="text-destructive">{formatSg(summary.total)}</span>
+                <span className="text-destructive">
+                  {formatNumber(Math.abs(summary.total!))} strokes
+                </span>
               ) : null}
               {hasGain && summary ? (
                 <span className="text-[var(--status-success-foreground)]">
@@ -1281,83 +1270,70 @@ function MainScoringLeak({
                   : "Keep mapping complete rounds so the next scoring leak is based on enough calculated events."}
             </p>
           </div>
-        </div>
-        <div className="self-start rounded-lg border border-border bg-card p-4">
-          <p className="text-base font-bold leading-6 text-foreground">Likely causes</p>
-          <div className="mt-2">
-            {summary && hasData ? (
-              <div className="grid grid-cols-2 gap-2">
-                <CauseStat
-                  icon={Users}
-                  value={summary.eventCount}
-                  label={`${summary.label.toLowerCase()} events`}
-                />
-                <CauseStat icon={TrendingDown} value={lossCount} label="losing shots" tone="pink" />
-                <CauseStat icon={TrendingUp} value={gainCount} label="gaining shots" tone="green" />
-                <CauseStat icon={Equal} value={neutralCount} label="neutral shots" />
-                {roughCount > 0 ? (
-                  <CauseStat icon={Sprout} value={roughCount} label="rough finishes" tone="amber" />
-                ) : null}
-                {penaltyCount > 0 ? (
+          <div className="self-start rounded-lg border border-border bg-card p-3">
+            <p className="text-base font-bold leading-6 text-foreground">Shot outcomes</p>
+            <div className="mt-2">
+              {summary && hasData ? (
+                <div className="grid grid-cols-2 gap-2">
                   <CauseStat
-                    icon={AlertTriangle}
-                    value={penaltyCount}
-                    label="penalties"
+                    icon={Users}
+                    value={summary.eventCount}
+                    label={`${summary.label.toLowerCase()} events`}
+                  />
+                  <CauseStat
+                    icon={TrendingDown}
+                    value={lossCount}
+                    label="losing shots"
                     tone="pink"
                   />
-                ) : null}
-                {summary.pendingCount > 0 ? (
                   <CauseStat
-                    icon={Clock3}
-                    value={summary.pendingCount}
-                    label="pending"
-                    tone="amber"
+                    icon={TrendingUp}
+                    value={gainCount}
+                    label="gaining shots"
+                    tone="green"
                   />
-                ) : null}
-              </div>
-            ) : summary?.category === "putting" ? (
-              <div className="grid gap-2 text-sm leading-5 text-muted-foreground">
-                <p>No mapped putting events have calculated SG yet.</p>
-                <p>Add first-putt and finish distances for each green.</p>
-              </div>
-            ) : (
-              <p className="text-sm leading-5 text-muted-foreground">
-                Add mapped shot events to identify the category causing damage.
-              </p>
-            )}
+                  <CauseStat icon={Equal} value={neutralCount} label="neutral shots" />
+                  {roughCount > 0 ? (
+                    <CauseStat
+                      icon={Sprout}
+                      value={roughCount}
+                      label="rough finishes"
+                      tone="amber"
+                    />
+                  ) : null}
+                  {penaltyCount > 0 ? (
+                    <CauseStat
+                      icon={AlertTriangle}
+                      value={penaltyCount}
+                      label="penalties"
+                      tone="pink"
+                    />
+                  ) : null}
+                  {summary.pendingCount > 0 ? (
+                    <CauseStat
+                      icon={Clock3}
+                      value={summary.pendingCount}
+                      label="pending"
+                      tone="amber"
+                    />
+                  ) : null}
+                </div>
+              ) : summary?.category === "putting" ? (
+                <div className="grid gap-2 text-sm leading-5 text-muted-foreground">
+                  <p>No mapped putting events have calculated SG yet.</p>
+                  <p>Add first-putt and finish distances for each green.</p>
+                </div>
+              ) : (
+                <p className="text-sm leading-5 text-muted-foreground">
+                  Add mapped shot events to identify the category causing damage.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </CardContent>
     </DataPanel>
   );
-}
-
-function scoringLeakArtwork(category: string) {
-  if (category === "approach") {
-    return {
-      src: "/assets/generated/strokes-leak-approach-v3.webp",
-      className: "object-[50%_56%]",
-    };
-  }
-
-  if (category === "short_game") {
-    return {
-      src: "/assets/generated/strokes-leak-short-game-v3.webp",
-      className: "object-[50%_56%]",
-    };
-  }
-
-  if (category === "putting") {
-    return {
-      src: "/assets/generated/strokes-leak-putting-v3.webp",
-      className: "object-[50%_56%]",
-    };
-  }
-
-  return {
-    src: "/assets/generated/strokes-leak-tee-v3.webp",
-    className: "object-center",
-  };
 }
 
 function CauseStat({

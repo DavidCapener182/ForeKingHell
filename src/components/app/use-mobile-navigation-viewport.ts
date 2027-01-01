@@ -155,6 +155,20 @@ export function useMobileNavigationViewport(location: string) {
       cancelRestore.current?.();
       const destination = mobileNavigationLocation(window.location.href);
       const key = mobileHistoryScrollKey(destination, event.state);
+      // A new same-page fragment (for example Dashboard → 3D bag) also emits
+      // popstate. Preserve the browser's anchor jump instead of restoring the
+      // departure scroll offset. Existing Back/Forward entries still use their key.
+      if (
+        !key &&
+        destination === location &&
+        window.location.hash &&
+        document.getElementById(window.location.hash.slice(1))
+      ) {
+        pending.current = null;
+        historyNavigation.current = false;
+        entryKey.current = createMobileHistoryEntry(location);
+        return;
+      }
       const request = { destination, top: readMobileScroll(key ?? mobileScrollKey(destination)) };
       pending.current = request;
       historyNavigation.current = true;

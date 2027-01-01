@@ -112,6 +112,7 @@ export async function getStrokesGainedHistory(
       sessionDate: sessions.date,
       holeNumber: strokesGainedShotEvents.holeNumber,
       strokeNumber: strokesGainedShotEvents.strokeNumber,
+      clubType: shots.clubType,
       category: strokesGainedShotEvents.category,
       startLie: strokesGainedShotEvents.startLie,
       endLie: strokesGainedShotEvents.endLie,

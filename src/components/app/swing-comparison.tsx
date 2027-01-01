@@ -125,121 +125,172 @@ export function SwingComparison({
   const pair = [current, reference].map((shot) => ({ shot, ...swingMeasures(shot) }));
   const showLanding = pair.some((point) => point.landing);
   const showFlight = pair.some((point) => point.flight);
-  const delta = swingDifference(current, reference, unit);
-  const sign = (value: number) => formatStoredYards(value, unit, 0);
-  const left = 38,
-    right = 302,
-    middle = (left + right) / 2;
+  const [mode, setMode] = useState<"flight" | "landing">(
+    pair.every((p) => p.flight) || !pair.every((p) => p.landing) ? "flight" : "landing",
+  );
+  const view =
+    mode === "flight" && !showFlight
+      ? "landing"
+      : mode === "landing" && !showLanding
+        ? "flight"
+        : mode;
+  const delta = swingDifference(current, reference, unit, view);
   const colors = ["var(--primary)", "var(--swing-gold)"];
+  const sign = (value: number) => formatStoredYards(value, unit, 0);
+  const mark = (i: number, x: number, y: number) =>
+    i === 0 ? (
+      <circle cx={x} cy={y} r="5" stroke="var(--card)" strokeWidth="1.5" fill={colors[0]} />
+    ) : (
+      <rect
+        x={x - 7}
+        y={y - 7}
+        width="14"
+        height="14"
+        rx="2"
+        fill="none"
+        stroke={colors[1]}
+        strokeWidth="2.5"
+      />
+    );
   return (
     <div
       data-swing-comparison
       className="@container/pair grid min-w-0 gap-2 text-xs tabular-nums [--swing-gold:#a45908] dark:[--swing-gold:#ffcc75]"
     >
       {(showLanding || showFlight) && (
-        <div className="grid overflow-hidden rounded-xl border bg-secondary/40 @min-[33rem]/pair:grid-cols-2">
-          {showLanding && (
-            <svg
-              viewBox="0 0 320 125"
-              className="w-full text-[12px] text-foreground @max-[17rem]/pair:text-[14px]"
-              aria-hidden="true"
-            >
-              <text x="12" y="17" fill="currentColor" fontWeight="600">
-                Carry · {distanceUnitLabel(unit)}
-              </text>
-              <text x={middle} y="17" textAnchor="middle" fill="currentColor">
-                Target
-              </text>
-              <path
-                d={`M${left} 32H${right}M${left} 91H${right}`}
-                stroke="currentColor"
-                strokeOpacity=".22"
-                strokeDasharray="4 3"
-              />
-              <path
-                d={`M${middle} 23V101`}
-                stroke="currentColor"
-                strokeOpacity=".6"
-                strokeDasharray="3 3"
-              />
-              <g fill="currentColor">
-                <text x="31" y="36" textAnchor="end">
-                  {Math.round(yardsToDisplay(axes.high, unit))}
+        <>
+          <div
+            role="group"
+            aria-label="Compare swings by view"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1"
+          >
+            {(["flight", "landing"] as const).map((value) => (
+              <Button
+                key={value}
+                type="button"
+                variant={value === view ? "default" : "ghost"}
+                className="min-h-11 rounded-lg"
+                disabled={value === "flight" ? !showFlight : !showLanding}
+                aria-pressed={view === value}
+                onClick={() => setMode(value)}
+              >
+                {value === "flight" ? "Flight" : "Landing"}
+              </Button>
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-xl border bg-secondary/30" data-swing-view={view}>
+            {view === "flight" ? (
+              <svg
+                viewBox="0 0 360 182"
+                className="block max-h-80 w-full"
+                role="img"
+                aria-label="Illustrative flights using each recorded carry and apex. The dashed arc shows the reference swing."
+              >
+                <text x="12" y="19" fontSize="13" fontWeight="600" fill="currentColor">
+                  Illustrative flight
                 </text>
-                <text x="31" y="95" textAnchor="end">
-                  {Math.round(yardsToDisplay(axes.low, unit))}
+                <text x="348" y="19" fontSize="13" textAnchor="end" fill="currentColor">
+                  Dashed = {recordMetric ? "prior" : "pin"}
                 </text>
-                <text x={left} y="116">
-                  {sign(axes.side)} L
-                </text>
-                <text x={right} y="116" textAnchor="end">
-                  {sign(axes.side)} R
-                </text>
-              </g>
-              {pair.map(({ landing, shot }, i) => {
-                if (!landing) return null;
-                const x = middle + (landing.side / axes.side) * (right - middle);
-                const y = 91 - ((landing.carry - axes.low) / (axes.high - axes.low)) * 59;
-                return i === 0 ? (
-                  <circle
-                    key={shot.id}
-                    cx={x}
-                    cy={y}
-                    r="6"
-                    fill={colors[i]}
-                    stroke="var(--card)"
-                    strokeWidth="1.5"
-                  />
-                ) : (
-                  <rect
-                    key={shot.id}
-                    x={x - 8}
-                    y={y - 8}
-                    width="16"
-                    height="16"
-                    rx="3"
-                    fill={colors[i]}
-                    fillOpacity=".2"
-                    stroke={colors[i]}
-                    strokeWidth="2.5"
-                  />
-                );
-              })}
-            </svg>
-          )}
-          {showFlight && (
-            <svg
-              viewBox="0 0 320 94"
-              className="w-full self-end text-[12px] text-foreground @max-[17rem]/pair:text-[14px]"
-              aria-hidden="true"
-            >
-              <text x="12" y="16" fill="currentColor" fontWeight="600">
-                Illustrative flight
-              </text>
-              <text x="308" y="16" textAnchor="end" fill="currentColor">
-                Dashed = {recordMetric ? "previous" : "pin"}
-              </text>
-              <path d="M12 82H308" stroke="currentColor" strokeOpacity=".25" />
-              {pair.map(({ flight, shot }, i) => {
-                if (!flight) return null;
-                const dx = (flight.carry / axes.high) * 292;
-                const dy = (flight.apex / axes.apex) * 54;
-                return (
+                <g fill="var(--primary)">
                   <path
-                    key={shot.id}
-                    d={`M14 82q${dx / 2} ${-2 * dy} ${dx} 0`}
-                    fill="none"
-                    stroke={colors[i]}
-                    strokeWidth="3"
-                    strokeDasharray={i === 1 ? "6 4" : undefined}
+                    opacity=".05"
+                    d="M0 108Q42 82 85 104T187 109Q220 79 288 104T360 95V182H0Z"
                   />
-                );
-              })}
-            </svg>
-          )}
-        </div>
+                  <path opacity=".08" d="M0 120Q68 102 104 124T216 115Q269 90 360 117V182H0Z" />
+                  <path opacity=".11" d="M0 141Q92 130 165 142T360 137V182H0Z" />
+                </g>
+                <path d="M15 150H345" stroke="currentColor" strokeOpacity=".3" />
+                <text x="14" y="174" fontSize="12" fill="currentColor">
+                  Tee
+                </text>
+                <text x="346" y="174" fontSize="12" fill="currentColor" textAnchor="end">
+                  {sign(axes.high)}
+                </text>
+                {pair.map(({ flight, shot }, i) => {
+                  if (!flight) return null;
+                  const dx = (326 * flight.carry) / axes.high,
+                    dy = (110 * flight.apex) / axes.apex;
+                  return (
+                    <g key={shot.id}>
+                      <path
+                        d={`M17 150q${dx / 2} ${-2 * dy} ${dx} 0`}
+                        stroke={colors[i]}
+                        strokeWidth="3"
+                        strokeDasharray={i ? "7 6" : undefined}
+                        fill="none"
+                        strokeLinecap="round"
+                      />
+                      {mark(i, 17 + dx / 2, 150 - dy)}
+                      {mark(i, 17 + dx, 150)}
+                    </g>
+                  );
+                })}
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 360 182"
+                className="block max-h-80 w-full"
+                role="img"
+                aria-label="Measured carry and distance either side of the target line. The square shows the reference swing."
+              >
+                <g fill="currentColor" fontSize="13">
+                  <text x="10" y="19" fontWeight="600">
+                    Carry · {distanceUnitLabel(unit)}
+                  </text>
+                  <text x="191" y="19" textAnchor="middle">
+                    Target
+                  </text>
+                  <text x="34" y="43" textAnchor="end">
+                    {Math.round(yardsToDisplay(axes.high, unit))}
+                  </text>
+                  <text x="34" y="144" textAnchor="end">
+                    {Math.round(yardsToDisplay(axes.low, unit))}
+                  </text>
+                  <text x="40" y="172">
+                    {sign(axes.side)} L
+                  </text>
+                  <text x="344" y="172" textAnchor="end">
+                    {sign(axes.side)} R
+                  </text>
+                </g>
+                <path
+                  d="M42 39H340M42 89.5H340M42 140H340"
+                  stroke="currentColor"
+                  strokeOpacity=".26"
+                  strokeDasharray="4 4"
+                />
+                <path
+                  d="M191 26V155"
+                  stroke="currentColor"
+                  strokeOpacity=".64"
+                  strokeDasharray="4 3"
+                />
+                {pair.map(({ landing, shot }, i) => {
+                  if (!landing) return null;
+                  const x = 191 + (landing.side / axes.side) * 149;
+                  const y = 140 - (101 * (landing.carry - axes.low)) / (axes.high - axes.low);
+                  return (
+                    <g key={shot.id}>
+                      <line
+                        x1="191"
+                        y1={y}
+                        x2={x}
+                        y2={y}
+                        stroke={colors[i]}
+                        strokeDasharray={i ? "4 3" : undefined}
+                        strokeWidth="1.8"
+                      />
+                      {mark(i, x, y)}
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
+          </div>
+        </>
       )}
-      <table className="w-full text-right [&_td]:py-2 [&_th]:py-1">
+      <table className="w-full text-right @min-[20rem]/pair:text-sm [&_td]:py-2 [&_th]:py-1">
         <caption className="sr-only">
           Selected and {recordMetric ? "previous record" : "pinned"} swing measurements
         </caption>
@@ -277,7 +328,10 @@ export function SwingComparison({
         </tbody>
       </table>
       {delta && (
-        <p className="font-semibold leading-5 text-primary" role="status">
+        <p
+          className="rounded-lg bg-muted px-3 py-2 text-sm font-semibold leading-5 text-primary"
+          role="status"
+        >
           {delta}
         </p>
       )}

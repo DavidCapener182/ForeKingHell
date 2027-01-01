@@ -166,6 +166,9 @@ test.describe("mobile launch monitor loop", () => {
     page,
   }) => {
     await gotoAuthenticatedOrSkip(page, "/today", /Latest session|Today|Home/i);
+    // This single-session Home has less than 700px of scroll in a tall viewport.
+    // Exercise the same absolute scroll and title checks with a short screen.
+    await page.setViewportSize({ width: 390, height: 375 });
     await page.evaluate(() => window.sessionStorage.removeItem("fkh:mobile-tab-scroll:/today"));
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "auto" }));
     await expect(page.locator(".ios-inline-title")).toHaveCSS("opacity", "1");

@@ -1,8 +1,14 @@
 "use client";
 
-import { MAX_TARGET_YD, MIN_TARGET_YD } from "@/lib/bag-target-ladder";
+import {
+  MAX_TARGET_YD,
+  MIN_TARGET_YD,
+  buildTargetLadder,
+  matchStockCarries,
+} from "@/lib/bag-target-ladder";
 
-import Image from "next/image";
+import { CarryZoom } from "./carry-zoom";
+import type { QuickBagClub } from "@/app/quick-bag/quick-bag-client";
 import { yardsToDisplay, distanceUnitLabel, type DistanceUnitPreference } from "@/lib/units";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -36,7 +42,6 @@ const numberFormatter = new Intl.NumberFormat("en-GB", {
 const TARGET_PRESETS = [120, 150, 175, 200, 300];
 
 const STEP_YD = 5;
-const TARGET_DISTANCE_IMAGE_SRC = "/assets/generated/target-distance-fairway-panel.png";
 type PlayableTargetRow = TargetDistanceRow & {
   carryYd: number;
   playNumberYd: number;
@@ -324,10 +329,12 @@ function SummaryMetric({
 
 export function TargetDistanceSelector({
   rows,
+  clubs,
   initialTargetYd = 150,
   preferredUnits = "yards",
 }: {
   rows: TargetDistanceRow[];
+  clubs: QuickBagClub[];
   initialTargetYd?: number;
   preferredUnits?: DistanceUnitPreference;
 }) {
@@ -347,6 +354,7 @@ export function TargetDistanceSelector({
   const display = (yards: number) => Number(yardsToDisplay(yards, preferredUnits).toFixed(1));
   const [entry, setEntry] = useState(() => String(display(clampTarget(initialTargetYd))));
 
+  const ladder = useMemo(() => buildTargetLadder(clubs, preferredUnits), [clubs, preferredUnits]);
   const playableRows = useMemo(
     () =>
       rows
@@ -411,18 +419,8 @@ export function TargetDistanceSelector({
       </div>
 
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-6 sm:px-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.6fr)] lg:items-stretch xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.8fr)]">
-        <div className="relative min-h-[340px] min-w-0 overflow-hidden rounded-2xl border border-border bg-muted shadow-sm">
-          <Image
-            src={TARGET_DISTANCE_IMAGE_SRC}
-            alt=""
-            fill
-            priority={false}
-            sizes="(min-width: 1280px) 460px, (min-width: 768px) 42vw, 100vw"
-            className="scale-[1.03] object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-card/95 via-card/75 to-card/0" />
-          <div className="absolute inset-x-0 top-0 h-[390px] bg-card/70 [mask-image:linear-gradient(to_bottom,black_0%,black_64%,transparent_100%)]" />
-          <div className="relative z-10 flex min-h-[340px] min-w-0 flex-col p-4">
+        <div className="min-w-0 rounded-2xl border border-border bg-card">
+          <div className="flex min-w-0 flex-col p-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Hole / target
@@ -516,6 +514,21 @@ export function TargetDistanceSelector({
             >
               Reset target
             </Button>
+            {ladder && ladder.rows.length > 1 && (
+              <div className="mt-4">
+                <CarryZoom
+                  nearest={matchStockCarries(ladder.rows, display(targetYd)).nearest}
+                  target={display(targetYd)}
+                  min={display(MIN_TARGET_YD)}
+                  max={display(MAX_TARGET_YD)}
+                  unit={unit}
+                  choose={(n) => selectTarget(n / factor)}
+                />
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Measured carry only. Route recommendations also account for your play numbers.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 

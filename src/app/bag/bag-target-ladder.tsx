@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CarryZoom } from "./carry-zoom";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronDown, Crosshair, Minus, Plus } from "lucide-react";
 import type { QuickBagClub } from "@/app/quick-bag/quick-bag-client";
@@ -38,7 +39,7 @@ function CarryTarget({
   const typed = draft ? Number(draft) : NaN;
   const target = typed >= min && typed <= max ? typed : clamp(value);
   const planYd = plannerTarget((target / yardsToDisplay(1, preferredUnits)).toFixed(2));
-  const { closest, matches, inRange } = matchStockCarries(rows, target);
+  const { closest, matches, inRange, nearest } = matchStockCarries(rows, target);
   const position = (n: number) => `${(100 * (n - min)) / (max - min)}%`;
   const gapLabel = (gap: number) =>
     gap === 0 ? "On target" : `${Math.abs(gap)} ${unit} ${gap > 0 ? "long" : "short"}`;
@@ -138,6 +139,14 @@ function CarryTarget({
                   : "No measured range covers this target."}
             </p>
           </div>
+          <CarryZoom
+            nearest={nearest}
+            target={target}
+            min={min}
+            max={max}
+            unit={unit}
+            choose={choose}
+          />
           <p className="text-xs leading-5 text-muted-foreground">
             Drag the marker or enter {min}–{max} {unit}. Tap a club to set its carry as the target.
           </p>
