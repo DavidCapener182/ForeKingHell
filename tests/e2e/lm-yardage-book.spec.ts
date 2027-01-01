@@ -211,8 +211,15 @@ test("Session history keeps only reviewed landings and preserves selection", asy
   await expect(page.locator("[data-session-id]").last()).toContainText("No measured landings");
   await center(mini);
   await mini.click();
-  if (isMobile) await expect(page).toHaveURL(new RegExp("/sessions/" + practice.sessionId));
-  else await expect(row).toHaveAttribute("aria-pressed", "true");
+  if (isMobile) {
+    await expect(page).toHaveURL(new RegExp("/sessions/" + practice.sessionId));
+    // The URL changes before the streamed review has loaded. Keep its user
+    // and shots alive until the destination has actually rendered.
+    await expect(page.locator("[data-practice-session-review]")).toBeVisible();
+  } else {
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-selected-session-preview]")).toBeVisible();
+  }
 });
 
 test("Trophy cabinet opens earned evidence and filters the full catalogue", async ({
