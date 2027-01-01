@@ -327,10 +327,6 @@
   [data-award-summary][aria-expanded="true"] > svg {
     transform: rotate(180deg);
   }
-  [data-mobile-platform="apple"]
-    :is([data-award-copy], [data-award-icon], [data-award-details][data-expanded="false"]) {
-    display: none;
-  }
   body[data-mobile-immersive="course-twin"] [data-achievement-toast-viewport] {
     display: none;
   }

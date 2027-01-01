@@ -324,7 +324,12 @@ function coachReason(analytics: ClubAnalytics, issue: CoachFocusArea) {
   }
 
   if (issue === "strike") {
-    return `${formatRate(analytics.strike.lowSmashRate)} low-smash rate. Improve contact before adding speed.`;
+    if ((analytics.strike.lowSmashRate ?? 0) < 25) {
+      return analytics.strike.speedLeakageRate === 100
+        ? "There’s too little variation to compare contact at different speeds. Establish a steady baseline first."
+        : `${formatRate(analytics.strike.speedLeakageRate)} of shots paired high club speed with a lower smash factor within this sample.`;
+    }
+    return `${formatRate(analytics.strike.lowSmashRate)} of shots had a low smash factor. Improve contact before adding speed.`;
   }
 
   if (issue === "delivery") {

@@ -16,6 +16,6 @@ describe("companion sync attention state", () => {
     expect(source).toContain("snapshot?.accountId === accountId");
     expect(source).toContain("request.current === current");
     expect(source).not.toContain("state.needsAttention ? 100");
-    expect(source).toContain("Retry queued upload sync");
+    expect(source).toContain("Retry sync for queued uploads");
   });
 });

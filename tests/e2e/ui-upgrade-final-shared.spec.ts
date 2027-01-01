@@ -71,10 +71,15 @@ test("shared breadcrumbs, sync recovery and achievement notices remain usable", 
     await dismiss.focus();
     await page.clock.runFor(13000);
     await expect(dismiss).toBeVisible();
+    const toggle = page.locator("[data-award-summary]");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("[data-award-details]")).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByText("A complete description", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Recover storage" }).click();
     await expect(page.getByText("Saved actions need attention")).toBeVisible();
-    const retry = page.getByRole("button", { name: "Retry queued upload sync" });
+    const retry = page.getByRole("button", { name: "Retry sync for queued uploads" });
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
