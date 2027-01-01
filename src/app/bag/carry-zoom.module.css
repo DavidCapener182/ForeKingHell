@@ -1,0 +1,124 @@
+.zoom {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.bar,
+.adjust,
+.scale,
+.adjust button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+.title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.adjust {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.adjust b {
+  min-width: 4.5ch;
+  text-align: center;
+}
+.adjust button {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  color: var(--ios-link, var(--primary));
+  border-radius: 50%;
+}
+.adjust button:hover {
+  background: var(--secondary);
+}
+.adjust button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.adjust button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.row {
+  --club: var(--ios-link, var(--primary));
+  padding: 9px 0;
+}
+.row[data-second="true"] {
+  --club: var(--ios-warning, #965407);
+}
+.row b {
+  color: var(--club);
+  font-weight: 650;
+}
+.row strong {
+  font-weight: 630;
+}
+.scale,
+.row .bar:last-child {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.scale {
+  margin-top: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.lane {
+  position: relative;
+  height: 12px;
+  margin: 11px 0;
+  border-radius: 12px;
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.lane > * {
+  position: absolute;
+}
+.band {
+  min-width: 2px;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--club) 42%, transparent);
+}
+.mark {
+  height: 26px;
+  top: -7px;
+  border-left: 2px dashed var(--foreground);
+  transform: translateX(-1px);
+}
+.dot {
+  width: 14px;
+  height: 14px;
+  top: -1px;
+  border-radius: 50%;
+  border: 2px solid var(--card);
+  background: var(--club);
+  box-shadow: 0 0 0 1px var(--club);
+  transform: translateX(-50%);
+}
+.zoom p {
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--ios-link, var(--primary));
+  padding: 6px 0;
+}
+@container (max-width:260px) {
+  .adjust {
+    width: 100%;
+  }
+  .row {
+    font-size: 13px;
+  }
+}
+:global(.dark) .row[data-second="true"] {
+  --club: var(--ios-warning, #f9c573);
+}

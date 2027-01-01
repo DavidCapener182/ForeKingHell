@@ -29,7 +29,9 @@ describe("Play companion selection", () => {
 
   it("prioritises the active round, then presents one selected-course command centre", () => {
     expect(pageSource).toContain("activeRound ?");
-    expect(pageSource).toContain("ActiveRoundMobile");
+    expect(pageSource.match(/<RoundInProgress\s/g)).toHaveLength(2);
+    expect(pageSource).toContain("<HoleBook");
+    expect(pageSource).not.toContain("course-twin-premium-desktop");
     expect(pageSource).toContain("SelectedCourseMobile");
     expect(pageSource).toContain("data-course-prep");
     expect(pageSource).toContain("ReadinessPanel");

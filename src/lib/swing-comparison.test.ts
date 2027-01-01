@@ -27,6 +27,20 @@ describe("comparing swings", () => {
     );
   });
 
+  it("compares height on flight view and never treats missing apex as zero", () => {
+    expect(swingDifference({ ...current, apexFt: 109 }, pin, "yards", "flight")).toBe(
+      "5 yd more carry · 24 ft higher",
+    );
+    expect(swingDifference({ ...current, apexFt: 61 }, pin, "metres", "flight")).toBe(
+      "4.6 m more carry · 7.3 m lower",
+    );
+    expect(swingDifference({ ...current, apexFt: 85.1 }, pin, "metres", "flight")).toBe(
+      "4.6 m more carry · Same apex",
+    );
+    expect(swingDifference({ ...current, apexFt: null }, pin, "yards", "flight")).toBe(
+      "5 yd more carry",
+    );
+  });
   it("keeps the carry and flight when a monitor's alignment is in doubt", () => {
     const flagged = { ...current, alignmentFlagged: true, sideCarryYd: 500 };
     expect(swingMeasures(flagged)).toMatchObject({

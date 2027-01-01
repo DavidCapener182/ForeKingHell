@@ -30,6 +30,8 @@ import {
   type SessionHistoryFilterPatch,
   type SessionHistoryFilters,
 } from "@/lib/session-history-search-params";
+import type { SessionLandingMap } from "@/lib/session-landing-map";
+import { DispersionMini } from "./dispersion-mini";
 import type { ShotPatternPoint } from "@/lib/shot-pattern-chart-data";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +67,7 @@ export type SessionTimelineItem = {
   importedEvidence: boolean;
   roundScoreLabel: string | null;
   evidenceConfidence: "High" | "Moderate" | "Low";
+  landings?: SessionLandingMap;
   points: ShotPatternPoint[];
   importantMetrics: { label: string; value: string }[];
 };
@@ -368,16 +371,18 @@ function DesktopSessionRow({
       </ItemMedia>
       <button
         type="button"
-        className="focus-aaa min-w-0 flex-1 rounded-lg text-left"
+        className="focus-aaa flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 rounded-lg text-left"
         aria-pressed={active}
-        aria-label={`Preview ${session.title}`}
         onClick={onInspect}
         data-session-inspect
         data-session-id={session.id}
       >
-        <span className="block space-y-1">
+        <span className="block min-w-0 flex-[1_1_13rem] space-y-1 [overflow-wrap:anywhere]">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="max-w-full break-words font-medium leading-5">{session.title}</span>
+            <span className="max-w-full break-words font-medium leading-5">
+              <span className="sr-only">Preview </span>
+              {session.title}
+            </span>
             <Badge variant="outline" className="font-normal">
               {session.typeLabel}
             </Badge>
@@ -399,6 +404,7 @@ function DesktopSessionRow({
             ) : null}
           </span>
         </span>
+        <DispersionMini chart={session.landings} />
       </button>
       <ItemActions>
         <Badge variant={session.isRound ? "secondary" : "outline"}>{session.resultLabel}</Badge>

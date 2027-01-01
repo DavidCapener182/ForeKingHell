@@ -84,29 +84,26 @@ describe("strokes gained desktop workbench", () => {
   });
 
   it("keeps the scoring diagnosis and round history compact", () => {
-    const leakBlock =
-      source.match(/function MainScoringLeak[\s\S]*?function scoringLeakArtwork/)?.[0] ?? "";
+    const leakBlock = source.match(/function MainScoringLeak[\s\S]*?function CauseStat/)?.[0] ?? "";
     const roundBlock =
       source.match(/function RoundTrendPanel[\s\S]*?function HoleImpactPanel/)?.[0] ?? "";
 
-    expect(leakBlock).toContain("md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]");
+    expect(leakBlock).toContain("md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]");
     expect(leakBlock).not.toContain("Recommended practice");
-    expect(leakBlock).toContain("sm:grid-cols-[minmax(15rem,0.85fr)_minmax(0,1.15fr)]");
-    expect(leakBlock).toContain("aspect-[3/2] w-36");
-    expect(leakBlock).toContain("sm:min-h-44 sm:w-auto");
-    expect(source).toContain('className: "object-center"');
+    expect(leakBlock).toContain("Shot outcomes");
     expect(roundBlock).toContain('className="grid gap-3 md:grid-cols-2"');
     expect(roundBlock).toContain("const displayedRounds = rounds.slice((page - 1) * 6, page * 6)");
     expect(roundBlock).toContain('kind="round"');
     expect(roundBlock).toContain("not necessarily whole-round SG");
   });
 
-  it("eager-loads the above-the-fold scoring leak artwork", () => {
-    const leakBlock =
-      source.match(/function MainScoringLeak[\s\S]*?function scoringLeakArtwork/)?.[0] ?? "";
+  it("scopes the interactive hole view to the diagnosis rather than a fixed image", () => {
+    const leakBlock = source.match(/function MainScoringLeak[\s\S]*?function CauseStat/)?.[0] ?? "";
 
-    expect(leakBlock).toContain('loading="eager"');
-    expect(leakBlock).toContain('fetchPriority="high"');
+    expect(leakBlock).toContain("events.filter((event) => event.category === summary.category)");
+    expect(leakBlock).toContain("strokesByHole(leakEvents, units)");
+    expect(leakBlock).toContain("<ScoringHoles");
+    expect(leakBlock).not.toContain("<Image");
   });
 
   it("keeps gains and losses content-sized without filler space", () => {
@@ -146,8 +143,7 @@ describe("strokes gained desktop workbench", () => {
   it("uses semantic theme tokens for ordinary cards, diagnosis and table controls", () => {
     const categories =
       source.match(/function CategoryCard[\s\S]*?function CalculationCoverageStrip/)?.[0] ?? "";
-    const leak =
-      source.match(/function MainScoringLeak[\s\S]*?function scoringLeakArtwork/)?.[0] ?? "";
+    const leak = source.match(/function MainScoringLeak[\s\S]*?function CauseStat/)?.[0] ?? "";
     const table =
       source.match(/function StrokesGainedEventTable[\s\S]*?function SgValue/)?.[0] ?? "";
     const toneHelpers = source.match(/function sgTextClassName[\s\S]*?function first/)?.[0] ?? "";

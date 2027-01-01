@@ -68,12 +68,30 @@ export function matchStockCarries(rows: LadderRow[], target: number) {
     gap: row.carry - target,
     inside: !!row.range && row.range.low <= target && target <= row.range.high,
   }));
-  const closest = matches.reduce((best, row) => {
-    const order =
-      Math.abs(row.gap) - Math.abs(best.gap) ||
-      best.confidence - row.confidence ||
-      best.sample - row.sample;
-    return order < 0 ? row : best;
-  });
-  return { matches, closest, inRange: matches.filter((row) => row.inside) };
+  const nearest = [...matches]
+    .sort(
+      (row, best) =>
+        Math.abs(row.gap) - Math.abs(best.gap) ||
+        best.confidence - row.confidence ||
+        best.sample - row.sample,
+    )
+    .slice(0, 2);
+  return { matches, closest: nearest[0]!, nearest, inRange: matches.filter((row) => row.inside) };
+}
+
+// Retain the original slider's full domain. Only magnify the two carry bands,
+// so changing the target while dragging never changes the thumb's scale.
+export function carryWindow(
+  nearest: ReturnType<typeof matchStockCarries>["nearest"],
+  target: number,
+) {
+  const values = nearest.flatMap((c) =>
+    c.range ? [c.carry, c.range.low, c.range.high] : [c.carry],
+  );
+  const low = Math.min(target, ...values),
+    high = Math.max(target, ...values);
+  const pad = Math.max(3, Math.ceil((high - low) * 0.12));
+  const min = Math.max(0, Math.floor(low - pad)),
+    max = Math.ceil(high + pad);
+  return { min, max, rows: [...nearest].sort((a, b) => a.carry - b.carry) };
 }

@@ -1,4 +1,7 @@
 "use client";
+import { useClientReady } from "@/hooks/use-client-ready";
+import { TrophyCup } from "./trophy-cup";
+import cabinet from "./trophy-cabinet.module.css";
 import { PersonalBestReveal } from "@/components/app/personal-best-reveal";
 import { formatUnlockDate, shortMonthNames, unlockDayKey } from "./unlock-date";
 
@@ -146,7 +149,7 @@ const tierLabels: Record<AchievementTier, string> = {
   hidden: "Hidden",
 };
 
-const trophyTiers: AchievementTier[] = ["diamond", "platinum", "gold", "silver", "bronze"];
+const trophyTiers: AchievementTier[] = ["bronze", "silver", "gold", "platinum", "diamond"];
 const monthNames = [
   "January",
   "February",
@@ -426,41 +429,60 @@ export function AchievementsClient({
     <div className="space-y-5">
       {isCompanion ? <MobileAchievementTabs tab={mobileTab} onTabChange={setMobileTab} /> : null}
 
-      {!isCompanion || mobileTab === "next" ? (
-        <section className="space-y-4">
-          <NextUnlockCard
-            achievement={nextUnlock}
-            totalXp={data.totalXp}
-            unlockedCount={data.unlockedCount}
-            totalCount={data.totalCount}
-          />
-        </section>
-      ) : null}
-
-      {!isCompanion || mobileTab === "cabinet" ? (
-        <Card className="premium-card">
-          <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div>
+      <div className={cabinet.overview} data-full={!isCompanion || undefined}>
+        {!isCompanion || mobileTab === "cabinet" ? (
+          <Card className="premium-card min-w-0" data-trophy-cabinet>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <CardTitle>Trophy cabinet</CardTitle>
-                <CardDescription>
-                  Unlocked achievement tiers from launch monitor and round data.
-                </CardDescription>
+                {tierFilter !== "all" ? (
+                  <Button
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={() => updateTierFilter("all")}
+                  >
+                    All tiers
+                  </Button>
+                ) : null}
               </div>
-              <div className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-                <Trophy className="size-5" />
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <TrophyTierFilter
-              tiers={trophyCabinet}
-              value={tierFilter}
-              onValueChange={updateTierFilter}
+              <CardDescription>
+                Choose a tier to see your trophies and the next targets.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="min-w-0 space-y-3">
+              <TrophyTierFilter
+                tiers={trophyCabinet}
+                value={tierFilter}
+                onValueChange={(tier) => {
+                  setDismissedFocusId(focusAchievementId);
+                  updateTierFilter(tier);
+                }}
+              />
+              <TrophySpotlight
+                key={tierFilter}
+                achievements={unlockLedger}
+                tier={tierFilter}
+                onCatalogue={() => {
+                  clearFilters();
+                  showAllAchievements();
+                  updateTierFilter(tierFilter);
+                  setMobileTab("catalogue");
+                }}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+        {!isCompanion || mobileTab === "next" ? (
+          <section className="min-w-0">
+            <NextUnlockCard
+              achievement={nextUnlock}
+              totalXp={data.totalXp}
+              unlockedCount={data.unlockedCount}
+              totalCount={data.totalCount}
             />
-          </CardContent>
-        </Card>
-      ) : null}
+          </section>
+        ) : null}
+      </div>
 
       {!isCompanion || mobileTab === "next" ? (
         <section className="grid items-start gap-4 lg:grid-cols-[0.85fr_1.15fr]">
@@ -932,22 +954,21 @@ export function TrophyTierFilter({
   tiers: TrophyTierSummary[];
   value: string;
 }) {
+  const ready = useClientReady();
   return (
     <section
-      className="overflow-hidden rounded-xl border bg-muted/20"
+      className={cabinet.case}
       aria-label="Trophy tier progress"
+      data-mobile-preserve-dark
       data-trophy-tier-section
     >
       <ToggleGroup
         type="single"
         value={value === "all" ? "" : value}
-        onValueChange={(nextValue) => {
-          if (nextValue) {
-            onValueChange(nextValue);
-          }
-        }}
+        onValueChange={(tier) => onValueChange(tier || "all")}
+        disabled={!ready}
         aria-label="Filter trophy cabinet by tier"
-        className="grid w-full gap-0 rounded-none sm:grid-cols-2 lg:grid-cols-5"
+        className={cabinet.shelf}
         spacing={0}
         data-trophy-tier-filter
       >
@@ -955,24 +976,117 @@ export function TrophyTierFilter({
           <ToggleGroupItem
             key={tier.id}
             value={tier.id}
-            aria-label={`Show ${tier.label} achievements`}
-            className="h-auto min-w-0 flex-col items-stretch rounded-none border-b border-border bg-card px-3 py-2.5 text-left text-card-foreground shadow-none hover:bg-muted/60 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground sm:border-r"
+            aria-label={`Show ${tier.label} achievements, ${tier.unlocked} of ${tier.total} unlocked, ${tier.completion}%`}
+            className={cabinet.item}
+            data-earned={tier.unlocked > 0}
           >
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <Badge className={cn("border", tierStyles[tier.id])}>{tier.label}</Badge>
-              <span className="text-xs text-muted-foreground">{tier.completion}%</span>
-            </div>
-            <p className="mt-1 text-base font-semibold tracking-normal">
-              {tier.unlocked.toLocaleString("en-GB")}
-              <span className="text-sm font-medium text-muted-foreground">
-                /{tier.total.toLocaleString("en-GB")}
-              </span>
-            </p>
-            <Progress value={tier.completion} className="mt-2 h-1.5" />
+            <span className={cabinet.stage}>
+              <TrophyCup tier={tier.id} />
+            </span>
+            <span className={cabinet.name}>{tier.label}</span>
+            <span className={cabinet.count}>
+              {!tier.unlocked && <Lock aria-hidden />}
+              {tier.unlocked.toLocaleString("en-GB")} / {tier.total.toLocaleString("en-GB")}
+            </span>
+            <span className={cabinet.track}>
+              <span style={{ width: tier.completion + "%" }} />
+            </span>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
     </section>
+  );
+}
+
+function TrophySpotlight({
+  achievements,
+  tier,
+  onCatalogue,
+}: {
+  achievements: AchievementView[];
+  tier: string;
+  onCatalogue: () => void;
+}) {
+  const ready = useClientReady();
+  const awards = tier === "all" ? achievements : achievements.filter((a) => a.tier === tier);
+  const [selected, setSelected] = useState(0);
+  const index = selected < awards.length ? selected : 0;
+  const award = awards[index];
+  const title = tier === "all" ? "" : tierLabels[tier as AchievementTier] + " ";
+  return (
+    <div className="space-y-2" data-trophy-spotlight>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="text-sm font-medium">
+          {title}Trophies{" "}
+          {award ? (
+            <span className="text-muted-foreground tabular-nums">
+              · {index + 1} of {awards.length}
+            </span>
+          ) : null}
+        </span>
+        {awards.length > 1 && (
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="icon"
+              className="size-11"
+              variant="outline"
+              disabled={!ready}
+              aria-label="Previous trophy"
+              onClick={() => setSelected((index + awards.length - 1) % awards.length)}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              className="size-11"
+              variant="outline"
+              disabled={!ready}
+              aria-label="Next trophy"
+              onClick={() => setSelected((index + 1) % awards.length)}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+        )}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {award ? (
+          <Dialog key={award.id}>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                disabled={!ready}
+                data-trophy-detail={award.id}
+                className="focus-aaa flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3 text-left hover:bg-muted"
+              >
+                <span className="min-w-0 space-y-1">
+                  <span className="block text-sm font-semibold [overflow-wrap:anywhere]">
+                    {award.displayName}
+                  </span>
+                  <span className="block text-xs leading-5 text-muted-foreground">
+                    {tierLabels[award.tier]} · {award.xpAwarded.toLocaleString("en-GB")} XP
+                    {award.unlockedAt ? " · " + formatUnlockDate(award.unlockedAt) : ""}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden className="size-4 shrink-0" />
+              </button>
+            </DialogTrigger>
+            <AchievementDetails achievement={award} />
+          </Dialog>
+        ) : (
+          <p className="text-sm leading-6 text-muted-foreground">
+            No {title.toLowerCase()}trophies earned yet. View the targets in the catalogue.
+          </p>
+        )}
+      </div>
+      <Button asChild variant="link" className="min-h-11 px-0">
+        <a href="#award-catalogue" onClick={onCatalogue}>
+          View {title || "all "}achievements <ChevronRight aria-hidden />
+        </a>
+      </Button>
+    </div>
   );
 }
 
@@ -1246,27 +1360,33 @@ export function AchievementCard({
           <AchievementCardBody achievement={achievement} />
         </button>
       </DialogTrigger>
-      <DialogContent className={achievement.source?.personalBest ? "sm:max-w-lg" : undefined}>
-        <DialogHeader className="pr-9">
-          <DialogTitle>{achievement.displayName}</DialogTitle>
-          <DialogDescription>{achievement.displayDescription}</DialogDescription>
-        </DialogHeader>
-        {achievement.unlocked && achievement.source?.personalBest ? (
-          <PersonalBestReveal pair={achievement.source.personalBest} award />
-        ) : (
-          <AchievementCardBody achievement={achievement} />
-        )}
-        <p className="text-sm">
-          Category: {categoryLabels[achievement.category] ?? achievement.category} ·{" "}
-          {achievement.unlocked
-            ? `Unlocked ${formatUnlockDate(achievement.unlockedAt)}`
-            : "Locked: target not yet reached"}
-        </p>
-        {achievement.unlocked ? (
-          <RecentUnlockEvidence achievement={achievement} source={achievement.source} />
-        ) : null}
-      </DialogContent>
+      <AchievementDetails achievement={achievement} />
     </Dialog>
+  );
+}
+
+function AchievementDetails({ achievement }: { achievement: AchievementView }) {
+  return (
+    <DialogContent className={achievement.source?.personalBest ? "sm:max-w-lg" : undefined}>
+      <DialogHeader className="pr-9">
+        <DialogTitle>{achievement.displayName}</DialogTitle>
+        <DialogDescription>{achievement.displayDescription}</DialogDescription>
+      </DialogHeader>
+      {achievement.unlocked && achievement.source?.personalBest ? (
+        <PersonalBestReveal pair={achievement.source.personalBest} award />
+      ) : (
+        <AchievementCardBody achievement={achievement} />
+      )}
+      <p className="text-sm">
+        Category: {categoryLabels[achievement.category] ?? achievement.category} ·{" "}
+        {achievement.unlocked
+          ? `Unlocked ${formatUnlockDate(achievement.unlockedAt)}`
+          : "Locked: target not yet reached"}
+      </p>
+      {achievement.unlocked ? (
+        <RecentUnlockEvidence achievement={achievement} source={achievement.source} />
+      ) : null}
+    </DialogContent>
   );
 }
 

@@ -1,0 +1,219 @@
+.book {
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.head,
+.facts,
+.switcher,
+.switcher div,
+.current,
+.map figcaption,
+.inspect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.head,
+.switcher,
+.map figcaption {
+  justify-content: space-between;
+}
+.head {
+  gap: 0 10px;
+  padding: 7px 16px;
+  background: #103f32;
+  color: #f3fff8;
+}
+.facts {
+  gap: 2px 12px;
+  font-size: 14px;
+}
+.facts strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.facts span {
+  color: #d7ebe1;
+}
+.current,
+.inspect {
+  min-height: 44px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.current {
+  color: #ffc670;
+}
+.current:hover,
+.inspect:hover {
+  text-decoration: underline;
+}
+.inspect {
+  justify-content: center;
+  color: var(--ios-link, var(--primary));
+  border-top: 1px solid var(--border);
+}
+.map {
+  position: relative;
+  background: #427959;
+  overflow: hidden;
+}
+.map svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3;
+  overflow: visible;
+  max-height: clamp(240px, 29vh, 355px);
+  background: linear-gradient(#477e54, #70a369 55%, #427959);
+}
+.map figcaption {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #e2f2e8;
+  padding: 0 16px;
+  min-height: 28px;
+  background: #204e3d;
+  gap: 0 5px;
+}
+.map a {
+  display: inline-flex;
+  align-items: center;
+}
+.map a:hover {
+  text-decoration: underline;
+}
+.missing {
+  padding: 18px;
+  background: var(--muted);
+  font-size: 14px;
+}
+.strip {
+  padding: 8px 14px 14px;
+}
+.switcher {
+  font-size: 14px;
+  gap: 4px;
+  margin-bottom: 6px;
+  min-height: 34px;
+}
+.switcher button {
+  min-width: 58px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--muted-foreground);
+  border-bottom: 2px solid var(--border);
+}
+.switcher button[aria-pressed="true"] {
+  border-color: var(--ios-link, var(--primary));
+  color: var(--ios-link, var(--primary));
+}
+.holes {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 5px;
+}
+.holes button {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  min-height: 60px;
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 550;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
+  cursor: pointer;
+}
+.holes button[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--ios-link, var(--primary));
+}
+.holes b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.holes [data-result="over"] {
+  border: 1.5px solid #ba6745;
+}
+.holes [data-result="under"] {
+  border: 1.5px solid var(--ios-link, var(--primary));
+  border-radius: 50%;
+}
+.holes button[aria-pressed="true"] {
+  background: #0d543e;
+  color: white;
+  border-color: transparent;
+}
+.holes button[aria-pressed="true"] [data-result="over"],
+.holes button[aria-pressed="true"] [data-result="under"] {
+  border-color: #fff;
+}
+.holes button[aria-current] b {
+  color: var(--ios-link, var(--primary));
+}
+.holes button[aria-current][aria-pressed="true"] b {
+  color: #ffcf7d;
+}
+.book button:focus-visible,
+.book a:focus-visible {
+  outline: 3px solid #db9326;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .holes button:hover {
+    border-color: var(--ios-link, var(--primary));
+  }
+}
+@container (max-width:465px) {
+  .holes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .holes button {
+    display: flex;
+    justify-content: space-evenly;
+    gap: 0;
+    min-height: 44px;
+    font-size: 11px;
+  }
+  .holes b {
+    font-size: 13px;
+    width: 22px;
+    height: 22px;
+  }
+  .strip {
+    padding: 4px 10px 10px;
+  }
+  .head {
+    padding: 5px 12px;
+  }
+  .facts {
+    gap: 1px 8px;
+    font-size: 13px;
+  }
+  .facts strong {
+    font-size: 18px;
+  }
+  .map figcaption {
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+@container (max-width:255px) {
+  .holes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

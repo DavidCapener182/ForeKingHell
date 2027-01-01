@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 
+import { DispersionMini } from "./dispersion-mini";
 import type { SessionTimelineItem } from "@/app/sessions/session-timeline";
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { ChevronRight, Flag, Activity } from "lucide-react";
@@ -174,6 +175,7 @@ export function SessionsCompanionHistory({
                         {session.evidenceConfidence.toLowerCase()} confidence
                       </span>
                     </div>
+                    <DispersionMini chart={session.landings} />
                     {session.clubsLabel !== session.title ? (
                       <p className="text-sm text-muted-foreground">{session.clubsLabel}</p>
                     ) : null}

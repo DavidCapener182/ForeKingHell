@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { ChevronDown, RotateCcw, Trophy } from "lucide-react";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { SwingComparison } from "@/components/app/swing-comparison";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +30,7 @@ export function PersonalBestReveal({
   unit?: DistanceUnitPreference;
   award?: boolean;
 }) {
+  const ready = useClientReady();
   const artwork = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState(0);
   const [comparing, setComparing] = useState(false);
@@ -121,6 +123,7 @@ export function PersonalBestReveal({
       <Button
         type="button"
         className="h-auto min-h-11 whitespace-normal"
+        disabled={!ready}
         aria-expanded={comparing}
         aria-controls={panel}
         onClick={() => setComparing(!comparing)}
@@ -142,6 +145,7 @@ export function PersonalBestReveal({
         <Button
           type="button"
           variant="ghost"
+          disabled={!ready}
           className="min-h-11 motion-reduce:hidden"
           onClick={() => {
             artwork.current?.scrollIntoView({ block: "nearest", behavior: "instant" });

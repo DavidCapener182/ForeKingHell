@@ -1,5 +1,11 @@
 import type { ShotPatternPoint } from "@/lib/shot-pattern-chart-data";
-import { distanceUnitLabel, yardsToDisplay, type DistanceUnitPreference } from "@/lib/units";
+import {
+  feetToDisplay,
+  formatStoredApexFeet,
+  distanceUnitLabel,
+  yardsToDisplay,
+  type DistanceUnitPreference,
+} from "@/lib/units";
 
 export type ComparisonSwing = Pick<
   ShotPatternPoint,
@@ -58,6 +64,7 @@ export function swingDifference(
   current: ComparisonSwing,
   reference: ComparisonSwing,
   unit: DistanceUnitPreference = "yards",
+  view: "flight" | "landing" = "landing",
 ) {
   const a = swingMeasures(current);
   const b = swingMeasures(reference);
@@ -72,7 +79,15 @@ export function swingDifference(
         : `${Math.abs(carry)} ${label} ${carry > 0 ? "more" : "less"} carry`,
     );
   }
-  if (a.side !== null && b.side !== null) {
+  if (view === "flight" && a.flight && b.flight) {
+    const height = a.flight.apex - b.flight.apex;
+    parts.push(
+      Math.abs(feetToDisplay(height, unit)) < 0.05
+        ? "Same apex"
+        : formatStoredApexFeet(Math.abs(height), unit) + (height > 0 ? " higher" : " lower"),
+    );
+  }
+  if (view === "landing" && a.side !== null && b.side !== null) {
     const miss = difference(Math.abs(a.side) - Math.abs(b.side));
     parts.push(
       miss === 0
