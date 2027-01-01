@@ -81,7 +81,7 @@
   inset-inline: 0;
   height: 3px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--primary) 32%, var(--card));
+  background: color-mix(in srgb, var(--ios-link, var(--primary)) 32%, var(--card));
 }
 .axis input {
   position: absolute;
@@ -100,19 +100,19 @@
   appearance: none;
   width: 26px;
   height: 26px;
-  background: var(--primary);
+  background: var(--ios-link, var(--primary));
   border: 4px solid var(--card);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px var(--ios-link, var(--primary));
 }
 .axis input::-moz-range-thumb {
   box-sizing: border-box;
   width: 26px;
   height: 26px;
-  background: var(--primary);
+  background: var(--ios-link, var(--primary));
   border: 4px solid var(--card);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px var(--ios-link, var(--primary));
 }
 .row {
   display: grid;
@@ -134,11 +134,11 @@
   padding-left: 0.5rem;
 }
 .row[data-in-range="true"] {
-  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+  background: color-mix(in srgb, var(--ios-link, var(--primary)) 5%, var(--card));
 }
 .row[data-closest="true"] {
-  background: color-mix(in srgb, var(--primary) 12%, var(--card));
-  box-shadow: inset 3px 0 var(--primary);
+  background: color-mix(in srgb, var(--ios-link, var(--primary)) 12%, var(--card));
+  box-shadow: inset 3px 0 var(--ios-link, var(--primary));
 }
 .track {
   position: relative;
@@ -154,7 +154,7 @@
   left: var(--position);
   width: 2px;
   transform: translateX(-50%);
-  background: var(--primary);
+  background: var(--ios-link, var(--primary));
   content: "";
 }
 .axis::after {
@@ -166,7 +166,7 @@
   position: absolute;
   top: 50%;
   border-radius: 1rem;
-  background: var(--primary);
+  background: var(--ios-link, var(--primary));
 }
 .band {
   min-width: 2px;
@@ -183,7 +183,7 @@
   height: 0.75rem;
   transform: translate(-50%, -50%);
   border: 2px solid var(--card);
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px var(--ios-link, var(--primary));
 }
 @container (min-width: 45rem) {
   .content {

@@ -56,7 +56,7 @@
 }
 .inspect {
   justify-content: center;
-  color: var(--primary);
+  color: var(--ios-link, var(--primary));
   border-top: 1px solid var(--border);
 }
 .map {
@@ -112,8 +112,8 @@
   border-bottom: 2px solid var(--border);
 }
 .switcher button[aria-pressed="true"] {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--ios-link, var(--primary));
+  color: var(--ios-link, var(--primary));
 }
 .holes {
   display: grid;
@@ -135,7 +135,7 @@
   cursor: pointer;
 }
 .holes button[aria-current] {
-  box-shadow: inset 0 0 0 1px var(--primary);
+  box-shadow: inset 0 0 0 1px var(--ios-link, var(--primary));
 }
 .holes b {
   display: grid;
@@ -149,7 +149,7 @@
   border: 1.5px solid #ba6745;
 }
 .holes [data-result="under"] {
-  border: 1.5px solid var(--primary);
+  border: 1.5px solid var(--ios-link, var(--primary));
   border-radius: 50%;
 }
 .holes button[aria-pressed="true"] {
@@ -162,7 +162,7 @@
   border-color: #fff;
 }
 .holes button[aria-current] b {
-  color: var(--primary);
+  color: var(--ios-link, var(--primary));
 }
 .holes button[aria-current][aria-pressed="true"] b {
   color: #ffcf7d;
@@ -174,7 +174,7 @@
 }
 @media (hover: hover) {
   .holes button:hover {
-    border-color: var(--primary);
+    border-color: var(--ios-link, var(--primary));
   }
 }
 @container (max-width:465px) {

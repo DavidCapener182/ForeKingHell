@@ -34,7 +34,7 @@
   width: 44px;
   height: 44px;
   cursor: pointer;
-  color: var(--primary);
+  color: var(--ios-link, var(--primary));
   border-radius: 50%;
 }
 .adjust button:hover {
@@ -48,7 +48,7 @@
   cursor: default;
 }
 .row {
-  --club: var(--primary);
+  --club: var(--ios-link, var(--primary));
   padding: 9px 0;
 }
 .row[data-second="true"] {
@@ -108,7 +108,7 @@
 .zoom p {
   font-size: 13px;
   font-weight: 580;
-  color: var(--primary);
+  color: var(--ios-link, var(--primary));
   padding: 6px 0;
 }
 @container (max-width:260px) {

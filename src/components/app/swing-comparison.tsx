@@ -135,7 +135,7 @@ export function SwingComparison({
         ? "flight"
         : mode;
   const delta = swingDifference(current, reference, unit, view);
-  const colors = ["var(--primary)", "var(--swing-gold)"];
+  const colors = ["var(--ios-link, var(--primary))", "var(--swing-gold)"];
   const sign = (value: number) => formatStoredYards(value, unit, 0);
   const mark = (i: number, x: number, y: number) =>
     i === 0 ? (
@@ -192,7 +192,7 @@ export function SwingComparison({
                 <text x="348" y="19" fontSize="13" textAnchor="end" fill="currentColor">
                   Dashed = {recordMetric ? "prior" : "pin"}
                 </text>
-                <g fill="var(--primary)">
+                <g fill="var(--ios-link, var(--primary))">
                   <path
                     opacity=".05"
                     d="M0 108Q42 82 85 104T187 109Q220 79 288 104T360 95V182H0Z"

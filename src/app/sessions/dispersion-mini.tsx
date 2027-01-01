@@ -30,7 +30,7 @@ export function DispersionMini({ chart }: { chart?: SessionLandingMap }) {
           x={66 - chart.band}
           width={2 * chart.band}
           height="76"
-          fill="var(--primary)"
+          fill="var(--ios-link, var(--primary))"
           opacity=".11"
         />
         <path
@@ -47,7 +47,11 @@ export function DispersionMini({ chart }: { chart?: SessionLandingMap }) {
             cx={6 + x * 4}
             cy={6 + y * 4}
             r={Math.min(4.6, 2.4 + Math.log2(count) * 0.52)}
-            fill={near ? "var(--primary)" : "var(--status-warning-foreground)"}
+            fill={
+              near
+                ? "var(--ios-link, var(--primary))"
+                : "var(--ios-warning, var(--status-warning-foreground))"
+            }
             stroke="var(--card)"
             strokeWidth=".8"
             opacity=".87"
