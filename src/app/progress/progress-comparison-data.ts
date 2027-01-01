@@ -102,7 +102,7 @@ export function comparisonDirection(previous: number, latest: number, measure: C
   const amount = Math.abs(delta).toLocaleString("en-GB", { maximumFractionDigits: 1 });
   return measure === "side"
     ? `${amount} yd ${delta < 0 ? "less" : "more"} average lateral miss`
-    : `${amount} yd ${delta > 0 ? "longer" : "shorter"} ${measure}; distance alone does not prove improvement`;
+    : `${amount} yd ${delta > 0 ? "longer" : "shorter"} ${measure}`;
 }
 
 /** Compare the last measured control session in each adjacent seven-day window.

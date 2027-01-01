@@ -107,7 +107,10 @@ export function ResultTrace({
             </Link>
           ))}
         </div>
-        <p className={styles.caption}>{caption}</p>
+        <p className={styles.caption}>
+          {points.length < entries.length && `Latest ${points.length} of ${entries.length} · `}
+          {caption}
+        </p>
       </div>
     </div>
   );
