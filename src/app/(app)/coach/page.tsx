@@ -99,7 +99,6 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
 
   return (
     <PageShell>
-      <CoachDrillAutoSync enabled={shouldSyncDrillAwards} />
       <DesktopCoachWorkspace
         accountId={userId}
         sourceRecords={
@@ -122,6 +121,7 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
         canUseDataChat={canUseDataChat}
         monthlyRemaining={dataChatEntitlement.monthlyRemaining}
       />
+      <CoachDrillAutoSync enabled={shouldSyncDrillAwards} />
       <DriverDevelopmentPanel compact />
     </PageShell>
   );

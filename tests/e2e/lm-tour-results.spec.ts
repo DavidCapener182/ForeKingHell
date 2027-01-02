@@ -29,7 +29,7 @@ test("Rank survives filtering and the shot minimum stays separate from the chall
     await expect(standing).toBeHidden();
     await db`insert into fkh_xp_ledger(user_id,amount,reason,dedupe_key) values (${viewer.user_id},4000,'test',${viewer.user_id})`;
     await practice.open("/leaderboard");
-    await expect(standing).toContainText("Up 1 from #2");
+    await expect(standing).toContainText("+1 · Up from #2");
     await practice.open("/leaderboard?period=monthly");
     await expect(standing).toContainText("#1");
     await expect(standing).not.toContainText("since opening");

@@ -21,8 +21,12 @@ export function VisitRank({ board, rank }: { board: string; rank: number }) {
   if (initial === null || initial === rank) return null;
   return (
     <span className="block text-xs font-medium">
-      {initial > rank ? "Up" : "Down"} {Math.abs(initial - rank)} from #{initial} since opening this
-      board in this tab
+      <strong className="tabular-nums">
+        {initial > rank ? "+" : "−"}
+        {Math.abs(initial - rank)}
+      </strong>
+      {" · "}
+      {initial > rank ? "Up" : "Down"} from #{initial} since opening this board in this tab
     </span>
   );
 }

@@ -59,7 +59,7 @@ describe("ordinary workbench card composition", () => {
 
   it("uses the shared table frame for the tournament event workbench", () => {
     const source = read("src/app/(app)/tournaments/page.tsx");
-    const block = slice(source, "function TournamentEventTable", "function TournamentMobileList");
+    const block = slice(source, "function TournamentEventTable", "function TournamentFixtures");
 
     expect(block).toContain("<DataTableFrame");
     expect(block).not.toMatch(nativePremiumCardShell);

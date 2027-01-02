@@ -1,4 +1,5 @@
 "use client";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { PracticeSequence } from "./practice-sequence";
 
 import Image from "next/image";
@@ -246,6 +247,7 @@ export function PracticePlannerClient({
   latestSessionReview,
   initialOptions,
 }: PracticePlannerClientProps) {
+  const ready = useClientReady();
   const saveContext = usePracticeSaveContext(goalId);
   const operation = useRef(false);
   const [options, setOptions] = useState<GeneratePracticePlanOptions>(() =>
@@ -647,7 +649,7 @@ export function PracticePlannerClient({
           <PracticeSequence
             blocks={plan.blocks}
             selectedId={selectedBlock?.id}
-            disabled={isPending}
+            disabled={!ready || isPending}
             onSelect={(index) => setSelectedBlockId(plan.blocks[index].id)}
             onEdit={() => setBlockSheetOpen(true)}
           />

@@ -65,11 +65,14 @@ describe("training and diagnostics lifecycle source contracts", () => {
   });
 
   it("uses lifecycle-eligible shots for weekly goal volume", () => {
-    const queryStart = goals.indexOf(
-      ".select({ sessions: countDistinct(sessions.id), shots: countDistinct(shots.id) })",
-    );
+    const queryStart = goals.indexOf("shots: countDistinct(shots.id)");
     expect(queryStart).toBeGreaterThanOrEqual(0);
-    const weeklyShotQuery = goals.slice(queryStart, goals.indexOf("const plan ="));
+    const end = goals.indexOf(".orderBy(desc(sessions.date))", queryStart);
+    expect(end).toBeGreaterThan(queryStart);
+    const weeklyShotQuery = goals.slice(queryStart, end);
+    expect(weeklyShotQuery).toContain(".groupBy(sessions.id,");
+    expect(weeklyShotQuery).toContain("now() - interval '7 days'");
+    expect(weeklyShotQuery).toContain("eq(shots.sessionId, sessions.id)");
     expect(weeklyShotQuery).toContain("shotEvidenceSqlPredicate()");
     expect(weeklyShotQuery).toContain("eq(shots.userId, userId)");
     expect(weeklyShotQuery).toContain("eq(sessions.userId, userId)");

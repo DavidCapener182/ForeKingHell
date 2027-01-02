@@ -1,4 +1,5 @@
 "use client";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { createCoachPracticeDraftAction } from "./practice-draft-action";
@@ -11,6 +12,7 @@ export function CoachPracticeDraftForm({
   fingerprint: string;
   creationId: string;
 }) {
+  const ready = useClientReady();
   const [state, action, pending] = useActionState(createCoachPracticeDraftAction, { error: null });
   return (
     <form action={action} className="grid min-w-0 gap-2">
@@ -19,7 +21,7 @@ export function CoachPracticeDraftForm({
       <input type="hidden" name="creationId" value={creationId} />
       <Button
         type="submit"
-        disabled={pending}
+        disabled={!ready || pending}
         className="min-h-11 w-full whitespace-normal sm:w-fit"
       >
         {pending ? "Saving coaching draft…" : "Save this drill as a practice draft"}

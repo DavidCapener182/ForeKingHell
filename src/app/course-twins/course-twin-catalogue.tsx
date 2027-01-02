@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientReady } from "@/hooks/use-client-ready";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -156,6 +157,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
 }
 
 function TwinCard({ twin, priority }: { twin: CourseTwinCatalogueItem; priority: boolean }) {
+  const ready = useClientReady();
   const [view, setView] = useState<"scene" | "course" | "hole">("scene");
   const layout = view !== "scene";
   const revisit = twin.revisit;
@@ -189,6 +191,7 @@ function TwinCard({ twin, priority }: { twin: CourseTwinCatalogueItem; priority:
           <button
             type="button"
             className={styles.mapLink}
+            disabled={!ready}
             onClick={() => setView(layout ? "scene" : "course")}
           >
             {layout ? <Cuboid aria-hidden /> : <Map aria-hidden />}
@@ -215,7 +218,11 @@ function TwinCard({ twin, priority }: { twin: CourseTwinCatalogueItem; priority:
               {revisit.number}
             </span>
             {twin.routing?.focus ? (
-              <button type="button" onClick={() => setView(hole ? "course" : "hole")}>
+              <button
+                disabled={!ready}
+                type="button"
+                onClick={() => setView(hole ? "course" : "hole")}
+              >
                 {hole ? "See all holes" : "Revisit hole " + revisit.number}
               </button>
             ) : (

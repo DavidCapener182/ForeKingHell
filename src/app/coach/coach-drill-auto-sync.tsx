@@ -2,13 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
 
 import { syncCoachDrillsAction } from "@/app/coach/actions";
 import { notifyAchievementUnlocks } from "@/components/achievement-notifications";
 
 export function CoachDrillAutoSync({ enabled }: { enabled: boolean }) {
-  const router = useRouter();
   const hasRun = useRef(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -30,12 +28,12 @@ export function CoachDrillAutoSync({ enabled }: { enabled: boolean }) {
         }
 
         setError(false);
-        router.refresh();
+        // The server action already revalidates Coach. A second refresh can interrupt a draft submission.
       } catch {
         setError(true);
       }
     });
-  }, [enabled, router, attempt]);
+  }, [enabled, attempt]);
 
   if (!enabled) return null;
   return (
