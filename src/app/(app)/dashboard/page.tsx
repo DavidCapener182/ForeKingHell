@@ -341,7 +341,12 @@ export default async function DashboardPage() {
           )}
         </section>
 
-        <section id="driver-speed" className={styles.panel} aria-label="Driver and speed evidence">
+        <section
+          id="driver-speed"
+          tabIndex={-1}
+          className={styles.panel}
+          aria-label="Driver and speed evidence"
+        >
           <DashboardSpeedDevelopmentCard development={speed.development} />
           <details className={styles.disclosure}>
             <summary>
@@ -351,12 +356,12 @@ export default async function DashboardPage() {
             <DriverDevelopmentPanel compact />
           </details>
         </section>
-        <section id="delivery" className={styles.panel}>
+        <section id="delivery" tabIndex={-1} className={styles.panel}>
           <h2>Club delivery</h2>
           <FacePathClubSelector pathTrend={data.pathTrend} />
         </section>
         <div className={styles.followUp}>
-          <section id="readiness" className={styles.panel}>
+          <section id="readiness" tabIndex={-1} className={styles.panel}>
             <h2>Round readiness</h2>
             <ul className="mt-3 divide-y">
               {[
@@ -406,7 +411,7 @@ export default async function DashboardPage() {
               </Link>
             </Button>
           </section>
-          <section id="current-work" className={styles.panel}>
+          <section id="current-work" tabIndex={-1} className={styles.panel}>
             <h2 className="mb-4">Current work</h2>
             <StatusTimeline
               className="[&_[data-timeline-kind]>a]:mr-0"

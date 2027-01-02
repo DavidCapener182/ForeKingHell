@@ -93,6 +93,9 @@ test("Dashboard section links and the compact menu reach the same destinations b
     await expect(more).toBeFocused();
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Club delivery" }).press("Enter");
+    // A hash can change before the menu finishes closing and restores focus.
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.locator("#delivery")).toBeFocused();
   } else {
     const link = nav.getByRole("link", { name: "Club delivery" });
     await link.focus();
@@ -102,4 +105,10 @@ test("Dashboard section links and the compact menu reach the same destinations b
   await expect(page.locator("#delivery h2").first()).toBeInViewport();
   await expect(nav.locator('a[href="#delivery"]')).toHaveAttribute("aria-current", "location");
   await fits(page.locator("#delivery"));
+  if ((await more.isVisible()) && (await page.evaluate(() => navigator.maxTouchPoints > 0))) {
+    await more.tap();
+    await page.getByRole("menuitem", { name: "Round readiness" }).tap();
+    await expect(page.locator("#readiness")).toBeFocused();
+    await expect(page.locator("#readiness h2")).toBeInViewport();
+  }
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function DashboardSections() {
+  const selection = useRef<HTMLElement | null>(null);
   const hash = useSyncExternalStore(
     subscribe,
     () => window.location.hash,
@@ -49,11 +50,25 @@ export function DashboardSections() {
         >
           More <ChevronDown size={16} aria-hidden />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent
+          align="end"
+          className="w-52"
+          onCloseAutoFocus={(event) => {
+            // Keep the native anchor scroll on selection. Escape still returns to More.
+            const destination = selection.current;
+            selection.current = null;
+            if (!destination?.isConnected) return;
+            event.preventDefault();
+            destination.focus({ preventScroll: true });
+          }}
+        >
           {more.map((section) => (
             <DropdownMenuItem
               key={section[0]}
               asChild
+              onSelect={() => {
+                selection.current = document.getElementById(section[0]);
+              }}
               className="min-h-11 px-3 aria-[current=location]:font-semibold"
             >
               {link(section)}
