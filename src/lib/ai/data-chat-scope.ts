@@ -13,6 +13,7 @@ const scopeKeywords: Record<DataChatScope, string[]> = {
   bag: ["bag", "club", "carry", "yardage", "gapping", "gap", "stock distance"],
   shots: [
     "shot",
+    "session",
     "dispersion",
     "offline",
     "launch",

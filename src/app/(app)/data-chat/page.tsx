@@ -2,6 +2,10 @@ import { LockedDataChatPanel } from "@/app/data-chat/locked-data-chat-panel";
 
 import { DataChatPanel } from "@/app/data-chat/data-chat-panel";
 import { PageShell } from "@/components/premium";
+import { formatCompanionClubType } from "@/lib/club-format";
+import { normalizeClubType } from "@/lib/club-type";
+import { sessionLabel } from "@/lib/ai/chat-session-focus";
+import { getChatSessionFocus } from "@/lib/ai/user-data-chat-context";
 import { getAiFeatureEntitlement } from "@/lib/ai/usage";
 import { planAllowsAiFeature } from "@/lib/ai/features";
 import { requireCurrentUserId } from "@/lib/current-user";
@@ -21,6 +25,7 @@ export default async function DataChatPage({ searchParams }: DataChatPageProps) 
   const entitlement = await getAiFeatureEntitlement(userId, "data_chat");
   const canUseDataChat = planAllowsAiFeature(entitlement.planKey, "data_chat");
 
+  const focus = canUseDataChat ? await getChatSessionFocus(userId) : [];
   return (
     <PageShell className="lg:py-4" contentClassName="lg:gap-0">
       <div className="min-w-0" data-workbench-scope="data-chat">
@@ -32,6 +37,15 @@ export default async function DataChatPage({ searchParams }: DataChatPageProps) 
               monthlyRemaining={entitlement.monthlyRemaining}
               questionId="data-chat-question"
               initialQuestion={initialPrompt}
+              sessionQuestions={focus.map((item) => item.question)}
+              sessionSummary={
+                focus[0] && {
+                  name: sessionLabel(focus[0].sessions[0]),
+                  club: formatCompanionClubType(normalizeClubType(focus[0].sessions[0].clubType)),
+                  count: focus[0].sessions.length,
+                  shots: focus[0].sessions.reduce((sum, item) => sum + item.count, 0),
+                }
+              }
             />
           ) : (
             <LockedDataChatPanel />

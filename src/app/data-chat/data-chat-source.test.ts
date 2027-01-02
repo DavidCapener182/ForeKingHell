@@ -24,11 +24,12 @@ describe("Data Chat analyst experience", () => {
       "What should I practise?",
       "Which club is least reliable?",
       "What changed recently?",
-      "Why did my scoring improve?",
+      "How has my scoring changed?",
       "Build a 30-minute practice session.",
     ]) {
       expect(panelSource).toContain(prompt);
     }
+    expect(panelSource).not.toContain("Why did my scoring improve?");
     expect(panelSource).toContain("<CommandItem");
     expect(panelSource).toContain("rounded-none border-t");
   });
