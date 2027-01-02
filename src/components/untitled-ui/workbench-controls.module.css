@@ -24,8 +24,26 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.chrome button {
+.chrome > :is(button, a) {
   min-height: 2.75rem;
+  box-shadow: none;
+}
+.chrome > button[aria-label="Open command palette"] {
+  container-type: inline-size;
+  min-width: 7.5rem;
+}
+.searchLabel {
+  white-space: nowrap;
+}
+@container (max-width: 16rem) {
+  .searchLabel span {
+    display: none;
+  }
+}
+@container (max-width: 10rem) {
+  .searchLabel + span {
+    display: none;
+  }
 }
 
 /* Give each table action a labelled touch target, even in embedded views. */

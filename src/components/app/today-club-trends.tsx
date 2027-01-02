@@ -2,7 +2,15 @@
 
 import styles from "./today-club-trends.module.css";
 import { sessionChartScale } from "./session-chart-scale";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  startTransition,
+  useOptimistic,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -53,6 +61,16 @@ function latestSeries(clubs: ClubTrend[], clubId: string) {
     .filter((c) => c.clubId === clubId)
     .sort((a, b) => (b.points.at(-1)?.timestamp ?? 0) - (a.points.at(-1)?.timestamp ?? 0))[0];
 }
+function SessionPlot({ single, children }: { single: boolean; children: ReactNode }) {
+  if (!single) return children;
+  return (
+    <details className={styles.single}>
+      <summary>View single-session chart</summary>
+      {children}
+    </details>
+  );
+}
+
 export function TodayClubTrends({
   clubs,
   accountId = "fixture",
@@ -85,6 +103,8 @@ export function TodayClubTrends({
   const saved = parseProgressPreferences(rawSaved);
   const selection = resolveProgressSelection(clubs, new URLSearchParams(query.toString()), saved);
   const { club, metric: metricKey, sessionId, window: windowSize, rolling, evidence } = selection;
+  // Reflect a click while Next applies the history entry. The URL still owns Back and Forward.
+  const [rollingChecked, setRollingChecked] = useOptimistic(rolling);
   const [inspected, setInspected] = useState<string | null>(null);
   const metric = trendMetrics.find((m) => m.key === metricKey)!;
   const physicalClubs = [
@@ -155,7 +175,11 @@ export function TodayClubTrends({
   ).slice(-windowSize);
   const nonMissing = values.filter((v): v is number => v !== null);
   const chartRef = useRef<HTMLDivElement>(null);
-  const gradientId = useId();
+  const singleSession = points.length === 1;
+  const sameDay =
+    points.length > 1 && points[0].date.split(",")[0] === points.at(-1)?.date.split(",")[0];
+  const showRolling =
+    rolling && rollingValues.some((reading, i) => reading !== null && rollingValues[i - 1] != null);
   const [chartSize, setChartSize] = useState({ width: 760, height: 288 });
   const hasReadings = nonMissing.length > 0;
   useEffect(() => {
@@ -167,12 +191,12 @@ export function TodayClubTrends({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [club?.id, selection.unavailable, hasReadings]);
+  }, [club?.id, selection.unavailable, hasReadings, singleSession]);
   const [fit, setFit] = useState(false);
   const zoomed = fit && nonMissing.length > 1;
   const { min, max } = sessionChartScale(
     nonMissing,
-    rolling ? rollingValues : [],
+    showRolling ? rollingValues : [],
     metric.digits,
     zoomed,
   );
@@ -191,25 +215,6 @@ export function TodayClubTrends({
         v === null ? "" : `${i > 0 && numbers[i - 1] !== null ? "L" : "M"} ${x(i)} ${y(v)}`,
       )
       .join(" ");
-  const areaPath = values
-    .reduce<{ paths: string[]; segment: number[] }>(
-      (result, value, i) => {
-        if (value !== null) result.segment.push(i);
-        if ((value === null || i === values.length - 1) && result.segment.length) {
-          const indices = result.segment;
-          if (indices.length > 1)
-            result.paths.push(
-              `M ${x(indices[0])} ${bottom} ` +
-                indices.map((index) => `L ${x(index)} ${y(values[index]!)}`).join(" ") +
-                ` L ${x(indices.at(-1)!)} ${bottom} Z`,
-            );
-          result.segment = [];
-        }
-        return result;
-      },
-      { paths: [], segment: [] },
-    )
-    .paths.join(" ");
   const focused = points.find((p) => p.sessionId === inspected) ?? comparison?.current;
   const focusedIndex = points.findIndex((p) => p.sessionId === focused?.sessionId);
   const bagClubs =
@@ -239,47 +244,28 @@ export function TodayClubTrends({
       data-club-progress
       data-progress-mode={mode}
       data-empty={noClubs || undefined}
-      className={`${styles.trends} grid w-full scroll-mt-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6`}
+      className={`${styles.trends} grid w-full scroll-mt-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border border-border bg-card`}
       aria-label="Shared club progress"
     >
-      <div className="grid min-w-0 items-center gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
+      <div className={styles.header}>
         <div aria-live="polite" data-progress-answer className={styles.answer}>
-          <p className={`${styles.scope} font-semibold uppercase tracking-wider`}>
+          <p className={styles.scope}>
             {mode === "today"
               ? noClubs
                 ? "Practice"
                 : "Selected practice upload"
               : "Recent practice sessions"}
           </p>
-          <h2 className={`${styles.question} mt-1 text-xl font-semibold`}>Club trends</h2>
-          {club && comparison && !selection.unavailable && comparison.a.value !== null && (
-            <div className={styles.headline}>
-              <span>
-                {club.label} · {metric.label}
-              </span>
-              <strong>{formatTrendValue(comparison.a.value, metricKey)}</strong>
-              {comparison.delta !== null && (
-                <span className={styles.difference}>
-                  {comparison.delta > 0 ? "+" : comparison.delta < 0 ? "−" : ""}
-                  {formatTrendValue(Math.abs(comparison.delta), metricKey)} vs previous
-                </span>
-              )}
-            </div>
-          )}
-          <p className={`${styles.conclusion} mt-2 text-sm font-medium`}>{answer}</p>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight">Club trends</h2>
+          <p className="mt-1 text-sm font-medium">{answer}</p>
           {club && sessionId && !selection.unavailable && (
-            <p className={`${styles.tradeoffs} mt-1 text-sm`}>
+            <p className="mt-1 text-sm text-muted-foreground">
               {sessionTradeoffs(club, sessionId)}
-            </p>
-          )}
-          {!noClubs && (
-            <p className={`${styles.context} mt-1`}>
-              Compare the same club across sessions. Read small samples alongside the shot counts.
             </p>
           )}
         </div>
         {physicalClubs.length > 0 && (
-          <div className="grid min-w-0 gap-1.5 sm:max-w-lg">
+          <div className="grid min-w-0 gap-1.5">
             <label htmlFor="progress-club-picker" className="text-sm font-semibold">
               Club to compare
             </label>
@@ -292,10 +278,10 @@ export function TodayClubTrends({
             >
               <SelectTrigger
                 id="progress-club-picker"
-                className="h-auto min-h-11 w-full whitespace-normal text-left"
+                className="h-auto! min-h-11 w-full min-w-0 whitespace-normal text-left [&>[data-slot=select-value]]:min-w-0"
               >
                 <SelectValue placeholder="Choose a club">
-                  <span className="whitespace-normal break-words">{club?.label}</span>
+                  <span className="min-w-0 wrap-anywhere whitespace-normal">{club?.label}</span>
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="max-w-[calc(100vw-2rem)]">
@@ -309,7 +295,7 @@ export function TodayClubTrends({
                           <SelectItem
                             key={item.clubId}
                             value={item.clubId}
-                            className="min-h-11 whitespace-normal"
+                            className="min-h-11 wrap-anywhere whitespace-normal"
                           >
                             {item.label}
                           </SelectItem>
@@ -345,13 +331,9 @@ export function TodayClubTrends({
           role="region"
           aria-label="Progress metric choices"
           data-progress-rail
-          tabIndex={0}
-          className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+          className="min-w-0"
         >
-          <TabsList
-            aria-label="Progress metric"
-            className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8"
-          >
+          <TabsList aria-label="Progress metric" className="grid h-auto! w-full grid-cols-2 gap-1">
             {trendMetrics.map((m) => (
               <TabsTrigger key={m.key} value={m.key} className="min-h-11 whitespace-normal">
                 {m.label}
@@ -360,10 +342,8 @@ export function TodayClubTrends({
           </TabsList>
         </div>
         <TabsContent value={metricKey} className="contents">
-          <details className="rounded-lg border px-3" open={selection.unavailable || undefined}>
-            <summary className="cursor-pointer py-3 text-sm font-semibold">
-              Change comparison session or data source
-            </summary>
+          <details open={selection.unavailable || undefined}>
+            <summary>Change comparison session or data source</summary>
             <div className="grid min-w-0 gap-3 pb-3 md:grid-cols-2">
               {club && (
                 <label className="grid min-w-0 gap-1 text-sm">
@@ -424,15 +404,18 @@ export function TodayClubTrends({
             </div>
             {club && !selection.unavailable && (
               <p className="mb-3 text-xs text-muted-foreground">
-                {metric.description} · {provenance(club)}
+                Compare the same club across sessions. Read small samples alongside the shot counts.{" "}
+                {provenance(club)}
                 {metric.clubEvidence ? ` · ${evidence} club data` : ""}. Provider does not establish
                 unchanged device identity.
               </p>
             )}
           </details>
-          {club?.playContext === "unknown" && !selection.unavailable && (
-            <p className="text-xs text-muted-foreground">
-              Practice context is unrecorded. Comparability is limited.
+          {club && !selection.unavailable && (
+            <p className="text-sm text-muted-foreground">
+              {metric.description}
+              {club.playContext === "unknown" &&
+                " · Practice context is unrecorded. Comparability is limited."}
             </p>
           )}
           {comparison && !selection.unavailable ? (
@@ -440,7 +423,7 @@ export function TodayClubTrends({
               <dl
                 key={club?.clubId + metricKey + sessionId}
                 data-progress-cards
-                className="grid min-w-0 gap-3 sm:grid-cols-3"
+                className={styles.comparison}
               >
                 {(
                   [
@@ -448,26 +431,26 @@ export function TodayClubTrends({
                     ["Previous", comparison.b, comparison.previous],
                   ] as const
                 ).map(([title, reading, point]) => (
-                  <div key={title} className="min-w-0 rounded-xl border bg-muted/25 p-4">
+                  <div key={title}>
                     <dt className="text-sm text-muted-foreground">{title}</dt>
-                    <dd className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
+                    <dd data-missing={reading.value === null || undefined}>
                       {formatTrendValue(reading.value, metricKey)}
                     </dd>
-                    <dd className="mt-1 text-xs">
-                      {reading.count} readings ·{" "}
+                    <dd>
+                      {reading.count} {reading.count === 1 ? "reading" : "readings"} ·{" "}
                       {point?.date ??
                         (history === "complete" ? "No baseline session" : "History unavailable")}
                     </dd>
                   </div>
                 ))}
-                <div className="min-w-0 rounded-xl border p-3">
+                <div>
                   <dt className="text-sm text-muted-foreground">Change</dt>
-                  <dd className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
+                  <dd data-missing={comparison.delta === null || undefined}>
                     {comparison.delta === null
                       ? "Unavailable"
                       : `${comparison.delta >= 0 ? "+" : "−"}${formatTrendValue(Math.abs(comparison.delta), metricKey)}`}
                   </dd>
-                  <dd className="mt-1 text-sm">{comparison.text}</dd>
+                  <dd>{comparison.text}</dd>
                 </div>
               </dl>
               {comparison.sampleContext && (
@@ -483,7 +466,7 @@ export function TodayClubTrends({
           )}
           {club && !selection.unavailable && (
             <>
-              <div className="flex flex-wrap items-center gap-2" aria-label="History controls">
+              <div role="group" className={styles.controls} aria-label="History controls">
                 {[5, 10, 20].map((n) => (
                   <Button
                     key={n}
@@ -495,11 +478,17 @@ export function TodayClubTrends({
                     Last {n}
                   </Button>
                 ))}
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:ml-2">
                   <input
                     type="checkbox"
-                    checked={rolling}
-                    onChange={(e) => update({ cpRolling: e.target.checked ? "1" : "0" })}
+                    checked={rollingChecked}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      startTransition(() => {
+                        setRollingChecked(checked);
+                        update({ cpRolling: checked ? "1" : "0" });
+                      });
+                    }}
                     className="size-5"
                   />
                   3-session rolling average
@@ -524,201 +513,213 @@ export function TodayClubTrends({
                     : " · fewer sessions in the available history"
                   : ""}
                 . {history === "bounded" ? "Earlier uploads may fall outside this history." : ""}{" "}
-                Europe/London · {zoomed ? "zoomed to readings" : "vertical axis includes zero"} (
-                {metric.unit || "ratio"}). Missing readings leave breaks.
+                Times in Europe/London.
+                {nonMissing.length > 0 &&
+                  !singleSession &&
+                  (zoomed ? " Axis fitted to readings." : " Axis includes zero.")}
+                {nonMissing.length > 0 &&
+                  nonMissing.length < points.length &&
+                  " Missing readings leave breaks."}
+                {rolling &&
+                  !showRolling &&
+                  " A rolling line needs consecutive three-session averages."}
               </p>
               {nonMissing.length ? (
-                <div className="overflow-hidden rounded-xl border border-border bg-background">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {metric.label} over {points.length} sessions
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        One point per session · {metric.unit || "ratio"}
-                      </p>
-                    </div>
-                    {focused && (
-                      <div className="text-right">
-                        <p className="text-sm font-semibold tabular-nums text-primary">
-                          {formatTrendValue(
-                            metricReading(focused, metricKey, evidence).value,
-                            metricKey,
-                          )}
+                <SessionPlot single={singleSession}>
+                  <div className={styles.plot}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                      <div>
+                        <p className="text-sm font-semibold">
+                          {metric.label} · {points.length} {singleSession ? "session" : "sessions"}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {focused.date.split(",")[0]}
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          One point per session · {metric.unit || "ratio"}
                         </p>
                       </div>
-                    )}
-                  </div>
-                  <div ref={chartRef} className="h-72 w-full min-w-0 sm:h-80" data-session-chart>
-                    <svg
-                      viewBox={`0 0 ${chartSize.width} ${chartSize.height}`}
-                      className="block h-full w-full"
-                      role="img"
-                      aria-label={`${club.label} ${metric.label} session graph, ${metric.unit || "ratio"}; use the inspection buttons for exact values`}
-                    >
-                      <defs>
-                        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.12" />
-                          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.01" />
-                        </linearGradient>
-                      </defs>
-                      {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
-                        <g key={ratio}>
+                      {focused && (
+                        <div className="text-right">
+                          <p className="text-sm font-semibold tabular-nums text-primary">
+                            {formatTrendValue(
+                              metricReading(focused, metricKey, evidence).value,
+                              metricKey,
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{focused.date}</p>
+                        </div>
+                      )}
+                    </div>
+                    <div ref={chartRef} className="h-72 w-full min-w-0 sm:h-80" data-session-chart>
+                      <svg
+                        viewBox={`0 0 ${chartSize.width} ${chartSize.height}`}
+                        className="block h-full w-full"
+                        role="img"
+                        aria-label={`${club.label} ${metric.label} session graph, ${metric.unit || "ratio"}; use the inspection buttons for exact values`}
+                      >
+                        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+                          <g key={ratio}>
+                            <line
+                              x1={left}
+                              x2={right}
+                              y1={y(min + ratio * (max - min))}
+                              y2={y(min + ratio * (max - min))}
+                              stroke="var(--border)"
+                              strokeDasharray={ratio === 0 ? undefined : "3 5"}
+                            />
+                            <text
+                              x={left - 12}
+                              y={y(min + ratio * (max - min)) + 4}
+                              textAnchor="end"
+                              fill="var(--muted-foreground)"
+                              fontSize="11"
+                              className="tabular-nums"
+                            >
+                              {(min + ratio * (max - min)).toFixed(metric.digits)}
+                            </text>
+                          </g>
+                        ))}
+                        {focusedIndex >= 0 && values[focusedIndex] !== null && (
                           <line
-                            x1={left}
-                            x2={right}
-                            y1={y(min + ratio * (max - min))}
-                            y2={y(min + ratio * (max - min))}
-                            stroke="var(--border)"
-                            strokeDasharray={ratio === 0 ? undefined : "3 5"}
+                            x1={x(focusedIndex)}
+                            x2={x(focusedIndex)}
+                            y1={top}
+                            y2={bottom}
+                            stroke="var(--ios-link, var(--primary))"
+                            strokeOpacity="0.2"
+                            strokeDasharray="4 4"
                           />
-                          <text
-                            x={left - 12}
-                            y={y(min + ratio * (max - min)) + 4}
-                            textAnchor="end"
-                            fill="var(--muted-foreground)"
-                            fontSize="11"
-                            className="tabular-nums"
-                          >
-                            {(min + ratio * (max - min)).toFixed(metric.digits)}
-                          </text>
-                        </g>
-                      ))}
-                      {!zoomed && <path d={areaPath} fill={`url(#${gradientId})`} />}
-                      {focusedIndex >= 0 && values[focusedIndex] !== null && (
-                        <line
-                          x1={x(focusedIndex)}
-                          x2={x(focusedIndex)}
-                          y1={top}
-                          y2={bottom}
-                          stroke="var(--primary)"
-                          strokeOpacity="0.2"
-                          strokeDasharray="4 4"
-                        />
-                      )}
-                      <path
-                        key={club.clubId + metricKey + windowSize + String(zoomed)}
-                        data-session-path
-                        d={path(values)}
-                        fill="none"
-                        stroke="var(--primary)"
-                        strokeWidth="2.5"
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                      />
-                      {rolling && (
+                        )}
                         <path
-                          data-rolling-path
-                          d={path(rollingValues)}
+                          key={club.clubId + metricKey + windowSize + String(zoomed)}
+                          data-session-path
+                          d={path(values)}
                           fill="none"
-                          stroke="var(--muted-foreground)"
-                          strokeDasharray="6 4"
-                          strokeWidth="2"
+                          stroke="var(--ios-link, var(--primary))"
+                          strokeWidth="2.5"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
                         />
-                      )}
-                      {points.map(
-                        (p, i) =>
-                          values[i] !== null && (
-                            <g key={p.sessionId}>
-                              {p.sessionId === focused?.sessionId && (
+                        {showRolling && (
+                          <path
+                            data-rolling-path
+                            d={path(rollingValues)}
+                            fill="none"
+                            stroke="var(--muted-foreground)"
+                            strokeDasharray="6 4"
+                            strokeWidth="2"
+                          />
+                        )}
+                        {points.map(
+                          (p, i) =>
+                            values[i] !== null && (
+                              <g key={p.sessionId}>
+                                {p.sessionId === focused?.sessionId && (
+                                  <circle
+                                    cx={x(i)}
+                                    cy={y(values[i]!)}
+                                    r="12"
+                                    fill="var(--ios-link, var(--primary))"
+                                    fillOpacity="0.09"
+                                    pointerEvents="none"
+                                  />
+                                )}
+                                <circle
+                                  data-session-point={p.sessionId}
+                                  cx={x(i)}
+                                  cy={y(values[i]!)}
+                                  r={
+                                    p.sessionId === sessionId
+                                      ? 5
+                                      : p.sessionId === comparison?.previous?.sessionId
+                                        ? 5
+                                        : 3.5
+                                  }
+                                  fill={
+                                    p.sessionId === sessionId
+                                      ? "var(--ios-link, var(--primary))"
+                                      : "var(--card)"
+                                  }
+                                  stroke="var(--ios-link, var(--primary))"
+                                  strokeWidth={
+                                    p.sessionId === comparison?.previous?.sessionId ? 2.5 : 2
+                                  }
+                                  className="cursor-pointer"
+                                  onPointerEnter={() => setInspected(p.sessionId)}
+                                  onClick={() => setInspected(p.sessionId)}
+                                >
+                                  <title>{`${p.date}: ${formatTrendValue(values[i], metricKey)}`}</title>
+                                </circle>
                                 <circle
                                   cx={x(i)}
                                   cy={y(values[i]!)}
-                                  r="12"
-                                  fill="var(--primary)"
-                                  fillOpacity="0.09"
-                                  pointerEvents="none"
+                                  r={hitRadius}
+                                  fill="transparent"
+                                  className="cursor-pointer"
+                                  onPointerEnter={() => setInspected(p.sessionId)}
+                                  onClick={() => setInspected(p.sessionId)}
+                                  aria-hidden="true"
                                 />
-                              )}
-                              <circle
-                                data-session-point={p.sessionId}
-                                cx={x(i)}
-                                cy={y(values[i]!)}
-                                r={
-                                  p.sessionId === sessionId
-                                    ? 5
-                                    : p.sessionId === comparison?.previous?.sessionId
-                                      ? 5
-                                      : 3.5
-                                }
-                                fill={p.sessionId === sessionId ? "var(--primary)" : "var(--card)"}
-                                stroke="var(--primary)"
-                                strokeWidth={
-                                  p.sessionId === comparison?.previous?.sessionId ? 2.5 : 2
-                                }
-                                className="cursor-pointer"
-                                onPointerEnter={() => setInspected(p.sessionId)}
-                                onClick={() => setInspected(p.sessionId)}
-                              >
-                                <title>{`${p.date}: ${formatTrendValue(values[i], metricKey)}`}</title>
-                              </circle>
-                              <circle
-                                cx={x(i)}
-                                cy={y(values[i]!)}
-                                r={hitRadius}
-                                fill="transparent"
-                                className="cursor-pointer"
-                                onPointerEnter={() => setInspected(p.sessionId)}
-                                onClick={() => setInspected(p.sessionId)}
-                                aria-hidden="true"
-                              />
-                            </g>
-                          ),
-                      )}
-                      {points.map((p, i) => {
-                        const every = Math.max(
-                          1,
-                          Math.ceil((points.length - 1) / (chartSize.width < 600 ? 2 : 5)),
-                        );
-                        if (i !== points.length - 1 && i % every !== 0) return null;
-                        if (i !== points.length - 1 && i !== 0 && points.length - 1 - i < every / 2)
-                          return null;
-                        return (
-                          <text
-                            key={p.sessionId}
-                            x={x(i)}
-                            y={chartSize.height - 14}
-                            textAnchor={
-                              points.length === 1
-                                ? "middle"
-                                : i === 0
-                                  ? "start"
-                                  : i === points.length - 1
-                                    ? "end"
-                                    : "middle"
-                            }
-                            fill="var(--muted-foreground)"
-                            fontSize="11"
-                          >
-                            {new Date(p.timestamp).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              timeZone: "Europe/London",
-                            })}
-                          </text>
-                        );
-                      })}
-                    </svg>
+                              </g>
+                            ),
+                        )}
+                        {points.map((p, i) => {
+                          const every = Math.max(
+                            1,
+                            Math.ceil((points.length - 1) / (chartSize.width < 600 ? 2 : 5)),
+                          );
+                          if (i !== points.length - 1 && i % every !== 0) return null;
+                          if (
+                            i !== points.length - 1 &&
+                            i !== 0 &&
+                            points.length - 1 - i < every / 2
+                          )
+                            return null;
+                          return (
+                            <text
+                              key={p.sessionId}
+                              x={x(i)}
+                              y={chartSize.height - 14}
+                              textAnchor={
+                                points.length === 1
+                                  ? "middle"
+                                  : i === 0
+                                    ? "start"
+                                    : i === points.length - 1
+                                      ? "end"
+                                      : "middle"
+                              }
+                              fill="var(--muted-foreground)"
+                              fontSize="11"
+                            >
+                              {sameDay
+                                ? new Date(p.timestamp).toLocaleTimeString("en-GB", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    timeZone: "Europe/London",
+                                  })
+                                : new Date(p.timestamp).toLocaleDateString("en-GB", {
+                                    day: "numeric",
+                                    month: "short",
+                                    timeZone: "Europe/London",
+                                  })}
+                            </text>
+                          );
+                        })}
+                      </svg>
+                    </div>
+                    <p className="px-3 pb-3 text-xs text-muted-foreground">
+                      {comparison?.a.value != null && "Filled point marks the selected upload. "}
+                      {comparison?.b.value != null && "Thick ring marks the previous session. "}
+                      {showRolling &&
+                        "Dashed line shows the equal-session rolling average across three sessions."}
+                    </p>
                   </div>
-                </div>
+                </SessionPlot>
               ) : (
-                <p className="py-5 text-sm">
+                <p className="text-sm">
                   No {metric.label.toLowerCase()} readings in these sessions. Try another metric.
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
-                Filled point: selected comparison upload. Ring: immediate previous session.{" "}
-                {rolling
-                  ? "Dashed line: equal-session 3-session rolling average; a missing value leaves a gap."
-                  : ""}
-              </p>
-              <div
-                aria-label="Inspect session points"
-                className="flex min-w-0 gap-2 overflow-x-auto pb-2"
-              >
+              <div role="group" aria-label="Inspect session points" className={styles.points}>
                 {points.map((p, i) => (
                   <button
                     key={p.sessionId}
@@ -738,15 +739,14 @@ export function TodayClubTrends({
                 ))}
               </div>
               {focused && (
-                <div
-                  data-inspected-session
-                  aria-live="polite"
-                  className="rounded-lg border p-3 text-sm"
-                >
+                <div data-inspected-session aria-live="polite" className={styles.source}>
                   <p>
                     {focused.date} ·{" "}
                     {formatTrendValue(metricReading(focused, metricKey, evidence).value, metricKey)}{" "}
-                    · {metricReading(focused, metricKey, evidence).count} readings
+                    · {metricReading(focused, metricKey, evidence).count}{" "}
+                    {metricReading(focused, metricKey, evidence).count === 1
+                      ? "reading"
+                      : "readings"}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {provenance(club)}
@@ -763,11 +763,14 @@ export function TodayClubTrends({
                 </div>
               )}
               <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
-                  Session values and evidence method
-                </summary>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                <summary>Session values and evidence method</summary>
+                <div
+                  className="overflow-x-auto"
+                  role="region"
+                  aria-label="Session values"
+                  tabIndex={0}
+                >
+                  <table className={styles.evidence}>
                     <caption className="sr-only">
                       {club.label} {metric.label} session values
                     </caption>
@@ -832,15 +835,9 @@ export function TodayClubTrends({
               </details>
             </>
           )}
-          <details className="rounded-xl border px-4">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
-              Compare the whole bag · {metric.label}
-            </summary>
-            <div
-              role="group"
-              aria-label="Whole-bag changes"
-              className="grid min-w-0 gap-2 pb-3 sm:grid-cols-2 xl:grid-cols-3"
-            >
+          <details>
+            <summary>Compare the whole bag · {metric.label}</summary>
+            <div role="group" aria-label="Whole-bag changes" className={styles.wholeBag}>
               {bagClubs.map((c) => {
                 const id =
                   c.id === club?.id && sessionId

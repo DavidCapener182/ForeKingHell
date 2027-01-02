@@ -37,12 +37,16 @@ export default function ClubDeliveryChart({
   const delta = faceAngle !== null && clubPath !== null ? faceAngle - clubPath : null;
   return (
     <figure className="grid gap-2">
-      <div className="flex flex-wrap gap-2" aria-label="Chart view">
+      <div
+        role="group"
+        className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-0.5"
+        aria-label="Chart view"
+      >
         {["Delivery", "Observed carry"].map((name, i) => (
           <Button
             key={name}
-            size="sm"
-            variant={observed === Boolean(i) ? "default" : "outline"}
+            className="min-h-11 px-2.5 text-sm shadow-none"
+            variant={observed === Boolean(i) ? "default" : "ghost"}
             aria-pressed={observed === Boolean(i)}
             onClick={() => setObserved(Boolean(i))}
           >
@@ -50,7 +54,7 @@ export default function ClubDeliveryChart({
           </Button>
         ))}
       </div>
-      <div className="clubhouse-chart-plot rounded-xl border bg-muted/30 px-3 py-2">
+      <div className="rounded-xl bg-muted/50 px-2 py-2">
         <svg
           role="img"
           aria-label={
@@ -74,8 +78,8 @@ export default function ClubDeliveryChart({
             opacity=".85"
             strokeDasharray="2 3"
           />
-          <text x="150" y="16" textAnchor="middle" fill="currentColor" fontSize="11">
-            Target · 0°
+          <text x="150" y="16" textAnchor="middle" fill="currentColor" fontSize="12">
+            {observed ? "Target line" : "Target · 0°"}
           </text>
           {observed ? (
             landings.map((row, i) => (

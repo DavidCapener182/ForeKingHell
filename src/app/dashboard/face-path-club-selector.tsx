@@ -8,7 +8,6 @@ import ClubDeliveryChart, {
 import { deliverySummary, deliveryTendency, targetSide } from "@/lib/club-delivery";
 import { DeliveryAssessment } from "./delivery-assessment";
 import type { Handedness } from "@/lib/units";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { UntitledSelect, UntitledTextField } from "@/components/untitled-ui/form-controls";
@@ -47,12 +46,7 @@ export function FacePathClubSelector({
   const [search, setSearch] = useState("");
   if (!selected) {
     return (
-      <div
-        className={cn(
-          "rounded-lg border border-dashed border-border bg-muted/35 px-4 py-4 text-sm text-muted-foreground",
-          className,
-        )}
-      >
+      <div className={cn("mt-2 text-sm text-muted-foreground", className)}>
         Import club-path rows to build face-to-path reads.
       </div>
     );
@@ -61,45 +55,33 @@ export function FacePathClubSelector({
   const stats = deliverySummary(selected.delivery);
   const tendency = deliveryTendency(stats.face, stats.delta, hand);
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-lg border border-border bg-card px-3 shadow-sm",
-        compact ? "py-2.5" : "py-3",
-        className,
-      )}
-    >
+    <div className={cn("min-w-0 bg-card", compact ? "mt-2" : "mt-4", className)}>
       <div
         className={cn(
-          "grid items-start xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
-          compact ? "gap-2" : "gap-3",
+          "grid min-w-0 grid-cols-[minmax(0,1fr)] items-start xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
+          compact ? "gap-2" : "gap-4",
         )}
       >
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-normal text-primary">
-                Club delivery
-              </p>
+              <h3
+                className={cn("font-semibold text-foreground", compact ? "text-base" : "text-lg")}
+              >
+                {tendency.label}
+              </h3>
               <Badge variant="secondary">
                 {selected.clubId === pathTrend.clubId ? "Priority read" : "Club read"}
               </Badge>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p
-                className={cn(
-                  "font-bold tracking-normal text-foreground",
-                  compact ? "text-[20px] leading-6" : "text-[22px] leading-7",
-                )}
-              >
-                {tendency.label}
-              </p>
+            <div className="mt-1">
               <p className="text-sm leading-5 text-muted-foreground">
                 {selected.label} · {selected.delivery.length} shots · {selected.cohortLabel}
               </p>
             </div>
           </div>
 
-          <div className="grid items-end gap-2 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-end gap-3 sm:grid-cols-2">
             <div className="hidden lg:block">
               <UntitledSelect
                 label="Selected club"
@@ -117,7 +99,7 @@ export function FacePathClubSelector({
                 <SheetTrigger asChild>
                   <Button variant="outline" className="min-h-11 w-full justify-between">
                     {selected.label}
-                    <span>Change club</span>
+                    <span className="shrink-0 text-primary">Change club</span>
                   </Button>
                 </SheetTrigger>
                 <SheetContent
@@ -216,46 +198,44 @@ function DeliveryAngles({
   ];
   const extent = Math.max(5, ...readings.map(({ value }) => Math.ceil(Math.abs(value ?? 0))));
   return (
-    <Card className="gap-0 py-0 shadow-none">
-      <CardContent className="p-4">
-        <dl data-delivery-angles className="divide-y">
-          {readings.map(({ label, value, reference }) => (
-            <div
-              key={label}
-              className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(4rem,1fr)_4rem] items-center gap-3 py-3"
-            >
-              <dt className="min-w-0">
-                <span className="block font-semibold">{label}</span>
-                <span className="block text-xs leading-5 text-muted-foreground">{reference}</span>
-              </dt>
-              <dd className="relative h-2 rounded-sm bg-muted" aria-hidden="true">
-                <span className="absolute inset-y-[-3px] left-1/2 w-px bg-foreground/60" />
-                {value !== null && (
-                  <span
-                    key={value}
-                    className="absolute inset-y-0 rounded-sm bg-primary"
-                    style={{
-                      transformOrigin: value < 0 ? "right" : "left",
-                      left: `${50 + (Math.min(0, value) / extent) * 50}%`,
-                      width: `${(Math.abs(value) / extent) * 50}%`,
-                    }}
-                  />
-                )}
-              </dd>
-              <dd className="text-right text-lg font-semibold tabular-nums">
-                {value === null ? "—" : formatSignedDegrees(value).replace(" deg", "°")}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Centre line is 0°. Each scale runs from −{extent}° to +{extent}°. Averages use{" "}
-          {stats.deltas.length
-            ? stats.deltas.length + " paired face and path readings"
-            : "available path readings"}
-          .
-        </p>
-      </CardContent>
-    </Card>
+    <div className="min-w-0">
+      <dl data-delivery-angles className="divide-y">
+        {readings.map(({ label, value, reference }) => (
+          <div
+            key={label}
+            className="grid min-w-0 grid-cols-[minmax(6.5rem,1fr)_minmax(1.5rem,1fr)_4rem] items-center gap-2 py-3 sm:gap-3"
+          >
+            <dt className="min-w-0">
+              <span className="block font-semibold">{label}</span>
+              <span className="block text-xs leading-5 text-muted-foreground">{reference}</span>
+            </dt>
+            <dd className="relative h-2 rounded-sm bg-muted" aria-hidden="true">
+              <span className="absolute inset-y-[-3px] left-1/2 w-px bg-foreground/60" />
+              {value !== null && (
+                <span
+                  key={value}
+                  className="absolute inset-y-0 rounded-sm bg-[var(--ios-link,var(--primary))]"
+                  style={{
+                    transformOrigin: value < 0 ? "right" : "left",
+                    left: `${50 + (Math.min(0, value) / extent) * 50}%`,
+                    width: `${(Math.abs(value) / extent) * 50}%`,
+                  }}
+                />
+              )}
+            </dd>
+            <dd className="text-right text-lg font-semibold tabular-nums">
+              {value === null ? "—" : formatSignedDegrees(value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Centre line is 0°. Each scale runs from −{extent}° to +{extent}°. Averages use{" "}
+        {stats.deltas.length
+          ? stats.deltas.length + " paired face and path readings"
+          : "available path readings"}
+        .
+      </p>
+    </div>
   );
 }

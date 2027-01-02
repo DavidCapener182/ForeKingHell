@@ -80,9 +80,10 @@ test("progress preserves round resume and shot correction with refreshed evidenc
       await expect(page.locator("[data-progress-cards]")).toContainText("11 readings");
       await page
         .locator("[data-club-progress]")
-        .getByRole("button", { name: "Irons", exact: true })
+        .getByRole("combobox", { name: "Club to compare" })
         .click();
-      await expect(page.locator("[data-progress-cards]")).toContainText("1 readings");
+      await page.getByRole("option", { name: /7i/ }).click();
+      await expect(page.locator("[data-progress-cards]").getByText(/^1 reading ·/)).toBeVisible();
       await expect(page.locator("[data-progress-cards]")).toContainText("200.0 yd");
       await page.goto(`/shots?sessionId=${practice.id}`);
       await page

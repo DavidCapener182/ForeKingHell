@@ -4,9 +4,10 @@ import { DashboardSpotlight } from "@/app/dashboard/dashboard-spotlight";
 import { todayPlanAction } from "@/lib/mobile-today-briefing";
 import { getTodayRound } from "@/lib/today-round-data";
 import { TodayRoundView } from "../today/today-round-view";
-import type { ReactNode } from "react";
+import { DashboardSections } from "@/app/dashboard/dashboard-sections";
+import styles from "@/app/dashboard/dashboard.module.css";
 import { and, countDistinct, eq, or } from "drizzle-orm";
-import { ArrowRight, CalendarDays, Crosshair, Gauge, Target, Upload } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { getDb } from "@/db/client";
 import { courses, holes, teeSets } from "@/db/schema";
 import { DriverDevelopmentPanel } from "@/components/analysis/driver-development-panel";
@@ -14,8 +15,7 @@ import { FacePathClubSelector } from "@/app/dashboard/face-path-club-selector";
 import { AppEmptyState } from "@/components/app/app-empty-state";
 import { StatusTimeline, type StatusTimelineItem } from "@/components/app/status-timeline";
 import { Button } from "@/components/ui/button";
-import { PageHeader, PageShell, SectionHeader, StatusPill } from "@/components/premium";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader, PageShell, StatusPill } from "@/components/premium";
 import { getDashboardData } from "@/app/dashboard/dashboard-data";
 import {
   formatDate,
@@ -115,7 +115,7 @@ export default async function DashboardPage() {
       pin: "shots",
       label: "Saved shots",
       value: integerFormatter.format(data.stats.shotCount),
-      detail: `Across ${data.stats.sessionCount} sessions`,
+      detail: `Across ${integerFormatter.format(data.stats.sessionCount)} ${data.stats.sessionCount === 1 ? "session" : "sessions"}`,
       href: "/shots",
     },
     {
@@ -129,14 +129,21 @@ export default async function DashboardPage() {
       pin: "sessions",
       label: "Session history",
       value: integerFormatter.format(data.stats.sessionCount),
-      detail: latest ? `Latest ${formatDate(latest.date)}` : "No saved sessions",
+      detail: latest
+        ? `Latest · ${integerFormatter.format(latest.shotCount)} ${latest.shotCount === 1 ? "shot" : "shots"}`
+        : "No saved sessions",
       href: "/sessions",
     },
     {
       pin: "handicap",
       label: "Scoring handicap",
-      value: formatHandicapValue(data.stats.combinedHandicap.value),
-      detail: formatHandicapTrend(data.stats.combinedHandicap),
+      value:
+        data.stats.combinedHandicap.value == null
+          ? "—"
+          : formatHandicapValue(data.stats.combinedHandicap.value),
+      detail: data.stats.combinedHandicap.sampleSize
+        ? formatHandicapTrend(data.stats.combinedHandicap)
+        : "No eligible scores",
       href: "/handicap",
     },
   ].filter((metric) =>
@@ -157,8 +164,7 @@ export default async function DashboardPage() {
       id: latest.id,
       title: "Latest saved session",
       timestamp: formatDate(latest.date),
-      description: `${latest.shotCount} measured shots`,
-      status: "Saved session",
+      description: `${integerFormatter.format(latest.shotCount)} measured ${latest.shotCount === 1 ? "shot" : "shots"}`,
       kind: "import",
       href: `/sessions/${latest.id}`,
     });
@@ -175,18 +181,9 @@ export default async function DashboardPage() {
       kind: "round",
       href: `/rounds/${data.latestRound.id}`,
     });
-  const sections = [
-    ["bag-view", "3D bag"],
-    ["practice", "Practice"],
-    ["driver-speed", "Driver & speed"],
-    ["club-progress", "Club trends"],
-    ["delivery", "Club delivery"],
-    ["readiness", "Round readiness"],
-    ["current-work", "Current work"],
-  ];
   return (
     <PageShell>
-      <div className="grid min-w-0 gap-5" data-dashboard-ui>
+      <div className={styles.dashboard} data-dashboard-ui>
         <PageHeader
           title="Dashboard"
           description={
@@ -195,6 +192,33 @@ export default async function DashboardPage() {
               : "Your practice, bag and scoring history"
           }
         />
+        <DashboardSections />
+        {metrics.length > 0 && (
+          <dl data-pinned-stats className={styles.metrics}>
+            {metrics.map((metric) => (
+              <div key={metric.pin}>
+                <dt>
+                  <Link href={metric.href} className="focus-visible:outline-ring">
+                    {metric.label}
+                    <ArrowUpRight size={16} aria-hidden />
+                    <span className="sr-only">
+                      {" · "}
+                      {metric.pin === "clubs"
+                        ? "Open bag"
+                        : metric.pin === "sessions"
+                          ? "Browse sessions"
+                          : metric.pin === "handicap"
+                            ? "See scoring history"
+                            : "Browse shots"}
+                    </span>
+                  </Link>
+                </dt>
+                <dd>{metric.value}</dd>
+                <dd>{metric.detail}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <DashboardSpotlight
           round={Boolean(latestActivityRound)}
           label={
@@ -233,49 +257,8 @@ export default async function DashboardPage() {
           href={actionHref}
           action={actionLabel}
           clubs={data.carryLadder.slice(0, 5)}
+          units={data.bagUnits}
         />
-        <nav
-          aria-label="Dashboard sections"
-          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
-        >
-          {sections.map(([id, label]) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              className="inline-flex min-h-11 flex-auto items-center justify-center rounded-lg px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-ring"
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        {metrics.length > 0 && (
-          <dl
-            data-pinned-stats
-            className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]"
-          >
-            {metrics.map((metric) => (
-              <div key={metric.pin} className="min-w-0 rounded-2xl border bg-card px-5 pt-4 pb-1">
-                <dt className="text-sm text-muted-foreground">{metric.label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">{metric.value}</dd>
-                <dd className="text-sm leading-6 text-muted-foreground">{metric.detail}</dd>
-                <dd>
-                  <Link
-                    href={metric.href}
-                    className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-                  >
-                    {metric.pin === "clubs"
-                      ? "Open bag"
-                      : metric.pin === "sessions"
-                        ? "Browse sessions"
-                        : metric.pin === "handicap"
-                          ? "See scoring history"
-                          : "Browse shots"}
-                  </Link>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
         <InteractiveBag clubs={data.bagClubs} units={data.bagUnits} />
         <TodayClubTrendsPanel mode="dashboard" />
         {latestActivityRound ? <TodayRoundView round={latestActivityRound} /> : null}
@@ -287,165 +270,160 @@ export default async function DashboardPage() {
             </p>
           </div>
         ) : null}
-        <section
-          id="practice"
-          className="scroll-mt-24 rounded-xl border bg-card p-4 sm:p-5"
-          aria-label="Recommended practice"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="text-xl font-semibold">
-              {currentPlan?.title ??
-                (focus
-                  ? `${focus.clubName}: ${focus.issueLabel}`
-                  : "Build your first useful baseline")}
-            </h2>
-            <StatusPill tone={focus ? "green" : "slate"}>
-              {currentPlan
-                ? currentPlan.status.replaceAll("_", " ")
-                : focus
-                  ? `${focus.sampleSize} stock shots`
-                  : "No practice priority yet"}
-            </StatusPill>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {currentPlan
-              ? `${currentPlan.timeMinutes} minutes · ${currentPlan.focusClubs.join(", ") || "Full bag"}. Status: ${currentPlan.status.replaceAll("_", " ")}.`
-              : (focus?.reason ??
-                "Import a session, confirm the clubs and review its quality before choosing a measured target.")}
-          </p>
-          {focus && !currentPlan ? (
-            <p className="mt-2 text-sm leading-6">
-              {focus.drill} · Suggested time: 15 minutes. Import the result to compare the same
-              club’s evidence.
-            </p>
-          ) : null}
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button asChild className="min-h-11">
-              <Link href={hasEvidence ? (planAction?.href ?? practiceHref) : "/import"}>
-                {hasEvidence
-                  ? currentPlan
-                    ? (planAction?.label ?? "Open saved practice")
-                    : "Build focused practice"
-                  : "Import first session"}
-              </Link>
-            </Button>
-            {focus ? (
-              <Link
-                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-                href={`/bag/${focus.clubId}/analytics`}
-              >
-                Review supporting club evidence
-              </Link>
-            ) : null}
-          </div>
+        <section id="practice" aria-label="Recommended practice">
+          {!hasEvidence ? (
+            <AppEmptyState
+              className="gap-3 rounded-2xl border-border bg-card p-4 shadow-none sm:p-5"
+              title="Start with a session"
+              description="Upload a CSV or connect Rapsodo, confirm clubs and review data quality. Sharing remains optional."
+              primaryAction={
+                <Button asChild className="min-h-11">
+                  <Link href="/import">Import first session</Link>
+                </Button>
+              }
+              secondaryAction={
+                currentPlan ? (
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link href={practiceHref}>Open saved practice</Link>
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className={styles.panel}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h2>
+                  {currentPlan?.title ??
+                    (focus
+                      ? `${focus.clubName} · ${focus.issueLabel}`
+                      : "Build your first useful baseline")}
+                </h2>
+                <StatusPill tone={focus ? "green" : "slate"}>
+                  {currentPlan
+                    ? currentPlan.status.replaceAll("_", " ")
+                    : focus
+                      ? `${focus.sampleSize} stock shots`
+                      : "No practice priority yet"}
+                </StatusPill>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {currentPlan
+                  ? `${currentPlan.timeMinutes} minutes · ${currentPlan.focusClubs.join(", ") || "Full bag"}`
+                  : focus && !latestActivityRound
+                    ? focus.drill
+                    : (focus?.reason ??
+                      "Import a session, confirm the clubs and review its quality before choosing a measured target.")}
+              </p>
+              {focus && !currentPlan ? (
+                <p className="mt-2 text-sm leading-6">
+                  {latestActivityRound && `${focus.drill} `}Allow 15 minutes. Import the result to
+                  compare this club’s shots.
+                </p>
+              ) : null}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <Button asChild className="min-h-11">
+                  <Link href={planAction?.href ?? practiceHref}>
+                    {currentPlan
+                      ? (planAction?.label ?? "Open saved practice")
+                      : "Build focused practice"}
+                  </Link>
+                </Button>
+                {focus ? (
+                  <Link
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+                    href={`/bag/${focus.clubId}/analytics`}
+                  >
+                    Review supporting club evidence
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          )}
         </section>
 
         <section
           id="driver-speed"
-          className="grid scroll-mt-24 gap-3"
+          tabIndex={-1}
+          className={styles.panel}
           aria-label="Driver and speed evidence"
         >
           <DashboardSpeedDevelopmentCard development={speed.development} />
-          <details className="rounded-xl border p-4">
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+          <details className={styles.disclosure}>
+            <summary>
               Latest Driver session and confidence
+              <ChevronDown size={16} aria-hidden />
             </summary>
             <DriverDevelopmentPanel compact />
           </details>
         </section>
-        <section id="delivery" className="grid scroll-mt-24 gap-3">
-          <SectionHeader
-            title="Club delivery"
-            description="Select a club to update its delivery visual, measured sample and diagnosis together."
-          />
+        <section id="delivery" tabIndex={-1} className={styles.panel}>
+          <h2>Club delivery</h2>
           <FacePathClubSelector pathTrend={data.pathTrend} />
         </section>
-        <section id="readiness" className="scroll-mt-24 rounded-xl border bg-card p-4 sm:p-5">
-          <h2 className="text-xl font-semibold">Round readiness</h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Check the actual evidence before preparing your next round.
-          </p>
-          <ul className="mt-3 divide-y">
-            {[
-              {
-                label: "Mapped course and tees",
-                value: course
-                  ? `${course.name} · ${course.holes} mapped holes · ${course.tees} tee sets`
-                  : "No accessible course with mapped holes and tees",
-                href: course ? `/play?courseId=${course.id}` : "/courses",
-                action: course ? "Choose course and tees" : "Find or map a course",
-              },
-              {
-                label: "Trusted bag",
-                value: `${trustedCount} / ${data.bagSummary.mappedClubCount} mapped clubs have trusted stock evidence`,
-                href: "/bag",
-                action: trustedCount ? "Review bag gaps" : "Build stock distances",
-              },
-              {
-                label: "Recent evidence",
-                value: latest
-                  ? `${formatDate(latest.date)} · ${latest.shotCount} shots`
-                  : "No saved session yet",
-                href: latest ? `/sessions/${latest.id}` : "/import",
-                action: latest ? "Review latest session" : "Import a session",
-              },
-            ].map((item) => (
-              <li
-                key={item.label}
-                className="flex flex-wrap items-center justify-between gap-2 py-3"
-              >
-                <div className="min-w-0 flex-1 basis-60">
-                  <h3 className="font-medium">{item.label}</h3>
-                  <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">
-                    {item.value}
-                  </p>
-                </div>
-                <Link
-                  href={item.href}
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-                >
-                  {item.action}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Button asChild className="mt-3 min-h-11">
-            <Link href={course ? `/play?courseId=${course.id}` : "/play"}>
-              Prepare a round
-              <ArrowRight aria-hidden className="size-4" />
-            </Link>
-          </Button>
-        </section>
-        <section id="current-work" className="scroll-mt-24 rounded-xl border bg-card p-4 sm:p-5">
-          <h2 className="mb-4 text-xl font-semibold">Current work</h2>
-          <StatusTimeline
-            items={work}
-            empty={
-              <AppEmptyState
-                icon={<CalendarDays className="size-5" />}
-                title="No saved work yet"
-                description="Import your first session to begin a private evidence history."
-                primaryAction={
-                  <Button asChild>
-                    <Link href="/import">Import a session</Link>
-                  </Button>
-                }
-              />
-            }
-          />
-        </section>
-        {!hasEvidence ? (
-          <AppEmptyState
-            icon={<Upload className="size-5" />}
-            title="Start with a session"
-            description="Upload a CSV or connect Rapsodo, confirm clubs and review data quality. Sharing remains optional."
-            primaryAction={
-              <Button asChild>
-                <Link href="/import">Import first session</Link>
-              </Button>
-            }
-          />
-        ) : null}
+        <div className={styles.followUp}>
+          <section id="readiness" tabIndex={-1} className={styles.panel}>
+            <h2>Round readiness</h2>
+            <ul className="mt-3 divide-y">
+              {[
+                {
+                  label: "Mapped course and tees",
+                  value: course
+                    ? `${course.name} · ${course.holes} mapped ${course.holes === 1 ? "hole" : "holes"} · ${course.tees} tee ${course.tees === 1 ? "set" : "sets"}`
+                    : "No accessible course with mapped holes and tees",
+                  href: course ? `/play?courseId=${course.id}` : "/courses",
+                  action: course ? "Choose course and tees" : "Find or map a course",
+                },
+                {
+                  label: "Trusted bag",
+                  value: `${trustedCount} / ${data.bagSummary.mappedClubCount} mapped clubs have trusted stock evidence`,
+                  href: "/bag",
+                  action: trustedCount ? "Review bag gaps" : "Build stock distances",
+                },
+                {
+                  label: "Recent evidence",
+                  value: latest
+                    ? `${formatDate(latest.date)} · ${latest.shotCount} shots`
+                    : "No saved session yet",
+                  href: latest ? `/sessions/${latest.id}` : "/import",
+                  action: latest ? "Review latest session" : "Import a session",
+                },
+              ].map((item) => (
+                <li key={item.label} className={styles.readinessRow}>
+                  <div className="min-w-0">
+                    <h3 className="font-medium">{item.label}</h3>
+                    <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">
+                      {item.value}
+                    </p>
+                  </div>
+                  <Link
+                    href={item.href}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+                  >
+                    {item.action}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Button asChild className="mt-3 min-h-11">
+              <Link href={course ? `/play?courseId=${course.id}` : "/play"}>
+                Prepare a round
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            </Button>
+          </section>
+          <section id="current-work" tabIndex={-1} className={styles.panel}>
+            <h2 className="mb-4">Current work</h2>
+            <StatusTimeline
+              className="[&_[data-timeline-kind]>a]:mr-0"
+              items={work}
+              empty={
+                <p className="text-sm text-muted-foreground">
+                  No saved work yet. Your sessions, plans and rounds will appear here.
+                </p>
+              }
+            />
+          </section>
+        </div>
       </div>
     </PageShell>
   );
@@ -469,51 +447,52 @@ function DashboardSpeedDevelopmentCard({ development }: { development: SpeedDeve
     : null;
 
   return (
-    <Card className="overflow-hidden" data-dashboard-speed-development>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 border-b bg-muted/20 px-4 py-4">
-        <div className="min-w-0">
+    <div data-dashboard-speed-development>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-xl">{development.project.label}</CardTitle>
+            <h2>{development.project.label}</h2>
             <StatusPill tone={development.readiness.tone}>{development.readiness.label}</StatusPill>
           </div>
-          <CardDescription className="mt-1 max-w-4xl leading-6">
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
             {development.project.coachMessage}
-          </CardDescription>
+          </p>
         </div>
-        <Button asChild size="sm" variant="outline" className="shrink-0">
+        <Button asChild variant="outline" className="min-h-11 shadow-none">
           <Link href="/speed" prefetch={false}>
             Open Speed Centre
             <ArrowRight className="size-4" />
           </Link>
         </Button>
-      </CardHeader>
-      <CardContent className="grid gap-4 px-4 py-4">
-        <dl className="grid divide-y rounded-lg border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+      </header>
+      <div className="mt-4">
+        <dl className={styles.readouts}>
           {development.funnel.map((stage) => (
-            <div key={stage.key} className="min-w-0 p-3">
+            <div key={stage.key}>
               <dt className="text-sm text-muted-foreground">{stage.label}</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
+              <dd data-missing={stage.valueMph === null || undefined}>
                 {stage.valueMph === null
                   ? "Unmeasured"
                   : `${numberFormatter.format(stage.valueMph)} mph`}
               </dd>
               <dd className="mt-1 text-xs leading-5 text-muted-foreground">
-                {stage.sampleSize} readings · {stage.source}
+                {stage.sampleSize} {stage.sampleSize === 1 ? "reading" : "readings"} ·{" "}
+                {stage.source}
               </dd>
             </div>
           ))}
         </dl>
-        <p className="text-xs leading-5 text-muted-foreground">
+        <p className="my-3 text-xs leading-5 text-muted-foreground">
           No-ball ceiling, transfer, playing speed and course evidence remain separate. Summary as
           of {formatDate(new Date(development.generatedAtIso))}.
         </p>
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+        <details className={styles.disclosure}>
+          <summary>
             Targets and training readiness
+            <ChevronDown size={16} aria-hidden />
           </summary>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className={styles.readouts}>
             <SpeedDevelopmentReadout
-              icon={<Target className="size-4" aria-hidden />}
               label="Project carry"
               value={
                 currentCarry === null
@@ -529,7 +508,6 @@ function DashboardSpeedDevelopmentCard({ development }: { development: SpeedDeve
               }
             />
             <SpeedDevelopmentReadout
-              icon={<Gauge className="size-4" aria-hidden />}
               label="Next physical target"
               value={
                 nextLevel !== null
@@ -547,7 +525,6 @@ function DashboardSpeedDevelopmentCard({ development }: { development: SpeedDeve
               }
             />
             <SpeedDevelopmentReadout
-              icon={<Crosshair className="size-4" aria-hidden />}
               label="Next performance target"
               value={ballSpeedIngredient?.target ?? nextIngredient?.target ?? "Maintain gains"}
               detail={
@@ -559,7 +536,6 @@ function DashboardSpeedDevelopmentCard({ development }: { development: SpeedDeve
               }
             />
             <SpeedDevelopmentReadout
-              icon={<Gauge className="size-4" aria-hidden />}
               label="Speed readiness"
               value={`${development.readiness.score}/100`}
               detail={`${development.readiness.recommendation}${
@@ -568,32 +544,27 @@ function DashboardSpeedDevelopmentCard({ development }: { development: SpeedDeve
                   : ""
               }`}
             />
-          </div>
+          </dl>
         </details>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
 function SpeedDevelopmentReadout({
-  icon,
   label,
   value,
   detail,
 }: {
-  icon: ReactNode;
   label: string;
   value: string;
   detail: string;
 }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-        {icon}
-        <span>{label}</span>
-      </div>
-      <p className="mt-2 text-xl font-semibold tracking-tight text-foreground">{value}</p>
-      <p className="mt-1 text-sm leading-5 text-muted-foreground">{detail}</p>
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      <dd>{detail}</dd>
     </div>
   );
 }

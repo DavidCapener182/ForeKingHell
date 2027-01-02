@@ -50,7 +50,6 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { calculateUserLevel } from "@/lib/achievements/xp";
@@ -264,8 +263,11 @@ export function WorkbenchAppShell({
             </div>
           </SidebarHeader>
 
-          <SidebarContent className="gap-1">
-            <SidebarMenu className={cn("px-2 pt-2", isCompactSidebar && "px-1 pt-1")}>
+          <SidebarContent className="gap-1 min-[64rem]:pt-2">
+            {/* The compact drawer covers the header. Keep search in the drawer only there. */}
+            <SidebarMenu
+              className={cn("px-2 pt-2 min-[64rem]:hidden", isCompactSidebar && "px-1 pt-1")}
+            >
               <SidebarMenuItem>
                 <AppCommandTrigger compact={isCompactSidebar} />
               </SidebarMenuItem>
@@ -292,10 +294,10 @@ export function WorkbenchAppShell({
                               isActive={active}
                               tooltip={item.label}
                               className={cn(
-                                "h-9",
+                                "h-10 gap-2.5",
                                 isCompactSidebar && "h-7 gap-1.5 px-1.5 text-xs",
                                 active &&
-                                  "bg-primary/10 font-medium text-primary hover:bg-primary/10 hover:text-primary shadow-[inset_0_0_0_1px_rgba(7,95,54,0.08)]",
+                                  "bg-sidebar-primary font-semibold text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
                               )}
                             >
                               <Link
@@ -327,7 +329,6 @@ export function WorkbenchAppShell({
             ))}
           </SidebarContent>
 
-          <SidebarSeparator />
           <SidebarFooter
             className={cn(
               "border-t border-sidebar-border bg-sidebar text-sidebar-foreground",
@@ -585,7 +586,7 @@ function SidebarDensityMenu({
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-start rounded-lg border-sidebar-border bg-sidebar-accent px-2 text-sidebar-accent-foreground hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center"
+          className="w-full justify-start rounded-lg border-sidebar-border bg-sidebar-accent px-2 text-sidebar-accent-foreground hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center dark:bg-sidebar-accent dark:hover:bg-sidebar-accent shadow-none"
           aria-label={`Sidebar density: ${densityLabel}`}
         >
           {density === "icon" ? (

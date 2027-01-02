@@ -75,8 +75,10 @@ function readWindows(text: string): Windows {
 function TargetEditor({ windows, save }: { windows: Windows; save: (value: string) => void }) {
   const [message, setMessage] = useState("");
   return (
-    <details className="rounded-lg border p-3">
-      <summary className="cursor-pointer font-semibold">Personal target windows</summary>
+    <details className="rounded-lg border px-3 open:pb-3">
+      <summary className="min-h-11 cursor-pointer py-3 font-semibold">
+        Personal target windows
+      </summary>
       <form
         className="mt-3 grid gap-2"
         onSubmit={(event) => {
@@ -337,7 +339,7 @@ export function DeliveryAssessment({
           rows={table}
         />
         <details>
-          <summary className="cursor-pointer font-semibold">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold">
             Supporting shots ({rows.length})
           </summary>
           <ul className="mt-2 max-h-52 space-y-2 overflow-auto">
