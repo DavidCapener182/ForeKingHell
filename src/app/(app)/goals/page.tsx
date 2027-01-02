@@ -159,8 +159,8 @@ export default async function GoalsPage() {
             {plan.focus} · {plan.successMeasure}
             {plan.targetDate && " · Target " + formatDate(plan.targetDate)}
           </p>
-          <div className="flex flex-wrap items-start justify-between gap-2 [&>section]:w-full">
-            <details className="min-w-0 flex-1 basis-48 text-sm">
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-2 [&>section]:w-full">
+            <details className="min-w-0 text-sm">
               <summary className="min-h-11 cursor-pointer content-center font-medium">
                 What counts towards this week
               </summary>

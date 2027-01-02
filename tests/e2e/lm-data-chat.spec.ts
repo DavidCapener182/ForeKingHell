@@ -39,6 +39,23 @@ test("Data Chat suggests a real comparison and can open both named evidence sour
   await expect(starters).toContainText("How consistent was my driver carry in my last session?");
   const firstChoice = starters.getByText(first, { exact: true });
   await expect(firstChoice).toBeInViewport({ ratio: 0.8 });
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width > viewport.height && viewport.height <= 500) {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect(firstChoice).toBeInViewport({ ratio: 0.8 });
+    const send = page.getByRole("button", { name: "Ask analyst", exact: true });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    const nav = page.getByRole("navigation", { name: "Mobile primary" });
+    await expect
+      .poll(async () => {
+        const button = await send.boundingBox();
+        const bar = await nav.boundingBox();
+        return !!button && !!bar && button.y + button.height <= bar.y;
+      })
+      .toBe(true);
+    await page.setViewportSize(viewport);
+    await expect(firstChoice).toBeInViewport({ ratio: 0.8 });
+  }
   await firstChoice.click();
   const answer = page.locator('[data-chat-role="assistant"]');
   await expect(answer.locator("[data-chat-sessions]")).toContainText("Supporting sessions");

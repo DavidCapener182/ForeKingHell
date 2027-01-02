@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import styles from "./chat-height.module.css";
 
 const subscribeChatViewport = (notify: () => void) => {
   const query = window.matchMedia("(min-width: 1024px)");
@@ -328,6 +329,7 @@ export function DataChatPanel({
   return (
     <div
       className={cn(
+        styles.panel,
         "grid min-h-[min(32rem,calc(100dvh-7rem))] min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-[0_18px_60px_-42px_hsl(var(--foreground)/0.35)]",
         embedded
           ? "h-[min(72dvh,58rem)]"
@@ -365,6 +367,7 @@ export function DataChatPanel({
             >
               <div
                 className={cn(
+                  styles.messages,
                   "mx-auto grid min-h-full w-full gap-6 px-3 py-3 sm:px-6 sm:py-5 xl:px-10",
                   turns.length ? "content-start" : "content-center",
                 )}
@@ -412,7 +415,12 @@ export function DataChatPanel({
               </div>
             </ScrollArea>
 
-            <div className="relative z-10 border-t bg-card/95 px-3 py-2 lg:pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8">
+            <div
+              className={cn(
+                styles.reply,
+                "relative z-10 border-t bg-card/95 px-3 py-2 lg:pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8",
+              )}
+            >
               {loadedQuestion && turns.length === 0 ? (
                 <div
                   className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary/7 px-3 py-2 text-xs text-foreground"
@@ -460,7 +468,7 @@ export function DataChatPanel({
                     id={inputId}
                     value={question}
                     onChange={(event) => setQuestion(event.target.value)}
-                    placeholder="e.g. Which club misses the target most often?"
+                    placeholder="e.g. Where do I miss?"
                     className="min-h-14 sm:min-h-20 max-h-[22dvh] resize-none px-3 pt-3 text-base sm:px-4 sm:pt-4 leading-6"
                     maxLength={800}
                     disabled={!isReady}
@@ -618,7 +626,10 @@ function DataChatEmptyState({
 }) {
   return (
     <div
-      className="mx-auto grid w-full content-center items-center gap-x-10 py-1 sm:py-4 @3xl/chat:grid-cols-2"
+      className={cn(
+        styles.welcome,
+        "mx-auto grid w-full content-center items-center gap-x-10 py-1 sm:py-4 @3xl/chat:grid-cols-2",
+      )}
       data-data-chat-empty
     >
       <div className="mb-3 min-w-0 sm:mb-8">
