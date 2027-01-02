@@ -1,8 +1,10 @@
 "use client";
 
+import { SpeedBaseline } from "./speed-scale";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Gauge, Target, TrendingUp } from "lucide-react";
+import { ChevronDown, Gauge, Target, TrendingUp } from "lucide-react";
 
 import { ComparisonSearchSheet } from "@/app/analyse/compare/comparison-search-sheet";
 import { calculateSpeedIndex, formatSpeed, formatSpeedCompact } from "@/lib/speed-training";
@@ -38,6 +40,7 @@ export function ClubSpeedFocus({
   selectedClubId,
 }: ClubSpeedFocusProps) {
   const router = useRouter();
+  const ready = useClientReady();
   const selectedKeyFromProps = useMemo(
     () => selectedClubKey(rows, selectedClubId),
     [rows, selectedClubId],
@@ -46,7 +49,7 @@ export function ClubSpeedFocus({
     rows.find((row) => clubRowKey(row) === selectedKeyFromProps) ?? rows[0] ?? null;
 
   if (!selectedRow) {
-    return null;
+    return <SpeedBaseline row={null} target={{ source: "none", value: null }} />;
   }
 
   const projection = futureBag.find((row) => row.clubId === selectedRow.clubId) ?? null;
@@ -58,131 +61,120 @@ export function ClubSpeedFocus({
   const carryDetail = carryDetailText(carry, target.value);
 
   return (
-    <div className="grid gap-4 p-4">
-      <ComparisonSearchSheet
-        label="Speed club focus"
-        entity="club"
-        description="Select a club to update its targets, projections and source evidence."
-        value={clubRowKey(selectedRow)}
-        options={rows.map((row) => ({
-          value: clubRowKey(row),
-          label: shortClubLabel(row),
-          description: `${row.trainingSessionCount} no-ball sessions · ${row.shotSampleSize} with-ball samples`,
-        }))}
-        onValueChange={(value) => {
-          const row = rows.find((item) => clubRowKey(item) === value);
-          if (row) replaceSelectedClub(router, row.clubId);
-        }}
-      />
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="grid gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Selected club
-              </p>
-              <h2 className="mt-1 break-words text-xl font-semibold tracking-normal text-foreground">
-                {selectedRow.clubLabel}
-              </h2>
-            </div>
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-1 text-xs font-medium ring-1",
-                transferToneClass(selectedRow.transferStatus),
-              )}
-            >
-              {transferStatusLabel(selectedRow)}
-            </span>
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <FocusMetric
-              label="Current average"
-              value={formatSpeed(currentSpeed.value)}
-              detail={currentSpeed.detail}
-              tone="sky"
-            />
-            <FocusMetric
-              label="No-ball speed"
-              value={formatSpeed(selectedRow.trainingAvgMph)}
-              detail={
-                selectedRow.trainingSessionCount > 0
-                  ? `${selectedRow.trainingSessionCount} no-ball sessions`
-                  : "No speed sessions"
-              }
-              tone="slate"
-            />
-            <FocusMetric
-              label="With ball"
-              value={formatSpeed(selectedRow.shotLast20AvgMph)}
-              detail={
-                selectedRow.shotSampleSize > 0
-                  ? `${selectedRow.shotSampleSize} shot samples`
-                  : "No shot-speed samples"
-              }
-              tone="green"
-            />
-            <FocusMetric
-              label="Verified PB"
-              value={formatSpeed(bestClubSpeed(selectedRow))}
-              detail={bestSpeedDetail(selectedRow)}
-              tone="amber"
-            />
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <FocusMetric
-              label={target.label}
-              value={formatSpeed(target.value)}
-              detail={target.detail}
-              tone={target.value === null ? "amber" : "green"}
-            />
-            <FocusMetric
-              label="Speed index"
-              value={
-                speedIndex.value === null ? "Set target" : `${Math.round(speedIndex.value * 100)}%`
-              }
-              detail={speedIndex.label}
-              tone={speedIndex.tone}
-            />
-            <FocusMetric
-              label="Speed conversion"
-              value={formatTransferRatio(selectedRow)}
-              detail={transferDetail(selectedRow)}
-              tone={transferTone(selectedRow.transferStatus)}
-            />
-            <FocusMetric
-              label="Carry potential"
-              value={carryValue}
-              detail={carryDetail}
-              tone="sky"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-3 rounded-lg border border-border/70 bg-card/65 p-4">
-          <div className="flex items-center gap-2">
-            <Gauge className="size-4 text-primary" aria-hidden="true" />
-            <p className="text-sm font-semibold text-foreground">Club readout</p>
-          </div>
-          <div className="grid gap-2">
-            <MiniPair label="No-ball PB" value={formatSpeedCompact(selectedRow.trainingPbMph)} />
-            <MiniPair label="Verified shot PB" value={formatSpeedCompact(selectedRow.shotPbMph)} />
-            <MiniPair
-              label="30-day shot avg"
-              value={formatSpeedCompact(selectedRow.shotThirtyDayAvgMph)}
-            />
-            <MiniPair
-              label="Current carry"
-              value={projection ? `${projection.currentCarryYd} yd` : "No stock"}
-            />
-          </div>
-          <div className="rounded-lg border border-border/70 bg-card/70 p-3 text-sm leading-6 text-muted-foreground">
-            {clubInsight(selectedRow, target, carry)}
-          </div>
-        </div>
+    <div className="grid min-w-0 gap-4" data-club-speed-focus>
+      <div
+        inert={!ready}
+        className="relative grid min-w-0 sm:w-1/2 xl:w-1/3 [&>button]:pr-10 [&>button]:[overflow-wrap:anywhere]"
+      >
+        <ComparisonSearchSheet
+          label="Speed club focus"
+          entity="club"
+          description="Select a club to update its targets, projections and source evidence."
+          value={clubRowKey(selectedRow)}
+          options={rows.map((row) => ({
+            value: clubRowKey(row),
+            label: row.clubId ? row.clubLabel.replace(/^(.+) - \1$/, "$1") : shortClubLabel(row),
+            description: `${row.trainingSessionCount} no-ball sessions · ${row.shotSampleSize} with-ball samples`,
+          }))}
+          onValueChange={(value) => {
+            const row = rows.find((item) => clubRowKey(item) === value);
+            if (row) replaceSelectedClub(router, row.clubId);
+          }}
+        />
+        <ChevronDown
+          aria-hidden
+          className="absolute right-3 top-1/2 size-4 -translate-y-1/2 pointer-events-none"
+        />
       </div>
+      <SpeedBaseline row={selectedRow} target={target} />
+      {(selectedRow.shotLast20AvgMph !== null || selectedRow.trainingAvgMph !== null) && (
+        <details className="min-w-0 rounded-xl border bg-card px-4 py-2">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
+            Club details and carry potential
+          </summary>
+          <div className="grid gap-4 pb-2 pt-3 xl:grid-cols-[minmax(0,1fr)_330px]">
+            <div className="grid gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    Selected club
+                  </p>
+                  <h2 className="mt-1 break-words text-xl font-semibold tracking-normal text-foreground">
+                    {selectedRow.clubLabel}
+                  </h2>
+                </div>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs font-medium ring-1",
+                    transferToneClass(selectedRow.transferStatus),
+                  )}
+                >
+                  {transferStatusLabel(selectedRow)}
+                </span>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                <FocusMetric
+                  label={target.label}
+                  value={formatSpeed(target.value)}
+                  detail={target.detail}
+                  tone={target.value === null ? "amber" : "green"}
+                />
+                <FocusMetric
+                  label="Speed index"
+                  value={
+                    speedIndex.value === null
+                      ? "Set target"
+                      : `${Math.round(speedIndex.value * 100)}%`
+                  }
+                  detail={speedIndex.label}
+                  tone={speedIndex.tone}
+                />
+                <FocusMetric
+                  label="Speed conversion"
+                  value={formatTransferRatio(selectedRow)}
+                  detail={transferDetail(selectedRow)}
+                  tone={transferTone(selectedRow.transferStatus)}
+                />
+                <FocusMetric
+                  label="Carry potential"
+                  value={carryValue}
+                  detail={carryDetail}
+                  tone="sky"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 rounded-lg border border-border/70 bg-card/65 p-4">
+              <div className="flex items-center gap-2">
+                <Gauge className="size-4 text-primary" aria-hidden="true" />
+                <p className="text-sm font-semibold text-foreground">Club readout</p>
+              </div>
+              <div className="grid gap-2">
+                <MiniPair
+                  label="No-ball PB"
+                  value={formatSpeedCompact(selectedRow.trainingPbMph)}
+                />
+                <MiniPair
+                  label="Verified shot PB"
+                  value={formatSpeedCompact(selectedRow.shotPbMph)}
+                />
+                <MiniPair
+                  label="30-day shot avg"
+                  value={formatSpeedCompact(selectedRow.shotThirtyDayAvgMph)}
+                />
+                <MiniPair
+                  label="Current carry"
+                  value={projection ? `${projection.currentCarryYd} yd` : "No stock"}
+                />
+              </div>
+              <div className="rounded-lg border border-border/70 bg-card/70 p-3 text-sm leading-6 text-muted-foreground">
+                {clubInsight(selectedRow, target, carry)}
+              </div>
+            </div>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -235,7 +227,7 @@ function defaultClubKey(rows: ClubSpeedRow[]) {
 
 function selectedClubKey(rows: ClubSpeedRow[], selectedClubId: string | null) {
   if (selectedClubId) {
-    const selected = rows.find((row) => row.clubId === selectedClubId);
+    const selected = rows.find((row) => clubRowKey(row) === selectedClubId);
 
     if (selected) {
       return clubRowKey(selected);
@@ -255,7 +247,7 @@ function replaceSelectedClub(router: ReturnType<typeof useRouter>, clubId: strin
   if (clubId) {
     nextUrl.searchParams.set("club", clubId);
   } else {
-    nextUrl.searchParams.delete("club");
+    nextUrl.searchParams.set("club", "__unassigned");
   }
 
   nextUrl.searchParams.delete("speed_error");
@@ -335,29 +327,6 @@ function currentClubSpeed(row: ClubSpeedRow, projection: FutureBagProjectionRow 
     value: row.trainingAvgMph,
     detail: row.trainingAvgMph === null ? "Need club data" : "Latest no-ball session avg",
   };
-}
-
-function bestClubSpeed(row: ClubSpeedRow) {
-  const speeds = [row.trainingPbMph, row.shotPbMph].filter(
-    (value): value is number => value !== null,
-  );
-
-  return speeds.length === 0 ? null : Math.max(...speeds);
-}
-
-function bestSpeedDetail(row: ClubSpeedRow) {
-  const noBallPb = row.trainingPbMph;
-  const shotPb = row.shotPbMph;
-
-  if (noBallPb === null && shotPb === null) {
-    return "No PB logged";
-  }
-
-  if ((noBallPb ?? 0) >= (shotPb ?? 0)) {
-    return `Repeated no-ball PB · ${row.trainingPbEvidence.trustedEvidenceCount} supporting swings`;
-  }
-
-  return `Verified with-ball PB · ${row.shotPbEvidence.trustedEvidenceCount} corroborating readings`;
 }
 
 function carryProjection(

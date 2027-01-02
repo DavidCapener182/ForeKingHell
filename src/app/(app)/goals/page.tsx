@@ -1,7 +1,8 @@
+import { GoalWeek, type DayEvidence } from "@/app/goals/goal-week";
 import Link from "next/link";
 import { getGoalImprovementProjectData } from "@/lib/goal-improvement-project";
 import { GoalProjectPanel } from "@/app/goals/goal-project-panel";
-import { and, countDistinct, eq, gte, lte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, countDistinct, eq, gte, lte, inArray, or, sql } from "drizzle-orm";
 import { GoalCreateDialog, GoalDeleteDialog, GoalEditSheet } from "@/app/goals/goal-form-panels";
 import { SeasonPlanEditor } from "@/app/goals/season-plan-editor";
 import { GoalEvidenceSheet } from "@/app/goals/goal-evidence-sheet";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getDb } from "@/db/client";
-import { sessions, shots } from "@/db/schema";
+import { sessions, shots, practicePlans, practiceResults } from "@/db/schema";
 import { requireCurrentUserId } from "@/lib/current-user";
 import {
   getProductPreferences,
@@ -23,10 +24,17 @@ import {
 export const dynamic = "force-dynamic";
 export default async function GoalsPage() {
   const userId = await requireCurrentUserId();
-  const [preferences, [week]] = await Promise.all([
+  const [preferences, measured, plans, projectData] = await Promise.all([
     getProductPreferences(userId),
     getDb()
-      .select({ sessions: countDistinct(sessions.id), shots: countDistinct(shots.id) })
+      .select({
+        id: sessions.id,
+        date: sessions.date,
+        title: sessions.fileName,
+        course: sessions.courseName,
+        shots: countDistinct(shots.id),
+        today: sql<string>`to_char(now() at time zone 'UTC','YYYY-MM-DD')`,
+      })
       .from(sessions)
       .innerJoin(shots, and(eq(shots.sessionId, sessions.id), eq(shots.userId, userId)))
       .where(
@@ -41,24 +49,103 @@ export default async function GoalsPage() {
             or (${shots.ballSpeedMph} > 0 and ${shots.ballSpeedMph} < 'Infinity'::double precision)
           )`,
         ),
-      ),
+      )
+      .groupBy(sessions.id, sessions.date, sessions.fileName, sessions.courseName)
+      .orderBy(desc(sessions.date)),
+    getDb()
+      .select({
+        id: practicePlans.id,
+        title: practicePlans.title,
+        date: practicePlans.plannedAt,
+        minutes: practicePlans.timeMinutes,
+        missed: practiceResults.completionStatus,
+      })
+      .from(practicePlans)
+      .leftJoin(
+        practiceResults,
+        and(
+          eq(practiceResults.practicePlanId, practicePlans.id),
+          eq(practiceResults.userId, userId),
+        ),
+      )
+      .where(
+        and(
+          eq(practicePlans.userId, userId),
+          gte(practicePlans.plannedAt, sql<Date>`now() - interval '7 days'`),
+          or(eq(practicePlans.status, "planned"), eq(practiceResults.completionStatus, "missed")),
+        ),
+      )
+      .orderBy(asc(practicePlans.plannedAt)),
+    getGoalImprovementProjectData(userId),
   ]);
-  const projectData = await getGoalImprovementProjectData(userId);
   const plan = preferences.seasonPlan;
-  const weeklySessions = week?.sessions ?? 0;
-  const weeklyShots = week?.shots ?? 0;
-  const rhythmMet = weeklySessions >= plan.weeklySessions;
+  const today = measured[0]?.today ?? new Date().toISOString().slice(0, 10);
+  const saved = plans.filter((p) => !p.missed);
+  const next = saved.find((p) => p.date.toISOString().slice(0, 10) >= today) ?? saved.at(-1);
+  const events: DayEvidence[] = [
+    ...measured.map((row) => ({
+      id: row.id,
+      day: row.date.toISOString().slice(0, 10),
+      kind: "measured" as const,
+      title: row.course || row.title?.replace(/\.csv$/i, "") || "Session",
+      shots: row.shots,
+    })),
+    ...plans
+      .filter((p) => p.missed === "missed" || !p.missed)
+      .map((p) => ({
+        id: p.id,
+        day: p.date.toISOString().slice(0, 10),
+        kind: p.missed === "missed" ? ("missed" as const) : ("planned" as const),
+        title: p.title,
+      })),
+  ];
+  const rhythmMet = measured.length >= plan.weeklySessions;
   return (
     <PageShell>
       <div className="grid min-w-0 gap-5" data-goals-ui>
         <PageHeader
           mobileArtwork="links"
           title="Goals"
-          description="Set your season targets. Saved values and verified evidence remain distinct."
+          description="Track your practice and season targets."
           actions={<GoalCreateDialog label="Add goal" />}
         />
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <GoalWeek today={today} events={events} target={plan.weeklySessions} />
+          <section
+            className="grid min-w-0 content-center gap-3 rounded-2xl border bg-card p-4 sm:p-5"
+            aria-label="Next practice"
+          >
+            <p className="text-sm text-muted-foreground">Next practice</p>
+            <h2 className="text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+              {next?.title ?? plan.focus}
+            </h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              {next
+                ? `${next.date.toISOString().slice(0, 10) > today ? formatDate(next.date.toISOString().slice(0, 10)) : "Saved plan"} · ${next.minutes} min`
+                : "Choose a practice block for your next visit."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild className="min-h-11">
+                <Link href={next ? "/practice?planId=" + next.id : "/practice"}>
+                  {next ? "Open saved practice" : "Plan next practice"}
+                </Link>
+              </Button>
+              <Button asChild variant="ghost" className="min-h-11">
+                <Link
+                  href={
+                    rhythmMet
+                      ? "/progress"
+                      : "/practice/quick-range?focus=" + encodeURIComponent(plan.focus)
+                  }
+                >
+                  {rhythmMet ? "Review weekly progress" : "Start focused practice"}
+                </Link>
+              </Button>
+            </div>
+          </section>
+        </div>
         <section
-          className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5"
+          className="grid min-w-0 gap-3 rounded-2xl border bg-card p-4 sm:p-5"
           data-season-outcome-card
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -70,86 +157,24 @@ export default async function GoalsPage() {
           </div>
           <p className="text-sm leading-6 text-muted-foreground">
             {plan.focus} · {plan.successMeasure}
+            {plan.targetDate && " · Target " + formatDate(plan.targetDate)}
           </p>
-          <p className="text-sm">
-            {plan.targetDate ? `Target date ${formatDate(plan.targetDate)}` : "No target date set"}{" "}
-            · {plan.weeklySessions} measured sessions per week
-          </p>
-          {plan.weeklySessions > 0 && (
-            <div className="rounded-lg bg-muted/50 p-3">
-              <p className="mb-2 flex flex-wrap justify-between gap-2 text-sm font-medium">
-                <span>Measured sessions · last 7 days</span>
-                <span className="tabular-nums">
-                  {weeklySessions} / {plan.weeklySessions}
-                </span>
+          <div className="flex flex-wrap items-start justify-between gap-2 [&>section]:w-full">
+            <details className="min-w-0 flex-1 basis-48 text-sm">
+              <summary className="min-h-11 cursor-pointer content-center font-medium">
+                What counts towards this week
+              </summary>
+              <p className="leading-6 text-muted-foreground">
+                Your target is {plan.weeklySessions} measured{" "}
+                {plan.weeklySessions === 1 ? "session" : "sessions"} per week. A session counts once
+                when it has eligible carry, total distance or ball speed readings within the last
+                seven days. Plans and future activity do not count.
               </p>
-              <Progress
-                aria-label="Weekly measured session target"
-                value={Math.min(100, (100 * weeklySessions) / plan.weeklySessions)}
-              />
-              <p className="mt-2 text-sm">
-                {rhythmMet
-                  ? "Weekly target reached"
-                  : `${plan.weeklySessions - weeklySessions} more to reach your weekly target`}
-              </p>
-            </div>
-          )}
-          <SeasonPlanEditor plan={plan} />
+            </details>
+            <SeasonPlanEditor plan={plan} />
+          </div>
         </section>
         <GoalProjectPanel data={projectData} />
-        <section
-          className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5"
-          aria-label="Plan steps"
-        >
-          <h2 className="text-xl font-semibold">This week’s commitment</h2>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {weeklySessions} qualifying sessions · {weeklyShots} eligible measured shots · Last 7
-            days. Future activities and saved plans without measurements are excluded.
-          </p>
-          <ol className="divide-y">
-            <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div>
-                <h3 className="font-medium">1. Set the season plan</h3>
-                <p className="text-sm text-muted-foreground">
-                  {plan.weeklySessions} sessions per week focused on {plan.focus}.
-                </p>
-              </div>
-              <StatusPill tone="slate">Current saved plan</StatusPill>
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div>
-                <h3 className="font-medium">2. Record measured sessions</h3>
-                <p className="text-sm text-muted-foreground">
-                  {weeklySessions} of {plan.weeklySessions} sessions this week.
-                </p>
-              </div>
-              <StatusPill tone={rhythmMet ? "green" : "amber"}>
-                {rhythmMet ? "Weekly count reached" : "Current commitment"}
-              </StatusPill>
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div>
-                <h3 className="font-medium">3. Review the evidence</h3>
-                <p className="text-sm text-muted-foreground">
-                  Check changes and update saved goal values. Review completion is not recorded
-                  automatically.
-                </p>
-              </div>
-              <StatusPill tone="slate">Review needed</StatusPill>
-            </li>
-          </ol>
-          <Button asChild className="min-h-11 justify-self-start">
-            <Link
-              href={
-                rhythmMet
-                  ? "/progress"
-                  : `/practice/quick-range?focus=${encodeURIComponent(plan.focus)}`
-              }
-            >
-              {rhythmMet ? "Review weekly progress" : "Start focused practice"}
-            </Link>
-          </Button>
-        </section>
         <section className="grid gap-3" aria-label="Measured targets">
           <h2 className="text-xl font-semibold">Numerical targets</h2>
           <p className="text-sm leading-6 text-muted-foreground">

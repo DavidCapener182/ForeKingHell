@@ -185,36 +185,6 @@ export default async function SpeedCentrePage({ searchParams }: PageProps) {
           mobileArtwork="speed"
           title="Speed"
           description="No-ball training stays separate from driver performance."
-          metrics={[
-            {
-              label: "Playing speed",
-              value: formatSpeed(summary.currentSpeedMph),
-              detail: currentSpeedSourceText(summary.currentSpeedSource),
-            },
-            {
-              label: "PB",
-              value: formatSpeed(summary.personalBestMph),
-              detail: "Repeated no-ball or verified shot",
-            },
-            {
-              label: "No-ball last 20",
-              value: formatSpeed(summary.last20AvgMph),
-              detail: "Training swings without a ball",
-            },
-            {
-              label: "With ball",
-              value: formatSpeed(summary.shotSpeed.last20DriverAvgMph),
-              detail: "Uploaded driver shots",
-            },
-          ]}
-          actions={
-            <Button asChild>
-              <Link href="/speed?tab=log">
-                <Plus aria-hidden="true" />
-                Log speed session
-              </Link>
-            </Button>
-          }
         />
 
         {speedError ? (
@@ -236,7 +206,7 @@ export default async function SpeedCentrePage({ searchParams }: PageProps) {
 
         <UrlTabs
           label="Speed Centre sections"
-          defaultTabKey={companion ? "training" : "overview"}
+          defaultTabKey={companion && (speedSaved || speedError) ? "training" : "overview"}
           tabs={[
             {
               id: "training",
@@ -256,85 +226,70 @@ export default async function SpeedCentrePage({ searchParams }: PageProps) {
               id: "overview",
               label: "Club focus",
               content: (
-                <div className="grid gap-4">
-                  <CompactReadoutGrid
-                    columnsClassName="sm:grid-cols-2 xl:grid-cols-7"
-                    items={[
-                      {
-                        label: "Playing speed",
-                        value: formatSpeed(summary.currentSpeedMph),
-                        detail: currentSpeedSourceText(summary.currentSpeedSource),
-                        tone: "sky",
-                      },
-                      {
-                        label: "No-ball training avg",
-                        value: formatSpeed(summary.trainingCurrentSpeedMph),
-                        detail: "Latest speed session without a ball",
-                        tone: "slate",
-                      },
-                      {
-                        label: "7-day average",
-                        value: formatSpeed(summary.sevenDayAvgMph),
-                        detail: "Training sessions",
-                        tone: "green",
-                      },
-                      {
-                        label: "30-day training",
-                        value: formatSpeed(summary.thirtyDayAvgMph),
-                        detail: `${summary.sessionsLast7Days} sessions this week`,
-                        tone: "green",
-                      },
-                      {
-                        label: "Personal best",
-                        value: formatSpeed(summary.personalBestMph),
-                        detail: "Repeat-supported measured speed",
-                        tone: "amber",
-                      },
-                      {
-                        label: "Speed index",
-                        value:
-                          summary.speedIndex.value === null
-                            ? "Set target"
-                            : `${Math.round(summary.speedIndex.value * 100)}%`,
-                        detail: summary.speedIndex.label,
-                        tone: summary.speedIndex.tone,
-                      },
-                      {
-                        label: "Target",
-                        value: formatSpeed(summary.targetSpeedMph),
-                        detail:
-                          summary.currentSpeedMph && summary.targetSpeedMph
-                            ? `${formatGap(summary.targetSpeedMph - summary.currentSpeedMph)} gap`
-                            : "Add a target",
-                        tone: "green",
-                      },
-                    ]}
+                <div className="grid min-w-0 gap-4">
+                  <ClubSpeedFocus
+                    rows={data.clubSpeedRows}
+                    goals={data.goals}
+                    futureBag={data.futureBag}
+                    driverTargetSpeedMph={summary.targetSpeedMph}
+                    selectedClubId={
+                      selectedClubRow ? (selectedClubRow.clubId ?? "__unassigned") : null
+                    }
                   />
-
-                  <DataPanel>
-                    <SectionHeader
-                      title="Club focus"
-                      description="No-ball training speed, with-ball speed, targets, and carry potential by selected club."
-                      action={<StatusPill tone="sky">{data.clubSpeedRows.length} clubs</StatusPill>}
-                    />
-                    {data.clubSpeedRows.length === 0 ? (
-                      <div className="p-4">
-                        <EmptyState
-                          icon={<Gauge className="size-5" aria-hidden="true" />}
-                          title="No clubs to focus yet"
-                          description="Club-specific speed scores appear once clubs or shot-speed samples exist."
-                        />
-                      </div>
-                    ) : (
-                      <ClubSpeedFocus
-                        rows={data.clubSpeedRows}
-                        goals={data.goals}
-                        futureBag={data.futureBag}
-                        driverTargetSpeedMph={summary.targetSpeedMph}
-                        selectedClubId={selectedClub?.row.clubId ?? null}
+                  {summary.currentSpeedMph !== null && (
+                    <details className="min-w-0 rounded-xl border bg-card px-4 py-2">
+                      <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                        Driver averages and target
+                      </summary>
+                      <CompactReadoutGrid
+                        columnsClassName="sm:grid-cols-2 xl:grid-cols-7"
+                        items={[
+                          {
+                            label: "Playing speed",
+                            value: formatSpeed(summary.currentSpeedMph),
+                            detail: currentSpeedSourceText(summary.currentSpeedSource),
+                            tone: "sky",
+                          },
+                          {
+                            label: "No-ball training avg",
+                            value: formatSpeed(summary.trainingCurrentSpeedMph),
+                            detail: "Latest speed session without a ball",
+                            tone: "slate",
+                          },
+                          {
+                            label: "7-day average",
+                            value: formatSpeed(summary.sevenDayAvgMph),
+                            detail: "Training sessions",
+                            tone: "green",
+                          },
+                          {
+                            label: "30-day training",
+                            value: formatSpeed(summary.thirtyDayAvgMph),
+                            detail: `${summary.sessionsLast7Days} sessions this week`,
+                            tone: "green",
+                          },
+                          {
+                            label: "Speed index",
+                            value:
+                              summary.speedIndex.value === null
+                                ? "Set target"
+                                : `${Math.round(summary.speedIndex.value * 100)}%`,
+                            detail: summary.speedIndex.label,
+                            tone: summary.speedIndex.tone,
+                          },
+                          {
+                            label: "Target",
+                            value: formatSpeed(summary.targetSpeedMph),
+                            detail:
+                              summary.currentSpeedMph && summary.targetSpeedMph
+                                ? `${formatGap(summary.targetSpeedMph - summary.currentSpeedMph)} gap`
+                                : "Add a target",
+                            tone: "green",
+                          },
+                        ]}
                       />
-                    )}
-                  </DataPanel>
+                    </details>
+                  )}
                 </div>
               ),
             },
@@ -993,7 +948,15 @@ export default async function SpeedCentrePage({ searchParams }: PageProps) {
                         </div>
 
                         <Field label="Club used">
-                          <NativeSelect name="clubId" defaultValue="">
+                          <NativeSelect
+                            key={selectedClubIdParam ?? "start"}
+                            name="clubId"
+                            defaultValue={
+                              selectedClubIdParam && selectedClubRow?.clubId === selectedClubIdParam
+                                ? selectedClubIdParam
+                                : ""
+                            }
+                          >
                             <option value="">Not in bag / speed stick</option>
                             {data.clubOptions.map((club) => (
                               <option key={club.id} value={club.id}>
@@ -2064,7 +2027,7 @@ type SelectedClubContext = {
 
 function resolveSelectedClubRow(rows: ClubSpeedRow[], selectedClubId: string | null) {
   if (selectedClubId) {
-    const selected = rows.find((row) => row.clubId === selectedClubId);
+    const selected = rows.find((row) => (row.clubId ?? "__unassigned") === selectedClubId);
 
     if (selected) {
       return selected;
