@@ -33,6 +33,14 @@ export function ResultTrace({
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
+    // A native link may already have focus by the time React attaches its listeners.
+    const frame = requestAnimationFrame(() => {
+      const point = root.current?.querySelector<HTMLElement>("[data-result-id]:focus");
+      if (point?.dataset.resultId) choose(point.dataset.resultId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
     if (!root.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       const unit = Math.max(

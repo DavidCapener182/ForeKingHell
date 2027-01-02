@@ -1580,7 +1580,9 @@ function MobileRoundDetail({
   const courseName = round.session.courseName ?? round.session.fileName ?? "Round review";
   const evidenceSummary = hasClubData
     ? `${integerFormatter.format(round.shots.length)} shots`
-    : "Scorecard only";
+    : round.holes.length
+      ? null
+      : "Scorecard only";
   const companionReview = buildRoundLearningReview(round);
 
   return (
@@ -1697,7 +1699,7 @@ function MobileRoundReviewSections({
   focusHole: RoundDetailHole | null;
   completedHoleCount: number;
   roundIsComplete: boolean;
-  evidenceSummary: string;
+  evidenceSummary: string | null;
   proofReadyCount: number;
   proofItems: RoundProofItem[];
   companionReview: ReturnType<typeof buildRoundLearningReview>;
@@ -1919,7 +1921,7 @@ function MobileRoundResultCard({
   totalPutts: number | null;
   totalPenalties: number | null;
   handicapDifferential: number | null;
-  evidenceSummary: string;
+  evidenceSummary: string | null;
   proofReadyCount: number;
   proofItemCount: number;
   holes: RoundDetail["holes"];
@@ -1950,7 +1952,7 @@ function MobileRoundResultCard({
         <MiniSummaryStat label="Differential" value={formatHandicapValue(handicapDifferential)} />
       </div>
       <div className="mt-3 min-w-0">{holeReview}</div>
-      <p className="mt-2 text-sm text-muted-foreground">{evidenceSummary}</p>
+      {evidenceSummary && <p className="mt-2 text-sm text-muted-foreground">{evidenceSummary}</p>}
       <MobileRoundHandicapEffect sessionId={sessionId} />
       <ScoringBreakdown holes={holes} compact />
       <IOSGroupedList className="mt-4">

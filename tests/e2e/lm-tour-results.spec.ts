@@ -77,3 +77,28 @@ test("Events keep the Open action beside the entry and preserve course search", 
   await expect(page).toHaveURL(/tab=completed/);
   await expect(page).toHaveURL(/q=New\+Year\+Series/);
 });
+
+test("a course with two tee sets appears once in the event filter", async ({ page, practice }) => {
+  const { db, sessionId } = practice;
+  const [venue] =
+    await db`insert into fkh_courses(name,created_by_user_id,visibility) select 'A Lakeside Test Club', user_id, 'private' from fkh_sessions where id=${sessionId} returning id`;
+  const errors: string[] = [];
+  page.on("console", (event) => {
+    if (event.type() === "error" && event.text().includes("same key")) errors.push(event.text());
+  });
+  try {
+    await db`insert into fkh_tee_sets(course_id,name,par,yards) values(${venue.id},'White',71,6050),(${venue.id},'Yellow',71,5590)`;
+    await practice.open("/tournaments");
+    const directory = page.locator("[data-tournament-directory]");
+    await directory.getByRole("button", { name: "Filters", exact: true }).click();
+    const options = directory.locator('select[name="courseId"] option');
+    await expect(options.filter({ hasText: "A Lakeside Test Club" })).toHaveCount(1);
+    const values = await options.evaluateAll((options) =>
+      options.map((option) => option.getAttribute("value")),
+    );
+    expect(values).toHaveLength(new Set(values).size);
+    expect(errors).toEqual([]);
+  } finally {
+    await db`delete from fkh_courses where id=${venue.id}`;
+  }
+});
