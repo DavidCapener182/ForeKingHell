@@ -68,7 +68,7 @@ describe("Course Twin route boundaries", () => {
       'aria-label="Starting tee"',
       'aria-label="Plan club"',
       'aria-label="Shot type"',
-      'aria-label="Club and modelled carry in yards"',
+      'aria-label="Club and median carry in yards"',
       'aria-label="Putt aim"',
       'aria-label="Putt pace"',
       'aria-label="Live club"',
@@ -160,7 +160,10 @@ describe("Course Twin route boundaries", () => {
     expect(sceneSource).toContain("courseTwinVirtualClubOptions");
     expect(sceneSource).toContain("courseTwinVirtualShotKind");
     expect(sceneSource).toContain("courseTwinVirtualShotKindOptions");
-    expect(sceneSource).toContain("virtualStrategyClub?.clubType");
+    expect(sceneSource).toContain(
+      "courseTwinPlayClubs(recordings, virtualRemainingYd, virtualLieSurface)",
+    );
+    expect(sceneSource).toContain("virtualPlayClub?.clubType");
     expect(sceneSource).toContain("Shot type");
     expect(sceneSource).toContain('if (kind === "half") return "Half shot"');
     expect(sceneSource).toContain("requestedShotKind: virtualShotKind");

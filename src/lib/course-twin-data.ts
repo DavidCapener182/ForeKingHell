@@ -427,6 +427,7 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
     .select({
       id: shots.id,
       clubId: shots.clubId,
+      clubType: clubs.type,
       shotNumber: shots.shotNumber,
       shotAt: shots.shotAt,
       shotCategory: shots.shotCategory,
@@ -487,6 +488,7 @@ export async function getCourseTwinPlayShots(userId: string): Promise<CourseTwin
       {
         id: row.id,
         clubId: row.clubId,
+        clubType: row.clubType,
         shotNumber: row.shotNumber,
         shotAt: row.shotAt.toISOString(),
         kind: row.kind,

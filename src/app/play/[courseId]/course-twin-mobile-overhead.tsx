@@ -32,6 +32,7 @@ export function CourseTwinMobileOverhead({
   initialMode,
   initialHoleNumber,
   onEnable3d,
+  onPlay3d,
   rendererUnavailable = false,
 }: {
   manifest: CourseTwinManifest;
@@ -40,6 +41,7 @@ export function CourseTwinMobileOverhead({
   initialMode?: "strategy" | "replay";
   initialHoleNumber?: number;
   onEnable3d?: () => void;
+  onPlay3d?: () => void;
   rendererUnavailable?: boolean;
 }) {
   const query = useSearchParams();
@@ -148,12 +150,21 @@ export function CourseTwinMobileOverhead({
           <RotateCcw aria-hidden />
           Replay
         </button>
-        {!readOnly && (
-          <Link href={`/play?courseId=${encodeURIComponent(manifest.course.id)}`} prefetch={false}>
-            <Flag aria-hidden />
-            Play
-          </Link>
-        )}
+        {!readOnly &&
+          (onPlay3d ? (
+            <button type="button" onClick={onPlay3d}>
+              <Flag aria-hidden />
+              Play 3D
+            </button>
+          ) : (
+            <Link
+              href={`/play?courseId=${encodeURIComponent(manifest.course.id)}`}
+              prefetch={false}
+            >
+              <Flag aria-hidden />
+              Play hub
+            </Link>
+          ))}
       </div>
       <div
         className={styles.mapBody}

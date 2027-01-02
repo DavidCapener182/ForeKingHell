@@ -62,6 +62,7 @@ function draw(readOnly = false, initialMode: "replay" | "strategy" | null = "rep
       initialMode={initialMode ?? undefined}
       readOnly={readOnly}
       onEnable3d={() => {}}
+      onPlay3d={() => {}}
     />,
   );
 }
@@ -89,11 +90,17 @@ describe("phone low-power evidence", () => {
     expect(html).toContain("No measured shots on this hole");
     expect(html).not.toContain("data-replay-ball");
   });
+  it("offers the 3D round directly on a playable map", () => {
+    const html = draw();
+    expect(html).toContain("Play 3D");
+    expect(html).not.toContain('href="/play?');
+  });
   it("keeps shared views read-only with no personal scoring or bag actions", () => {
     state.query = new URLSearchParams("hole=2&mode=replay");
     const html = draw(true);
     expect(html).not.toContain('href="/play?');
     expect(html).not.toContain('href="/quick-bag"');
+    expect(html).not.toContain("Play 3D");
     expect(html).toContain("Show result");
   });
 });

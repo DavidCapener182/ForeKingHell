@@ -43,6 +43,38 @@ describe("local Course Twin catalogue", () => {
     expect(await loadLocalCourseTwinManifest("missing-course")).toBeNull();
   });
 
+  it("allows the published tee on every playable hole, including polygon edges", async () => {
+    for (const { courseId } of Object.values(localCourseTwinMetadataByCourseId)) {
+      const manifest = await loadLocalCourseTwinManifest(courseId);
+      if (!manifest?.supportedModes.includes("play")) continue;
+      const course = await withCourseTwinWater(manifest);
+      for (const hole of course.holes) {
+        const surface = createCourseTwinPlayingSurface(course, hole.holeNumber);
+        expect(surface(hole.tee[0], hole.tee[2]), `${course.course.name} ${hole.holeNumber}`).toBe(
+          "tee",
+        );
+      }
+    }
+  });
+
+  it("keeps the boundary and lake beside the tee on TPC Sawgrass 11", async () => {
+    const course = await withCourseTwinWater(
+      (await loadLocalCourseTwinManifest("25c03168-562f-4651-8a48-c0111babc752"))!,
+    );
+    const { tee, green } = course.holes.find((hole) => hole.holeNumber === 11)!;
+    const surface = createCourseTwinPlayingSurface(course, 11);
+    const dx = green[0] - tee[0],
+      dz = green[2] - tee[2];
+    const along = (yards: number) => {
+      const ratio = (yards * 0.9144) / Math.hypot(dx, dz);
+      return surface(tee[0] + dx * ratio, tee[2] + dz * ratio);
+    };
+    expect(along(0)).toBe("tee");
+    expect(along(-0.5)).toBe("out_of_bounds");
+    expect(along(0.5)).toBe("fairway");
+    expect(along(200)).toBe("water");
+  });
+
   it("keeps Bootle playable on the detailed terrain with all 18 tees, greens and ponds aligned", async () => {
     const manifest = await withCourseTwinWater((await loadLocalCourseTwinManifest(BOOTLE_ID))!);
     expect(manifest.supportedModes).toContain("play");

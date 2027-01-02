@@ -589,7 +589,7 @@ test.describe("Course Twin", () => {
       await expect(playMode).toHaveAttribute("aria-checked", "true");
       await expect(actionTray).toBeVisible();
       await expect(
-        actionTray.getByRole("combobox", { name: "Club and modelled carry in yards" }),
+        actionTray.getByRole("combobox", { name: "Club and median carry in yards" }),
       ).toBeVisible();
       const shotLabel = actionTray.locator("[data-course-twin-shot-label]");
       await expect(shotLabel).toBeVisible();
@@ -743,6 +743,10 @@ test.describe("Course Twin", () => {
     expectBoxesNotToOverlap(boxes.holeHud, boxes.currentPlan);
     expectBoxesNotToOverlap(boxes.modeDock, boxes.currentPlan);
     expectBoxesNotToOverlap(boxes.currentPlan, boxes.holeNav);
+    expectBoxesNotToOverlap(
+      boxes.currentPlan,
+      await readLocatorBox(page.locator("[data-course-twin-desktop-nav]")),
+    );
   });
 
   test("starts Bootle's 18-hole My Bag round from the phone controls", async ({ page }, info) => {
@@ -809,13 +813,17 @@ test.describe("Course Twin", () => {
     await expect.poll(() => readRuntimeMode(page)).toBe("strategy");
   });
 
-  test("limits My Bag swings to the last three months on start and resume", async ({
+  test("limits My Bag swings to the last three months on start and resume, independent of Plan", async ({
     page,
+    isMobile,
+    hasTouch,
   }, info) => {
+    test.setTimeout(120_000);
     test.skip(!hasLocalAuthBypass, "Requires the disposable local flight-path fixture.");
     const fixture = await prepareFlightPathFixture(page, String(info.project.use.baseURL));
     const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
-    const path = "/api/course-twins/9beb5429-67e4-4f4e-a187-adbe0df74b62/rounds";
+    const courseId = "9beb5429-67e4-4f4e-a187-adbe0df74b62";
+    const path = `/api/course-twins/${courseId}/rounds`;
     try {
       // All three were imported together, but only one was hit in the eligible window.
       await sql`update fkh_shots set shot_at = case shot_number
@@ -839,20 +847,117 @@ test.describe("Course Twin", () => {
       });
       expect(created.status()).toBe(201);
       const round = await created.json();
-      expect(round.playShots).toMatchObject([{ shotNumber: 2, kind: "full" }]);
+      expect(round.playShots).toMatchObject([{ shotNumber: 2, kind: "full", clubType: "7 Iron" }]);
+
+      // This golfer has a single playable swing, too little data for Plan.
+      const surface = isMobile ? "companion" : "workbench";
+      const route = `/play/${courseId}?mode=strategy&quality=2d`;
+      await page.goto(`/surface/${surface}?next=${encodeURIComponent(route)}`, {
+        waitUntil: "domcontentloaded",
+      });
+      const play3d = page.getByRole("button", { name: "Play 3D", exact: true });
+      if (hasTouch) await play3d.tap();
+      else await play3d.click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === "/play/" + courseId &&
+          url.searchParams.get("quality") === "balanced" &&
+          url.searchParams.get("mode") === "play",
+      );
+      const controls = page.locator(
+        isMobile ? "[data-course-twin-action-tray]" : "[data-course-twin-shot-controls]",
+      );
+      const play = controls.getByRole("button", { name: "Play shot · 7 Iron", exact: true });
+      await expect(play).toBeEnabled({ timeout: 30_000 });
+      await expect(play).toBeInViewport({ ratio: 1 });
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/api/course-twins/rounds/${round.id}/events`) &&
+          response.request().postDataJSON().event.type === "shot.accepted",
+      );
+      if (hasTouch) await play.tap();
+      else await play.click();
+      expect((await saved).status()).toBe(201);
+      await expect.poll(async () => (await readRoundLedger(page))?.version).toBe(round.version + 1);
+
+      // The swing expires before the next visit. Keep the saved result and show
+      // the player what to do instead of offering a button that cannot fire.
       await sql`update fkh_shots set shot_at = now() - interval '4 months'
         where session_id = ${fixture.sessionId!} and shot_number = 2`;
       const resumed = await page.request.get(path);
       expect(resumed.status()).toBe(200);
-      expect(await resumed.json()).toMatchObject({ id: round.id, playShots: [] });
+      expect(await resumed.json()).toMatchObject({
+        id: round.id,
+        playShots: [],
+        summary: { acceptedShots: [{ shotNumber: 1, clubType: "7 Iron" }] },
+      });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(controls.getByRole("link", { name: /Import/ })).toHaveAttribute(
+        "href",
+        "/import",
+        { timeout: 30_000 },
+      );
+      await expect(play).toHaveCount(0);
+      expect((await readRoundLedger(page)).version).toBe(round.version + 1);
     } finally {
       await sql.end();
       await fixture();
     }
   });
 
-  test("starts, resumes and safely abandons a persisted My Bag round", async ({ page }) => {
+  test("tees off once after resuming the back nine on TPC Sawgrass 11", async ({
+    page,
+    isMobile,
+    hasTouch,
+  }, info) => {
     test.setTimeout(120_000);
+    test.skip(!hasLocalAuthBypass, "Requires a disposable local golfer.");
+    const courseId = "25c03168-562f-4651-8a48-c0111babc752";
+    localFixtures.set(
+      page,
+      await prepareFlightPathFixture(page, String(info.project.use.baseURL), true),
+    );
+    const round = await setUpGreenApproach(page, courseId, "green", "automatic_putts", 10);
+    await page.goto(`/play/${courseId}?mode=play&quality=balanced`, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect
+      .poll(() => readRoundLedger(page), { timeout: 30_000 })
+      .toMatchObject({
+        currentHole: 11,
+        sync: "ready",
+      });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const controls = page.locator(
+      isMobile ? "[data-course-twin-action-tray]" : "[data-course-twin-shot-controls]",
+    );
+    const play = controls.getByRole("button", { name: "Play shot · Driver", exact: true });
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    await expect
+      .poll(() => readRoundLedger(page))
+      .toMatchObject({ id: round.id, currentHole: 11, sync: "ready" });
+    if (hasTouch) await play.tap();
+    else await play.click();
+    await expect
+      .poll(
+        async () => {
+          const saved = await page.request.get(`/api/course-twins/rounds/${round.id}`);
+          return (await saved.json()).summary.acceptedShots;
+        },
+        { timeout: 30_000 },
+      )
+      .toMatchObject([
+        { holeNumber: 10, shotNumber: 1 },
+        { holeNumber: 11, shotNumber: 1, clubType: "Driver" },
+      ]);
+  });
+
+  test("starts, resumes and safely abandons a persisted My Bag round", async ({
+    page,
+    isMobile,
+    hasTouch,
+  }) => {
+    test.setTimeout(180_000);
     skipWhenNoAuth();
     const courseId = "4de11156-16fd-4a36-84e0-fadda53456b0";
 
@@ -881,11 +986,12 @@ test.describe("Course Twin", () => {
       timeout: 90_000,
     });
     await expectPageReady(page, /Aintree Golf Centre/i);
-    await page
-      .locator("[data-course-twin-runtime-mode-dock]:visible")
-      .getByRole("radio", { name: "Play", exact: true })
-      .last()
-      .click();
+    const modeDock = page.locator(
+      isMobile ? "[data-course-twin-mode-dock]" : "[data-course-twin-runtime-mode-dock]:visible",
+    );
+    const playMode = modeDock.getByRole("radio", { name: "Play", exact: true });
+    await playMode.click();
+    if (isMobile) await page.getByRole("button", { name: "Set up round" }).click();
     await expect(page.getByText("Start My Bag test round")).toBeVisible();
     const front = page.getByRole("button", { name: "Front 9" });
     const back = page.getByRole("button", { name: "Back 9" });
@@ -898,6 +1004,15 @@ test.describe("Course Twin", () => {
     await page.getByRole("button", { name: "8 mph" }).click();
     await page.getByRole("button", { name: "From W" }).click();
     await page.getByRole("button", { name: "Start 9-hole My Bag round" }).click();
+    const open = page.getByRole("button", {
+      name: isMobile ? "Open advanced controls" : "Open shot controls",
+    });
+    if (isMobile) {
+      await expect(
+        page.locator("[data-course-twin-action-tray]").getByRole("button", { name: /^Play shot/ }),
+      ).toBeEnabled({ timeout: 30_000 });
+      await open.click();
+    }
     await expect(page.getByText("Course Twin strategy sandbox")).toBeVisible({ timeout: 30_000 });
 
     await expect
@@ -936,12 +1051,12 @@ test.describe("Course Twin", () => {
     expect(resumed.id).toBe(round.id);
     expect(resumed.version).toBe(round.version);
     const panel = page.locator("[data-course-twin-shot-controls]");
-    const takeShot = panel.getByRole("button", { name: /^Play / }).first();
+    const takeShot = panel.getByRole("button", { name: /^Play shot/ }).first();
+    if (isMobile) await open.click();
     await expect(takeShot).toBeInViewport({ ratio: 1, timeout: 30_000 });
     await panel.getByRole("button", { name: "Close analysis controls" }).click();
-    const open = page.getByRole("button", { name: "Open shot controls" });
     await expect(open).toBeInViewport({ ratio: 1 });
-    await page.getByRole("radio", { name: "Play", exact: true }).click();
+    await playMode.click();
     await expect(takeShot).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await open.click();
@@ -972,8 +1087,14 @@ test.describe("Course Twin", () => {
     if (hasLocalAuthBypass) {
       // The fixture's 7 Iron has twenty distinct saved rows, numbered 21–40.
       await panel.getByRole("button", { name: "Select 7 Iron for virtual shot" }).click();
-      await panel.getByRole("button", { name: "Play 7 Iron", exact: true }).click();
-      await expect(page.getByText(/Saved shot · .+#\d+/)).toBeVisible();
+      const play = panel.getByRole("button", { name: "Play shot · 7 Iron", exact: true });
+      if (hasTouch) await play.tap();
+      else await play.click();
+      if (isMobile)
+        await expect(page.locator("[data-course-twin-shot-label]")).toContainText(
+          /7 Iron · .*#\d+/,
+        );
+      else await expect(page.getByText(/Saved shot · .+#\d+/)).toBeVisible();
       await page.getByRole("button", { name: "Skip to finish" }).click();
       await open.click();
       await expect(panel.getByText("Saved shot", { exact: true })).toBeVisible();
@@ -1086,7 +1207,7 @@ test.describe("Course Twin", () => {
         await choice.click();
         await expect(choice).toHaveAttribute("aria-pressed", "true");
       }
-      await controls.getByRole("button", { name: "Play Pitching Wedge" }).click();
+      await controls.getByRole("button", { name: "Play shot · Pitching Wedge" }).click();
       const watch = controls.getByRole("button", { name: /Watch landing/ });
       await expect(controls.locator("[data-course-twin-shot-label]")).toContainText(
         /Scaled .*#\d+/,
@@ -1145,6 +1266,8 @@ test.describe("Course Twin", () => {
 
   test("plays and persists an opt-in manual putt from the mapped Grade B green", async ({
     page,
+    isMobile,
+    hasTouch,
   }) => {
     test.setTimeout(180_000);
     skipWhenNoAuth();
@@ -1172,29 +1295,35 @@ test.describe("Course Twin", () => {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
     });
-    await expect(page.getByRole("dialog", { name: "Shot controls" })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByRole("button", { name: "Play putt" })).toBeInViewport({
+    const controls = page.locator(
+      isMobile ? "[data-course-twin-action-tray]" : "[data-course-twin-shot-controls]",
+    );
+    if (isMobile) {
+      await expect(controls.getByLabel("Putt aim")).toBeVisible({ timeout: 30_000 });
+      await expect(controls.getByText(/Putt 1 · .*ft to cup/i)).toBeAttached();
+      await expect(controls.getByText(/Approx\./)).toBeVisible();
+    } else {
+      await expect(page.getByRole("dialog", { name: "Shot controls" })).toBeVisible({
+        timeout: 30_000,
+      });
+      const puttStatus = controls.getByText(/Approximate green · putt 1/i);
+      await puttStatus.scrollIntoViewIfNeeded();
+      await expect(puttStatus).toBeVisible({ timeout: 30_000 });
+      await expect(controls.getByText(/ft to the cup/i)).toBeVisible();
+    }
+    const putt = controls.getByRole("button", { name: "Play putt" });
+    await expect(putt).toBeEnabled({ timeout: 30_000 });
+    await expect(putt).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => (await readManualPutting(page))?.status).toBe("ready");
+    if (hasTouch) await putt.tap();
+    else await putt.click();
+    await expect
+      .poll(async () => (await readRoundLedger(page))?.currentHole, { timeout: 30_000 })
+      .toBe(2);
+    await expect(controls.getByRole("button", { name: /^Play shot/ }).first()).toBeInViewport({
       ratio: 1,
       timeout: 30_000,
     });
-    const puttStatus = page.getByText(/Approximate green · putt 1/i);
-    await puttStatus.scrollIntoViewIfNeeded();
-    await expect(puttStatus).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/ft to the cup/i)).toBeVisible();
-    await expect.poll(async () => (await readManualPutting(page))?.status).toBe("ready");
-
-    await page.getByRole("button", { name: "Play putt" }).click();
-    await expect.poll(async () => (await readRoundLedger(page))?.currentHole).toBe(2);
-    await expect(
-      page
-        .locator("[data-course-twin-shot-controls]")
-        .getByRole("button", { name: /^Play (?!putt)/ })
-        .first(),
-    ).toBeInViewport({ ratio: 1, timeout: 30_000 });
 
     const persistedResponse = await page.request.get(`/api/course-twins/rounds/${round.id}`);
     expect(persistedResponse.status()).toBe(200);
@@ -1234,6 +1363,7 @@ async function setUpGreenApproach(
   courseId: string,
   lie: "fairway" | "green",
   greenRule: "automatic_putts" | "manual_putts",
+  startingHole: 1 | 10 = 1,
 ) {
   const manifestResponse = await page.request.get(`/api/course-twins/${courseId}/manifest`);
   expect(manifestResponse.status()).toBe(200);
@@ -1244,11 +1374,11 @@ async function setUpGreenApproach(
       green: [number, number, number];
     }>;
   };
-  const hole = manifest.holes.find((candidate) => candidate.holeNumber === 1);
+  const hole = manifest.holes.find((candidate) => candidate.holeNumber === startingHole);
   expect(hole).toBeTruthy();
 
   const strategyResponse = await page.request.get(
-    `/api/course-twins/${courseId}/strategy?holeNumber=1`,
+    `/api/course-twins/${courseId}/strategy?holeNumber=${startingHole}`,
   );
   expect(strategyResponse.status()).toBe(200);
   const strategy = (await strategyResponse.json()) as {
@@ -1260,7 +1390,7 @@ async function setUpGreenApproach(
     data: {
       mode: "play",
       holeCount: 9,
-      startingHole: 1,
+      startingHole,
       rules: {
         windSpeedMph: 0,
         windDirectionDeg: 0,
@@ -1290,7 +1420,7 @@ async function setUpGreenApproach(
         type: "shot.accepted",
         clientEventId: crypto.randomUUID(),
         payload: {
-          holeNumber: 1,
+          holeNumber: startingHole,
           shotNumber: 1,
           clubId: strategy.recommended.clubId,
           clubType: strategy.recommended.clubType,

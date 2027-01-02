@@ -68,19 +68,23 @@ export function CourseTwinRuntime({
     initialHoleNumber,
   };
   if (renderQuality === "fallback") {
+    const open3d = (play = false) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("quality", "balanced");
+      if (play) {
+        url.searchParams.set("mode", "play");
+        url.searchParams.delete("shot");
+      }
+      window.location.assign(url);
+    };
+    const canPlay =
+      webGlAvailable !== false && !readOnly && manifest.supportedModes.includes("play");
     return (
       <MapView
         {...mapProps}
         rendererUnavailable={webGlAvailable === false}
-        onEnable3d={
-          webGlAvailable === false
-            ? undefined
-            : () => {
-                const url = new URL(window.location.href);
-                url.searchParams.set("quality", "balanced");
-                window.location.assign(url);
-              }
-        }
+        onEnable3d={webGlAvailable === false ? undefined : () => open3d()}
+        onPlay3d={canPlay ? () => open3d(true) : undefined}
       />
     );
   }
@@ -164,6 +168,7 @@ function CourseTwinLowPowerFallback({
   initialMode,
   initialHoleNumber,
   onEnable3d,
+  onPlay3d,
   rendererUnavailable = false,
 }: {
   manifest: CourseTwinManifest;
@@ -172,6 +177,7 @@ function CourseTwinLowPowerFallback({
   initialMode?: "strategy" | "replay";
   initialHoleNumber?: number;
   onEnable3d?: () => void;
+  onPlay3d?: () => void;
   rendererUnavailable?: boolean;
 }) {
   const query = useSearchParams();
@@ -364,6 +370,12 @@ function CourseTwinLowPowerFallback({
           </details>
           {!readOnly && (
             <div className={styles.links}>
+              {onPlay3d && (
+                <button type="button" onClick={onPlay3d}>
+                  <Flag aria-hidden />
+                  Play 3D
+                </button>
+              )}
               <Link href={`/courses/strategy?${strategyQuery}`} prefetch={false}>
                 Open Strategy map
               </Link>
