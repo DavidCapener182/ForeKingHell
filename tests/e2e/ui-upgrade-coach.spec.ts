@@ -48,9 +48,10 @@ test("Coach exposes diagnosis, source details and conversation on both surfaces"
       if (!(await causes.evaluate((element) => (element as HTMLDetailsElement).open))) {
         await causes.locator("summary").click();
       }
-      await expect(
-        page.getByRole("heading", { name: "Three signals behind the read", exact: true }),
-      ).toBeVisible();
+      for (const label of ["Main signal", "Confidence", "Bag trust"]) {
+        await expect(causes.getByText(label, { exact: true })).toBeVisible();
+      }
+      await expect(causes.getByRole("heading", { name: "Driver", exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(
         false,
       );

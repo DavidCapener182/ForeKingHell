@@ -83,7 +83,10 @@ test("Course tournament alias applies exact selected venue filter", async ({
           "true",
         );
         await expect(
-          page.getByText("Selected venue event", { exact: true }).filter({ visible: true }),
+          page.getByRole("heading", { name: "Selected venue event", exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "Open Selected venue event", exact: true }),
         ).toBeVisible();
         await expect(page.getByText("Other venue event", { exact: true })).toHaveCount(0);
         expect(

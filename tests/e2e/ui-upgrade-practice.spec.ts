@@ -37,13 +37,13 @@ test("Practice full editor and evidence remain available on both surfaces", asyn
         false,
       );
       await page.getByRole("button", { name: "Evidence ledger", exact: true }).click();
+      const ledger = page.getByRole("dialog", { name: "Plan and measured results", exact: true });
+      await expect(ledger).toBeVisible();
       await expect(
-        page.getByRole("heading", { name: "Practice evidence ledger", exact: true }),
+        ledger.getByRole("heading", { name: "Practice block ledger", exact: true }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Close panel", exact: true }).click();
-      await expect(
-        page.getByRole("heading", { name: "Practice evidence ledger", exact: true }),
-      ).not.toBeVisible();
+      await ledger.getByRole("button", { name: "Close panel", exact: true }).click();
+      await expect(ledger).toBeHidden();
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(`P15-${surface}-${width}.png`) });
     }
