@@ -1,3 +1,4 @@
+import { getCourseVisits } from "@/lib/course-visit-data";
 import Link from "next/link";
 import { MapPinned } from "lucide-react";
 import styles from "@/app/course-twins/course-twin-catalogue.module.css";
@@ -11,7 +12,26 @@ export const dynamic = "force-dynamic";
 
 export default async function CourseTwinCataloguePage() {
   const userId = await requireCurrentUserId();
-  const twins = await listAvailableCourseTwins(userId);
+  const available = await listAvailableCourseTwins(userId);
+  const profiles = await getCourseVisits(
+    userId,
+    available.map((twin) => twin.courseId),
+  );
+  const twins = available.map((twin) => {
+    const profile = profiles.get(twin.courseId);
+    const visit = profile?.visit;
+    const routing = profile?.routing;
+    const revisit =
+      visit?.revisit && (!twin.mappedHoles || visit.revisit.number <= twin.mappedHoles)
+        ? { ...visit.revisit, context: visit.format }
+        : null;
+    return {
+      ...twin,
+      revisit,
+      routing:
+        routing && (!twin.mappedHoles || routing.holes === twin.mappedHoles) ? routing : null,
+    };
+  });
   return (
     <PageShell contentClassName="gap-3 sm:gap-4 lg:gap-5">
       <PageHeader

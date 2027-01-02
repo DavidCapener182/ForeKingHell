@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, Cuboid, Flag, Map, Mountain, Route } from "lucide-react";
+import type { CourseRouting } from "@/lib/course-visit";
+import { CourseRoutingMap } from "@/app/courses/course-routing-map";
 import { courseScenePreview } from "./scene-preview";
 import styles from "./course-twin-catalogue.module.css";
 
@@ -24,6 +26,8 @@ type CourseTwinCatalogueItem = {
   terrainResolutionM: number | null;
   warning: string | null;
   previewImageUrl?: string | null;
+  routing?: CourseRouting | null;
+  revisit?: { number: number; over: number; par: number; context: string } | null;
 };
 
 const decimalFormatter = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
@@ -125,81 +129,7 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
       {visibleTwins.length ? (
         <div className={styles.courses}>
           {visibleTwins.map((twin, index) => (
-            <Card key={twin.courseId} data-course-twin={twin.courseId} className={styles.course}>
-              <div className={styles.media}>
-                <TwinPreview key={twin.previewImageUrl} twin={twin} priority={index === 0} />
-                <Link
-                  href={`/play/${twin.courseId}?quality=2d`}
-                  prefetch={false}
-                  className={styles.mapLink}
-                >
-                  <Map aria-hidden />
-                  2D map
-                </Link>
-              </div>
-              <div className={styles.copy}>
-                <div className={styles.location}>
-                  <span>{twin.country || "Mapped course"}</span>
-                  <Badge variant={twin.grade === "A" ? "default" : "secondary"}>
-                    Grade {twin.grade}
-                  </Badge>
-                </div>
-                <h2>{twin.name}</h2>
-                {twin.warning && <p className={styles.warning}>{twin.warning}</p>}
-              </div>
-              <div className={styles.actions}>
-                <Button asChild>
-                  <Link href={`/play/${twin.courseId}`} prefetch={false} className={styles.open}>
-                    <Cuboid aria-hidden /> Open Course Twin
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link
-                    href={`/play/${twin.courseId}?mode=plan`}
-                    aria-label="Plan this round"
-                    prefetch={false}
-                  >
-                    <Route aria-hidden />
-                    Round plan
-                  </Link>
-                </Button>
-              </div>
-              <details className={styles.facts}>
-                <summary>
-                  <span>
-                    <Flag aria-hidden />
-                    {twin.mappedHoles === null ? (
-                      <span>Not recorded</span>
-                    ) : (
-                      `${twin.mappedHoles} holes`
-                    )}
-                  </span>
-                  <span>
-                    <Mountain aria-hidden />
-                    {twin.terrainResolutionM == null ? (
-                      <span>Not recorded</span>
-                    ) : (
-                      `${decimalFormatter.format(twin.terrainResolutionM)} m terrain`
-                    )}
-                  </span>
-                  <span className="sr-only">Course details and 2D fallback</span>
-                  <ChevronDown aria-hidden />
-                </summary>
-                <p>
-                  Compare clubs using measured shots from your bag. Plan hole 1 for free or the full
-                  round with Pro.
-                </p>
-                {courseScenePreview(twin.courseId) && (
-                  <p>
-                    3D course preview · Hole {courseScenePreview(twin.courseId)?.hole}. Scenery is
-                    illustrative. Check hazards and green conditions before playing.
-                  </p>
-                )}
-                <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
-                  View mapped holes
-                </Link>
-              </details>
-            </Card>
+            <TwinCard twin={twin} key={twin.courseId} priority={index === 0} />
           ))}
         </div>
       ) : (
@@ -222,6 +152,137 @@ export function CourseTwinCatalogue({ twins }: { twins: CourseTwinCatalogueItem[
         />
       )}
     </div>
+  );
+}
+
+function TwinCard({ twin, priority }: { twin: CourseTwinCatalogueItem; priority: boolean }) {
+  const [view, setView] = useState<"scene" | "course" | "hole">("scene");
+  const layout = view !== "scene";
+  const revisit = twin.revisit;
+  const hole = view === "hole" && twin.routing?.focus ? revisit?.number : undefined;
+  const mapHref = `/play/${twin.courseId}?quality=2d` + (hole ? "&hole=" + hole : "");
+  return (
+    <Card data-course-twin={twin.courseId} className={styles.course}>
+      <div className={styles.media}>
+        {layout && twin.routing ? (
+          <div className={styles.layout} data-twin-layout>
+            <CourseRoutingMap
+              className={styles.diagram}
+              name={twin.name}
+              map={twin.routing}
+              hole={hole}
+            />
+            <div className={styles.layoutInfo}>
+              <strong>
+                {hole && revisit ? "Hole " + revisit.number : twin.routing.holes + " holes"}
+              </strong>
+              {hole && revisit && <span>Par {revisit.par}</span>}
+              <Link href={mapHref} prefetch={false}>
+                Open 2D map ↗
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <TwinPreview key={twin.previewImageUrl} twin={twin} priority={priority} />
+        )}
+        {twin.routing ? (
+          <button
+            type="button"
+            className={styles.mapLink}
+            onClick={() => setView(layout ? "scene" : "course")}
+          >
+            {layout ? <Cuboid aria-hidden /> : <Map aria-hidden />}
+            {layout ? "Course view" : "Layout"}
+          </button>
+        ) : (
+          <Link href={mapHref} prefetch={false} className={styles.mapLink}>
+            <Map aria-hidden />
+            2D map
+          </Link>
+        )}
+        <span className={styles.credit}>© OpenStreetMap contributors</span>
+      </div>
+      <div className={styles.copy}>
+        <div className={styles.location}>
+          <span>{twin.country || "Mapped course"}</span>
+          <Badge variant={twin.grade === "A" ? "default" : "secondary"}>Grade {twin.grade}</Badge>
+        </div>
+        <h2>{twin.name}</h2>
+        {revisit && (
+          <div className={styles.revisit}>
+            <span>
+              Last {revisit.context === "Course" ? "round" : "sim round"} · +{revisit.over} on hole{" "}
+              {revisit.number}
+            </span>
+            {twin.routing?.focus ? (
+              <button type="button" onClick={() => setView(hole ? "course" : "hole")}>
+                {hole ? "See all holes" : "Revisit hole " + revisit.number}
+              </button>
+            ) : (
+              <Link
+                href={`/play/${twin.courseId}?quality=2d&hole=${revisit.number}`}
+                prefetch={false}
+              >
+                Revisit hole {revisit.number}
+              </Link>
+            )}
+          </div>
+        )}
+        {twin.warning && <p className={styles.warning}>{twin.warning}</p>}
+      </div>
+      <div className={styles.actions}>
+        <Button asChild>
+          <Link
+            href={hole ? `/play/${twin.courseId}?hole=${hole}` : `/play/${twin.courseId}`}
+            prefetch={false}
+            className={styles.open}
+          >
+            <Cuboid aria-hidden /> {hole ? "Open hole " + hole : "Open Course Twin"}
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link
+            href={`/play/${twin.courseId}?mode=plan`}
+            aria-label="Plan this round"
+            prefetch={false}
+          >
+            <Route aria-hidden />
+            Round plan
+          </Link>
+        </Button>
+      </div>
+      <details className={styles.facts}>
+        <summary>
+          <span>
+            <Flag aria-hidden />
+            {twin.mappedHoles === null ? <span>Not recorded</span> : `${twin.mappedHoles} holes`}
+          </span>
+          <span>
+            <Mountain aria-hidden />
+            {twin.terrainResolutionM == null ? (
+              <span>Not recorded</span>
+            ) : (
+              `${decimalFormatter.format(twin.terrainResolutionM)} m terrain`
+            )}
+          </span>
+          <span className="sr-only">Course details and 2D fallback</span>
+          <ChevronDown aria-hidden />
+        </summary>
+        <p>
+          Compare clubs using measured shots from your bag. Plan hole 1 for free or the full round
+          with Pro.
+        </p>
+        {courseScenePreview(twin.courseId) && (
+          <p>
+            3D course preview · Hole {courseScenePreview(twin.courseId)?.hole}. Scenery is
+            illustrative. Check hazards and green conditions before playing.
+          </p>
+        )}
+        <Link href={`/courses/${twin.courseId}/holes`} prefetch={false}>
+          View mapped holes
+        </Link>
+      </details>
+    </Card>
   );
 }
 

@@ -32,7 +32,9 @@ describe("course library source", () => {
     expect(pageSource).toContain("lastPlayedAt");
     expect(pageSource).toContain("listAvailableCourseTwins");
     expect(pageSource).toContain("strategyReady: holeCount >= 9 && teeSetCount > 0");
-    expect(pageSource).toContain("const holeNumbers = new Map<string, Set<number>>()");
+    expect(pageSource).toContain("getCourseVisits(userId, visibleCourseIds)");
+    expect(librarySource).toContain("course.visit");
+    expect(librarySource).toContain("CourseRoutingMap");
     expect(pageSource).toContain("courseLocationLabel");
   });
 

@@ -39,7 +39,7 @@ describe("Course Twin catalogue page", () => {
     expect(source).toContain("Grade B uses real terrain with approximate putting contours.");
     expect(source).toContain("<CourseTwinCatalogue twins={twins} />");
     expect(catalogueSource).toContain("data-course-twin={twin.courseId}");
-    expect(catalogueSource).toContain("href={`/play/${twin.courseId}`}");
+    expect(catalogueSource).toContain("`/play/${twin.courseId}?hole=${hole}`");
     expect(catalogueSource).toContain("Open Course Twin");
     expect(catalogueSource).toContain("Grade {twin.grade}");
     expect(catalogueSource).toContain("DataToolbar");
@@ -54,14 +54,15 @@ describe("Course Twin catalogue page", () => {
     );
     expect(catalogueSource).toContain("styles.courses");
     expect(styles).toMatch(/repeat\(auto-(?:fit|fill), minmax\(min\(100%, 20rem\), 1fr\)\)/);
-    expect(catalogueSource).toContain("href={`/play/${twin.courseId}?quality=2d`}");
+    expect(catalogueSource).toContain("`/play/${twin.courseId}?quality=2d`");
+    expect(catalogueSource).toContain("CourseRoutingMap");
     expect(catalogueSource).toContain("object-contain");
     expect(catalogueSource).toContain("{twin.warning}");
     expect(catalogueSource).toContain("Course details and 2D fallback");
     expect(catalogueSource).toContain("<details");
     expect(catalogueSource).toContain("<summary");
     expect(catalogueSource).toContain("href={`/courses/${twin.courseId}/holes`}");
-    expect(catalogueSource.match(/href=\{`\/play\/\$\{twin\.courseId\}`\}/g)).toHaveLength(1);
+    expect(catalogueSource.match(/`\/play\/\$\{twin\.courseId\}`/g)).toHaveLength(1);
     expect(catalogueSource).toContain("prefetch={false}");
     expect(catalogueSource).not.toContain("@react-three");
     expect(catalogueSource).not.toContain("<Canvas");
