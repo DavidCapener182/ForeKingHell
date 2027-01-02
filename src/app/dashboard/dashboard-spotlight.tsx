@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Flag, Target } from "lucide-react";
 import { CarryChart, type CarryClub } from "./carry-chart";
+import type { DistanceUnitPreference } from "@/lib/units";
 import styles from "./spotlight.module.css";
 
 type SpotlightProps = {
@@ -11,6 +12,7 @@ type SpotlightProps = {
   href: string;
   action: string;
   clubs: CarryClub[];
+  units: DistanceUnitPreference;
 };
 
 export function DashboardSpotlight({
@@ -21,6 +23,7 @@ export function DashboardSpotlight({
   href,
   action,
   clubs,
+  units,
 }: SpotlightProps) {
   const Icon = round ? Flag : Target;
   return (
@@ -37,7 +40,7 @@ export function DashboardSpotlight({
           <ArrowRight size={18} aria-hidden />
         </Link>
       </section>
-      <CarryChart clubs={clubs} />
+      <CarryChart clubs={clubs} units={units} />
     </div>
   );
 }

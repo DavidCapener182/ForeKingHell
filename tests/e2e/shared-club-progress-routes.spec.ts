@@ -87,6 +87,9 @@ test("shared progress on real fixture routes: both Today surfaces and Dashboard"
         );
         const cardBefore = await panel.locator("[data-progress-cards]").innerText();
         await panel.getByRole("checkbox", { name: "3-session rolling average" }).check();
+        await expect(
+          panel.getByRole("checkbox", { name: "3-session rolling average" }),
+        ).toBeChecked();
         expect(await panel.locator("[data-progress-cards]").innerText()).toBe(cardBefore);
         await panel.getByLabel("Inspect session points").getByRole("button").first().tap();
         await expect(panel.locator("[data-inspected-session]")).not.toContainText("22 Sept 2026");
@@ -118,6 +121,10 @@ test("shared progress on real fixture routes: both Today surfaces and Dashboard"
           "active",
         );
         await page.goto(`/${route}`);
+        // Today opens its summary by default. Follow the same link a returning golfer uses.
+        if (route === "today") {
+          await page.getByRole("link", { name: "Club trends", exact: true }).click();
+        }
         await expect(panel.getByRole("tab", { name: "Ball speed", exact: true })).toHaveAttribute(
           "data-state",
           "active",
@@ -130,10 +137,10 @@ test("shared progress on real fixture routes: both Today surfaces and Dashboard"
           );
         }
       }
-      await page.goto("/today?date=2026-08-01");
+      await page.goto("/today?date=2026-08-01&panel=trends");
       await expect(page.locator("[data-club-progress]")).toContainText("No eligible full shots");
       await expect(page.locator("[data-progress-cards]")).toHaveCount(0);
-      await page.goto(`/today?session=${latest}&club=driver`);
+      await page.goto(`/today?session=${latest}&club=driver&panel=trends`);
       await expect(page.locator("[data-club-progress]")).not.toContainText("7i");
       await page
         .locator("[data-club-progress]")

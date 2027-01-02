@@ -31,7 +31,7 @@ export function NavigationSection({
         aria-controls={id}
         onClick={() => setManualOpen(!expanded)}
       >
-        {Icon && <Icon size={17} aria-hidden />}
+        {Icon && <Icon size={16} aria-hidden />}
         <span>
           {label}
           {!expanded && activeLabel ? <span className={styles.active}>{activeLabel}</span> : null}

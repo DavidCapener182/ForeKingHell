@@ -462,8 +462,8 @@ describe("desktop workbench chrome source", () => {
     const workspaceMenuBlock =
       source.match(/function WorkspaceLinksMenu\([\s\S]*?<DropdownMenuContent/)?.[0] ?? "";
 
-    expect(topbarBlock.match(/h-9 w-auto shrink-0 gap-2 px-2\.5/g)).toHaveLength(2);
-    expect(workspaceMenuBlock).toContain("relative h-9 w-auto shrink-0 gap-2 px-2.5");
+    expect(topbarBlock.match(/h-11 w-auto min-w-11 shrink-0 gap-2 px-3/g)).toHaveLength(2);
+    expect(workspaceMenuBlock).toContain("relative h-11 w-auto min-w-11 shrink-0 gap-2 px-3");
     expect(topbarBlock).not.toContain('className="size-9 px-2.5"');
     expect(workspaceMenuBlock).not.toContain("relative size-9 px-2.5");
   });

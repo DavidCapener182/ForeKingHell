@@ -780,7 +780,7 @@ export function DesktopWorkbenchChrome({
       <span hidden data-command-centre-ready={hydrated ? "true" : "false"} />
       {!commandOnly ? (
         <header
-          className="sticky top-0 z-40 hidden min-h-14 border-b border-border bg-background/92 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/82 lg:block"
+          className="sticky top-0 z-40 hidden min-h-14 border-b border-border bg-card px-4 py-2 sm:px-6 lg:block lg:px-8"
           data-desktop-workbench-hydrated={hydrated ? "true" : "false"}
           inert={!hydrated}
           aria-busy={hydrated ? undefined : true}
@@ -791,20 +791,25 @@ export function DesktopWorkbenchChrome({
             <button
               type="button"
               onClick={openCommandPalette}
-              className="focus-aaa ml-auto grid h-9 min-w-0 max-w-xl flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card/76 px-3 text-left text-sm text-muted-foreground shadow-sm outline-none transition-colors hover:border-primary/40 hover:bg-card lg:min-w-[12rem] 2xl:min-w-[18rem]"
+              className="focus-aaa ml-auto grid min-h-11 min-w-0 max-w-sm flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-background px-3 text-left text-sm text-muted-foreground outline-none hover:border-primary/40"
               aria-label="Open command palette"
+              title="Search pages, clubs, rounds, friends, courses or actions"
             >
               <Search className="size-4" aria-hidden />
-              <span className="truncate">
-                Search pages, clubs, rounds, friends, courses or actions
+              <span className={chromeStyles.searchLabel}>
+                Search<span> LM World Tour</span>
               </span>
-              <span className="hidden items-center gap-1 text-[11px] font-semibold text-muted-foreground lg:flex">
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
                 <ShortcutKey>⌘</ShortcutKey>
                 <ShortcutKey>K</ShortcutKey>
               </span>
             </button>
 
-            <Button asChild variant="outline" className="h-9 w-auto shrink-0 gap-2 px-2.5">
+            <Button
+              asChild
+              variant="outline"
+              className="h-11 w-auto min-w-11 shrink-0 gap-2 px-3 shadow-none"
+            >
               <Link href={pageAction.href} aria-label={pageAction.label}>
                 <PageActionIcon className="size-4" aria-hidden />
                 <span className="hidden xl:inline">{pageAction.label}</span>
@@ -815,7 +820,7 @@ export function DesktopWorkbenchChrome({
               <Button
                 type="button"
                 variant="secondary"
-                className="h-9 w-auto shrink-0 gap-2 px-2.5"
+                className="h-11 w-auto min-w-11 shrink-0 gap-2 px-3 shadow-none"
                 onClick={() => setAssistantOpen(true)}
                 aria-label={`Open AI assistant for ${assistantContext.label}`}
               >
@@ -996,7 +1001,7 @@ function WorkspaceLinksMenu({
         <Button
           type="button"
           variant="outline"
-          className="relative h-9 w-auto shrink-0 gap-2 px-2.5"
+          className="relative h-11 w-auto min-w-11 shrink-0 gap-2 px-3 shadow-none"
           aria-label="Open workbench menu"
         >
           <SlidersHorizontal className="size-4" aria-hidden />
@@ -1004,7 +1009,7 @@ function WorkspaceLinksMenu({
           {savedCount > 0 ? (
             <Badge
               variant="secondary"
-              className="absolute -right-1 -top-1 h-4 min-w-4 px-1 text-[10px] leading-4 2xl:static 2xl:ml-auto 2xl:h-5 2xl:px-1.5"
+              className="absolute right-0 top-0 h-4 min-w-4 px-1 text-[10px] leading-4 2xl:static 2xl:ml-auto 2xl:h-5 2xl:px-1.5"
             >
               {savedCount > 9 ? "9+" : savedCount}
             </Badge>

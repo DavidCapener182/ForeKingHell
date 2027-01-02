@@ -253,6 +253,30 @@
     }
   }
 }
+:global([data-dashboard-ui]) .header[data-ui-page-header] .copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  max-width: none;
+}
+:global([data-dashboard-ui]) .header[data-ui-page-header] .description {
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+@container (max-width: 21rem) {
+  :global([data-dashboard-ui]) .header[data-ui-page-header] .copy {
+    gap: 0.25rem 0.5rem;
+  }
+  :global([data-dashboard-ui]) .header[data-ui-page-header] .title {
+    font-size: 1.5rem;
+  }
+  :global([data-dashboard-ui]) .header[data-ui-page-header] .description {
+    font-size: 0.75rem;
+  }
+}
 @media (max-width: 1023px) {
   :global([data-app-surface="companion"]) .header[data-ui-page-header] {
     font-family: inherit;

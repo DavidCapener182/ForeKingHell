@@ -5,7 +5,7 @@ export function WorkbenchBreadcrumbs({ items: breadcrumbItems }: { items: Workbe
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <Link
         href="/dashboard"
-        className="focus-aaa inline-flex min-h-11 items-center rounded-md px-2 py-1 font-semibold text-foreground outline-none hover:bg-muted/55"
+        className="focus-aaa -ml-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 font-semibold text-foreground outline-none hover:bg-muted/55"
       >
         Home
       </Link>
