@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientReady } from "@/hooks/use-client-ready";
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -122,6 +123,7 @@ export function ProgressComparison({
   snapshot?: ReactNode;
   confidence?: ReactNode;
 }) {
+  const ready = useClientReady();
   const query = useSearchParams();
   const router = useRouter();
   const scope = comparisonScope(clubs, new URLSearchParams(query.toString()));
@@ -170,6 +172,7 @@ export function ProgressComparison({
         <h2 className="text-xl font-semibold">Measured club history</h2>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <UntitledTextField
+            disabled={!ready}
             label="Search clubs"
             name="clubSearch"
             type="search"
@@ -177,6 +180,7 @@ export function ProgressComparison({
             onValueChange={setSearch}
           />
           <UntitledSelect
+            disabled={!ready}
             label="Comparison club"
             name="compareClub"
             value={scope.club?.clubId ?? ""}
@@ -184,6 +188,7 @@ export function ProgressComparison({
             onValueChange={(value) => update({ compareClub: value })}
           />
           <UntitledSelect
+            disabled={!ready}
             label="Comparison measure"
             name="compareMeasure"
             value={measure ?? ""}
@@ -202,6 +207,7 @@ export function ProgressComparison({
           </p>
           <Button
             variant="outline"
+            disabled={!ready}
             onClick={() => {
               setFrom(scope.from);
               setTo(scope.to);
@@ -213,6 +219,7 @@ export function ProgressComparison({
           </Button>
           <Button
             variant="ghost"
+            disabled={!ready}
             onClick={() => {
               setSearch("");
               update({
@@ -259,6 +266,7 @@ export function ProgressComparison({
                 {points.map((item) => (
                   <Button
                     key={item.sessionId}
+                    disabled={!ready}
                     variant={point?.sessionId === item.sessionId ? "default" : "outline"}
                     aria-pressed={point?.sessionId === item.sessionId}
                     onClick={() => setPointId(item.sessionId)}
