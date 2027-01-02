@@ -54,6 +54,7 @@ export function ImportWorkspaceChoice({
       <div hidden={!full}>
         {fullVisited ? (
           <ImportForm
+            key={sample ? "sample" : "csv"}
             defaultDistanceUnit={defaultDistanceUnit}
             startWithSampleData={sample}
             practicePlanId={practicePlanId}

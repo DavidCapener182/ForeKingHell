@@ -24,6 +24,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CourseOverlay } from "@/app/import/course-overlay";
+import { importReceiptData } from "./import-receipt-data";
+import { ImportReceipt } from "./import-receipt";
 import { ImportStepper } from "@/app/import/import-stepper";
 import { SaveChecklistCard } from "@/app/import/save-checklist-card";
 import { ScorecardExtractionPanel } from "@/app/import/scorecard-extraction-panel";
@@ -388,16 +390,18 @@ export function ImportForm({
         file.parsed.source === "rapsodo" &&
         analyzeRapsodoCsvColumns(file.rawCsvText, { columnMapping }).needsManualMapping,
     );
-  const unresolvedClubs = parsedFiles.some((file) =>
-    file.parsed.shots.some(
-      (shot) =>
-        (shot.clubType === "unknown" ||
-          shot.clubType === "other" ||
-          shot.clubIdentityProvenance === "unknown" ||
-          shot.clubIdentityProvenance === "inferred") &&
-        !clubCorrections[file.id]?.[shot.rowNumber],
-    ),
+  const receipt = useMemo(
+    () =>
+      importReceiptData(parsedFiles, (file, shot) => ({
+        club: clubCorrections[file.id]?.[shot.rowNumber],
+        needsMapping:
+          invalidMappings ||
+          (isCourseUpload &&
+            (parsedFiles.length > 1 || !courseShotByRowNumber.has(shot.rowNumber))),
+      })),
+    [clubCorrections, courseShotByRowNumber, invalidMappings, isCourseUpload, parsedFiles],
   );
+  const unresolvedClubs = receipt.unresolved > 0;
   const canSave =
     !limitDetails &&
     allowance.state?.allowed !== false &&
@@ -425,6 +429,27 @@ export function ImportForm({
         scorecard.holes.length > 0 &&
         courseAssignedShotCount === aggregate.shotCount)) &&
     !isPending;
+
+  function nextAction() {
+    if (isPending) return;
+    if (parseError) return { href: "#import-read-errors", label: "Review file errors" };
+    if (startWithSampleData) return { href: "#import-preview", label: "Explore sample shots" };
+    if (!settingsConfirmed || !sessionDate)
+      return { href: "#import-settings", label: "Review session settings" };
+    if (invalidMappings) return { href: "#import-columns", label: "Check columns" };
+    if (unresolvedClubs) return { href: "#import-preview", label: "Check clubs" };
+    if (
+      isCourseUpload &&
+      (scorecard.holes.length === 0 || (hasExtractedScorecard && !scorecardReviewed))
+    )
+      return { href: "#import-round", label: "Review scorecard" };
+    if (isCourseUpload && courseAssignedShotCount !== aggregate.shotCount)
+      return { href: "#import-holes", label: "Check hole assignments" };
+    if (aggregate.warnings.length && !warningsReviewed)
+      return { href: "#import-warnings", label: "Review warnings" };
+    if (!aggregate.shotCount) return { href: "#import-columns", label: "Check columns" };
+    return { href: "#import-save", label: "Review before saving" };
+  }
 
   async function readSelectedFiles(files: FileList | File[]) {
     cancelScorecardExtraction();
@@ -746,24 +771,29 @@ export function ImportForm({
     <section className="min-w-0" data-import-ready={isHydrated ? "true" : "false"}>
       {limitDetails ? (
         <ImportLimitNotice details={limitDetails} />
-      ) : (
+      ) : allowance.state?.allowed === false ? (
         <ImportAllowancePanel state={allowance.state} error={allowance.error} />
-      )}
+      ) : null}
       <div className="mx-auto flex w-full max-w-none flex-col gap-6">
-        {saveState.status !== "queued" && (
-          <ImportStepper
-            isCourseUpload={isCourseUpload}
-            hasFiles={uploadedFiles.length > 0}
-            hasShots={aggregate.shotCount > 0}
-            hasCourseMapping={!isCourseUpload || courseAssignedShotCount === aggregate.shotCount}
-            hasWarnings={aggregate.warnings.length > 0 && !warningsReviewed}
-            canSave={canSave}
-            settingsConfirmed={settingsConfirmed}
-            isPending={isPending}
-            saved={saveState.status === "success"}
-            error={saveState.status === "error"}
-          />
-        )}
+        {(uploadedFiles.length > 0 || saveState.status === "success") &&
+          saveState.status !== "queued" && (
+            <ImportStepper
+              isCourseUpload={isCourseUpload}
+              hasFiles={uploadedFiles.length > 0}
+              hasShots={aggregate.shotCount > 0}
+              hasCourseMapping={!isCourseUpload || courseAssignedShotCount === aggregate.shotCount}
+              hasWarnings={
+                (aggregate.warnings.length > 0 && !warningsReviewed) ||
+                unresolvedClubs ||
+                invalidMappings
+              }
+              canSave={canSave}
+              settingsConfirmed={settingsConfirmed}
+              isPending={isPending}
+              saved={saveState.status === "success"}
+              error={saveState.status === "error"}
+            />
+          )}
         {startWithSampleData ? (
           <Alert>
             <FlaskConical className="size-4" />
@@ -774,7 +804,10 @@ export function ImportForm({
                 measured export to create a real session.
               </p>
               <Button asChild size="sm" variant="outline" className="mt-3">
-                <Link href="/import?source=csv#csv-import" prefetch={false}>
+                <Link
+                  href={`/import?source=csv${practicePlanId ? "&practicePlanId=" + encodeURIComponent(practicePlanId) : ""}#csv-import`}
+                  prefetch={false}
+                >
                   Upload your own CSV
                 </Link>
               </Button>
@@ -953,19 +986,24 @@ export function ImportForm({
           />
         ) : null}
         <section className="grid gap-4" data-import-configuration>
-          <header>
-            <h2 className="text-xl font-semibold tracking-normal">
-              Choose files and configure the session
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Drag in one or more launch-monitor files. Obvious parse issues appear before save.
-            </p>
-          </header>
           <div className={uploadedFiles.length ? "grid gap-5 xl:grid-cols-2" : "grid gap-5"}>
             <div id="import-files" className="grid min-w-0 scroll-mt-28 content-start gap-5">
               <UploadDropzone
+                receipt={
+                  parsedFiles.length && !readProgress && !isParsing ? (
+                    <ImportReceipt
+                      data={receipt}
+                      sample={startWithSampleData}
+                      next={nextAction()}
+                    />
+                  ) : null
+                }
+                sample={startWithSampleData}
                 disabled={
-                  !isHydrated || Boolean(limitDetails) || allowance.state?.allowed === false
+                  !isHydrated ||
+                  isPending ||
+                  Boolean(limitDetails) ||
+                  allowance.state?.allowed === false
                 }
                 fileInputRef={fileInputRef}
                 isDragging={isDragging}
@@ -1007,44 +1045,48 @@ export function ImportForm({
                   onConfirm={() => setSettingsConfirmed(true)}
                 />
 
-                <ColumnMappingPanel
-                  files={uploadedFiles}
-                  samples={Object.fromEntries(
-                    (parsedFiles[0]?.parsed.headers ?? []).map((header) => [
-                      header,
-                      (parsedFiles[0]?.parsed.shots ?? [])
-                        .slice(0, 3)
-                        .map((shot) => shot.sourceRawJson[header])
-                        .filter(Boolean),
-                    ]),
-                  )}
-                  columnMapping={columnMapping}
-                  onColumnMappingChange={(value) => {
-                    setColumnMapping(value);
-                    setWarningsReviewed(false);
-                  }}
-                />
-                {isCourseUpload ? (
-                  <ScorecardExtractionPanel
-                    scorecardImageInputRef={scorecardImageInputRef}
-                    scorecardExtractState={scorecardExtractState}
-                    courseName={courseName}
-                    scorecardText={scorecardText}
-                    holeCount={scorecard.holes.length}
-                    totalYards={scorecard.holes.reduce((total, hole) => total + hole.yards, 0)}
-                    onApplySawgrassPreset={applySawgrassPreset}
-                    onExtractScorecardImage={extractScorecardImage}
-                    onCourseNameChange={(value) => {
-                      cancelScorecardExtraction();
-                      setCourseName(value);
-                      setScorecardReviewed(false);
-                    }}
-                    onScorecardTextChange={(value) => {
-                      cancelScorecardExtraction();
-                      setScorecardText(value);
-                      setScorecardReviewed(false);
+                <div id="import-columns" className="scroll-mt-28">
+                  <ColumnMappingPanel
+                    files={uploadedFiles}
+                    samples={Object.fromEntries(
+                      (parsedFiles[0]?.parsed.headers ?? []).map((header) => [
+                        header,
+                        (parsedFiles[0]?.parsed.shots ?? [])
+                          .slice(0, 3)
+                          .map((shot) => shot.sourceRawJson[header])
+                          .filter(Boolean),
+                      ]),
+                    )}
+                    columnMapping={columnMapping}
+                    onColumnMappingChange={(value) => {
+                      setColumnMapping(value);
+                      setWarningsReviewed(false);
                     }}
                   />
+                </div>
+                {isCourseUpload ? (
+                  <div id="import-round" className="scroll-mt-28">
+                    <ScorecardExtractionPanel
+                      scorecardImageInputRef={scorecardImageInputRef}
+                      scorecardExtractState={scorecardExtractState}
+                      courseName={courseName}
+                      scorecardText={scorecardText}
+                      holeCount={scorecard.holes.length}
+                      totalYards={scorecard.holes.reduce((total, hole) => total + hole.yards, 0)}
+                      onApplySawgrassPreset={applySawgrassPreset}
+                      onExtractScorecardImage={extractScorecardImage}
+                      onCourseNameChange={(value) => {
+                        cancelScorecardExtraction();
+                        setCourseName(value);
+                        setScorecardReviewed(false);
+                      }}
+                      onScorecardTextChange={(value) => {
+                        cancelScorecardExtraction();
+                        setScorecardText(value);
+                        setScorecardReviewed(false);
+                      }}
+                    />
+                  </div>
                 ) : null}
                 {scorecardExtractState.status === "loading" ? (
                   <Button
@@ -1076,13 +1118,16 @@ export function ImportForm({
           </div>
         </section>
 
+        {!limitDetails && allowance.state?.allowed !== false && (
+          <ImportAllowancePanel state={allowance.state} error={allowance.error} />
+        )}
         {isParsing ? (
           <p role="status" className="text-sm text-muted-foreground">
             Parsing source data…
           </p>
         ) : null}
         {parseError ? (
-          <Alert variant="destructive">
+          <Alert id="import-read-errors" className="scroll-mt-28" variant="destructive">
             <AlertTitle>Could not read the selected files</AlertTitle>
             <AlertDescription>{parseError}</AlertDescription>
             <ul className="mt-3 space-y-2">
@@ -1106,7 +1151,7 @@ export function ImportForm({
           </Alert>
         ) : null}
         {uploadedFiles.length > 0 && aggregate.warnings.length > 0 ? (
-          <Alert>
+          <Alert id="import-warnings" className="scroll-mt-28">
             <AlertCircle className="size-4" />
             <AlertTitle>Review import settings</AlertTitle>
             <AlertDescription>
@@ -1131,7 +1176,7 @@ export function ImportForm({
         ) : null}
 
         {uploadedFiles.length > 0 && isCourseUpload ? (
-          <Card className="premium-card">
+          <Card id="import-holes" className="premium-card scroll-mt-28">
             <CardHeader>
               <div className="flex items-start justify-between gap-4">
                 <div>

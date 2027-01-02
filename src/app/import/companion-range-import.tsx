@@ -1,4 +1,6 @@
 "use client";
+import { importReceiptData, clubNeedsConfirmation } from "./import-receipt-data";
+import { ImportReceipt } from "./import-receipt";
 import { useClientReady } from "@/hooks/use-client-ready";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -17,7 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -36,7 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatClubType, formatCompanionClubType } from "@/lib/club-format";
+import { formatClubType } from "@/lib/club-format";
 import { MAX_IMPORT_CSV_BYTES, formatMegabytes } from "@/lib/imports/import-limits";
 import type { RapsodoShotOverride } from "@/lib/imports/save-rapsodo-import";
 import { queueOfflineAction } from "@/lib/offline-queue";
@@ -84,9 +86,12 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     fileErrors,
     parseError,
     isParsing,
+    isDragging,
+    setIsDragging,
   } = useImportFiles(distanceUnit, AUTOMATIC_COLUMN_MAPPING);
   const [duplicate, setDuplicate] = useState<{
     checked: boolean;
+    failed?: boolean;
     duplicate: boolean;
     sessionId: string | null;
   }>({
@@ -104,13 +109,32 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     if (!file) return [];
     const groups = new Map<string, number[]>();
     for (const shot of file.parsed.shots) {
-      if (shot.clubType !== "unknown" && shot.clubType !== "other") continue;
+      if (!clubNeedsConfirmation(shot)) continue;
       const label = shot.clubTypeRaw?.trim() || "Unknown club";
       groups.set(label, [...(groups.get(label) ?? []), shot.rowNumber]);
     }
     return [...groups.entries()].map(([label, rowNumbers]) => ({ label, rowNumbers }));
   }, [file]);
-  const mappingsComplete = unknownGroups.every((group) => Boolean(clubMappings[group.label]));
+  const receipt = useMemo(
+    () =>
+      importReceiptData(parsedFiles, (_, shot) => {
+        const label = shot.clubTypeRaw?.trim() || "Unknown club";
+        return {
+          club:
+            clubNeedsConfirmation(shot) && Object.hasOwn(clubMappings, label)
+              ? clubMappings[label]
+              : undefined,
+        };
+      }),
+    [clubMappings, parsedFiles],
+  );
+  const mappingsComplete = !receipt.unresolved;
+  const pickingDisabled =
+    !ready ||
+    Boolean(limitDetails) ||
+    allowance.state?.allowed === false ||
+    Boolean(readProgress) ||
+    isParsing;
 
   useEffect(() => {
     if (!rawCsvText) return;
@@ -135,7 +159,7 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setDuplicate({ checked: true, duplicate: false, sessionId: null });
+          setDuplicate({ checked: true, failed: true, duplicate: false, sessionId: null });
         }
       });
     return () => {
@@ -151,6 +175,11 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     setClubMappings({});
     setDuplicate({ checked: false, duplicate: false, sessionId: null });
     clearFiles();
+    if (files?.length !== 1) {
+      setProgress("error");
+      setMessage("Choose one CSV for quick import, or use Full import workflow for several files.");
+      return;
+    }
     if (selected.size > MAX_IMPORT_CSV_BYTES) {
       setProgress("error");
       setMessage(
@@ -173,6 +202,7 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     if (
       ((Boolean(limitDetails) || allowance.state?.allowed === false) && !duplicate.duplicate) ||
       !file ||
+      !file.parsed.shotCount ||
       !mappingsComplete ||
       pending ||
       progress === "queued"
@@ -266,7 +296,21 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     ) : null;
   if (!file) {
     return (
-      <Card data-companion-csv-import>
+      <Card
+        data-companion-csv-import
+        data-csv-dropzone
+        className={isDragging ? "ring-2 ring-primary bg-primary/5" : undefined}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!pickingDisabled) setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+          if (!pickingDisabled) void chooseFiles(event.dataTransfer.files);
+        }}
+      >
         {limitDetails ? (
           <ImportLimitNotice details={limitDetails} />
         ) : (
@@ -279,7 +323,8 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
             </p>
             <CardTitle className="mt-1 text-2xl">Choose a range CSV</CardTitle>
             <p className="mt-2 text-sm leading-5 text-muted-foreground">
-              Pick one launch-monitor export. It is checked on this phone before anything is saved.
+              Choose one launch-monitor export or drop it here. You can check the shots before
+              saving.
             </p>
           </div>
         </CardHeader>
@@ -288,8 +333,10 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
           <Input
             ref={fileInputRef}
             id="companion-csv-file"
+            aria-label="Range CSV file"
+            tabIndex={-1}
             type="file"
-            disabled={!ready || Boolean(limitDetails) || allowance.state?.allowed === false}
+            disabled={pickingDisabled}
             className="sr-only"
             accept=".csv,text/csv,application/csv,application/vnd.ms-excel,text/plain"
             onChange={(event) => {
@@ -301,11 +348,12 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
             type="button"
             className="min-h-12 rounded-xl text-base"
             onClick={() => fileInputRef.current?.click()}
-            disabled={!ready || Boolean(limitDetails) || allowance.state?.allowed === false}
+            disabled={pickingDisabled}
           >
             <FileUp className="size-5" aria-hidden />
             Choose CSV from Files
           </Button>
+          {isParsing && !readProgress ? <p role="status">Checking your CSV…</p> : null}
           {readProgress ? (
             <OperationStatus
               status="working"
@@ -336,16 +384,11 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     );
   }
 
-  const clubs = [
-    ...new Set(
-      file.parsed.shots.map((shot) =>
-        shot.clubType === "unknown" || shot.clubType === "other"
-          ? shot.clubLabel
-          : formatCompanionClubType(shot.clubType),
-      ),
-    ),
-  ];
-  const excludedRows = Math.max(0, file.parsed.rowCount - file.parsed.shotCount - 1);
+  const next = !mappingsComplete
+    ? { href: "#quick-clubs", label: "Confirm clubs" }
+    : file.parsed.warnings.length && receipt.review
+      ? { href: "#quick-warnings", label: "Check readings" }
+      : { href: "#quick-review", label: "Review session details" };
   const workflowSteps = importWorkflowSteps({
     duplicateChecked: duplicate.checked,
     mappingsComplete,
@@ -356,26 +399,18 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
     <div className="grid gap-4" data-companion-csv-confirmation>
       {readErrors}
       <OperationStepper steps={workflowSteps} label="CSV import progress" compact />
-      <Card data-import-preview-card>
-        <CardHeader>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              Ready to save
-            </p>
-            <CardTitle className="mt-1 break-words text-xl">{file.fileName}</CardTitle>
-          </div>
-          <CardAction>
-            <Badge variant={unknownGroups.length === 0 ? "default" : "outline"}>
-              {unknownGroups.length === 0 ? "Clubs matched" : "Check clubs"}
-            </Badge>
-          </CardAction>
-        </CardHeader>
+      {isParsing ? (
+        <p role="status">Checking your CSV…</p>
+      ) : (
+        <ImportReceipt data={receipt} next={next} />
+      )}
+      <Card data-import-preview-card id="quick-review" className="scroll-mt-28 min-w-0">
         <CardContent className="grid gap-4">
           <Table aria-label="Parsed session summary" className="text-sm">
             <TableHeader>
               <TableRow>
                 <TableHead>Session field</TableHead>
-                <TableHead className="text-right">Imported value</TableHead>
+                <TableHead className="text-right">Preview value</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -384,14 +419,12 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
                 ["Session date", formatDate(file.parsed.exportedAtIso)],
                 ["Session type", "Range practice"],
                 ["Shots", String(file.parsed.shotCount)],
-                ["Clubs", clubs.join(", ") || "Needs mapping"],
                 [
                   "Distance unit",
                   file.parsed.detectedDistanceUnit === "unknown"
                     ? distanceUnit
                     : file.parsed.detectedDistanceUnit,
                 ],
-                ["Excluded rows", String(excludedRows)],
               ].map(([label, value]) => (
                 <TableRow key={label}>
                   <TableCell className="font-medium">{label}</TableCell>
@@ -405,9 +438,11 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
             <Badge variant={duplicate.duplicate ? "destructive" : "secondary"}>
               {!duplicate.checked
                 ? "Checking…"
-                : duplicate.duplicate
-                  ? "Already imported"
-                  : "New session"}
+                : duplicate.failed
+                  ? "Unavailable"
+                  : duplicate.duplicate
+                    ? "Already imported"
+                    : "New session"}
             </Badge>
           </div>
           {duplicate.duplicate ? (
@@ -443,7 +478,11 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
       </Card>
 
       {unknownGroups.length > 0 ? (
-        <Card data-uncertain-club-mappings>
+        <Card
+          id="quick-clubs"
+          className="scroll-mt-28 min-w-0 [overflow-wrap:anywhere]"
+          data-uncertain-club-mappings
+        >
           <CardHeader>
             <div>
               <CardTitle>Confirm uncertain clubs</CardTitle>
@@ -462,7 +501,7 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
                   Choose the club once for every listed source row.
                 </FieldDescription>
                 <Select
-                  value={clubMappings[group.label] ?? ""}
+                  value={Object.hasOwn(clubMappings, group.label) ? clubMappings[group.label] : ""}
                   onValueChange={(value) =>
                     setClubMappings((current) => ({ ...current, [group.label]: value }))
                   }
@@ -488,9 +527,13 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
       ) : null}
 
       {file.parsed.warnings.length > 0 ? (
-        <Collapsible className="rounded-xl border bg-card px-4 py-2" data-validation-alert>
+        <Collapsible
+          id="quick-warnings"
+          className="scroll-mt-28 rounded-xl border bg-card px-4 py-2 [overflow-wrap:anywhere]"
+          data-validation-alert
+        >
           <CollapsibleTrigger className="focus-aaa flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left text-sm font-semibold outline-none">
-            Questionable rows ({file.parsed.warnings.length})
+            Source warnings ({file.parsed.warnings.length})
             <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -510,7 +553,8 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
 
       <Card
         size="sm"
-        className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-20 gap-2 bg-card/95 py-2 shadow-lg backdrop-blur"
+        className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-20 gap-2 bg-card/95 py-2 shadow-lg backdrop-blur data-[needs-mapping=true]:static [@media(max-height:680px)]:static"
+        data-needs-mapping={!mappingsComplete}
         aria-live="polite"
         data-import-sticky-footer
       >
@@ -528,11 +572,12 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
           <ButtonGroup className="w-full">
             <Button
               type="button"
-              className="min-h-12 flex-1 rounded-xl text-base"
+              className="h-auto min-h-12 min-w-0 flex-1 rounded-xl whitespace-normal text-sm leading-tight"
               onClick={save}
               disabled={
                 ((Boolean(limitDetails) || allowance.state?.allowed === false) &&
                   !duplicate.duplicate) ||
+                !file.parsed.shotCount ||
                 !mappingsComplete ||
                 pending ||
                 !duplicate.checked ||
@@ -546,7 +591,7 @@ export function CompanionRangeImport({ practicePlanId }: { practicePlanId: strin
             <Button
               type="button"
               variant="outline"
-              className="min-h-12 shrink-0"
+              className="min-h-12 shrink-0 px-2"
               onClick={reset}
               disabled={pending}
             >

@@ -1,5 +1,5 @@
 "use client";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { FileText, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -26,6 +26,8 @@ export function UploadDropzone({
   isDragging,
   readProgress,
   files,
+  receipt,
+  sample = false,
   setIsDragging,
   onFilesSelected,
   onClear,
@@ -39,6 +41,8 @@ export function UploadDropzone({
   isDragging: boolean;
   readProgress: ReadProgress;
   files: UploadDropzoneFile[];
+  receipt?: ReactNode;
+  sample?: boolean;
   setIsDragging: (value: boolean) => void;
   onFilesSelected: (files: FileList | File[]) => void | Promise<void>;
   onClear: () => void;
@@ -47,12 +51,13 @@ export function UploadDropzone({
   onRetry?: (file: File) => void | Promise<void>;
   onDismissError?: (id: string) => void;
 }) {
-  const reading = disabled || Boolean(readProgress);
+  const reading = sample || disabled || Boolean(readProgress);
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3" data-import-upload-table>
       <input
         ref={fileInputRef}
         id="csv-file"
+        aria-label="Choose CSV files"
         className="hidden"
         type="file"
         disabled={reading}
@@ -65,6 +70,7 @@ export function UploadDropzone({
         }}
       />
       <div
+        data-csv-dropzone
         onDragOver={(event) => {
           event.preventDefault();
           if (!reading) setIsDragging(true);
@@ -76,31 +82,39 @@ export function UploadDropzone({
           if (!reading) void onFilesSelected(event.dataTransfer.files);
         }}
         className={cn(
-          "grid min-w-0 place-items-center gap-3 rounded-xl border border-dashed bg-card p-5 text-center",
-          isDragging && "border-primary bg-primary/5",
+          "grid min-w-0 grid-cols-1 gap-3 rounded-xl",
+          !receipt &&
+            "place-items-center border border-dashed border-primary/45 bg-primary/[.035] p-5 text-center sm:py-8",
+          isDragging && "ring-2 ring-primary bg-primary/5",
         )}
       >
-        <UploadCloud className="size-8 text-primary" aria-hidden />
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-12"
-          disabled={reading}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          Choose CSV files
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          Or drop files here. Up to {MAX_IMPORT_FILES_PER_BATCH} CSV files,{" "}
-          {formatMegabytes(MAX_IMPORT_CSV_BYTES)} each.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Use the scorecard image picker for photos when importing a simulated course.
-        </p>
+        {receipt ?? <UploadCloud className="size-9 text-primary" aria-hidden />}
+        {!sample ? (
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-center gap-3",
+              receipt && "justify-start",
+            )}
+          >
+            <Button
+              type="button"
+              variant={receipt ? "outline" : "default"}
+              className="min-h-12"
+              disabled={reading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {receipt ? "Add CSV files" : "Choose CSV files"}
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              Or drop files here. Up to {MAX_IMPORT_FILES_PER_BATCH} CSV files,{" "}
+              {formatMegabytes(MAX_IMPORT_CSV_BYTES)} each.
+            </p>
+          </div>
+        ) : null}
       </div>
       {readProgress ? (
         <div role="status" className="rounded-xl border border-border p-3">
-          <p className="break-words text-sm">
+          <p className="[overflow-wrap:anywhere] text-sm">
             Reading {readProgress.fileName} · {percent(readProgress)}%
           </p>
           <Progress
@@ -112,7 +126,7 @@ export function UploadDropzone({
       ) : null}
       {errors.map((error) => (
         <div role="alert" key={error.id} className="rounded-xl border border-destructive/40 p-3">
-          <p className="break-words text-sm font-semibold">{error.file.name}</p>
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">{error.file.name}</p>
           <p className="mt-1 text-sm text-destructive">{error.message}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {onRetry ? (
@@ -139,9 +153,9 @@ export function UploadDropzone({
           </div>
         </div>
       ))}
-      {files.length ? (
+      {files.length && !sample ? (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Selected files · {files.length}</h3>
             <Button
               type="button"
@@ -155,11 +169,13 @@ export function UploadDropzone({
           </div>
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {files.map((file) => (
-              <li key={file.id} className="min-w-0 p-3">
+              <li key={file.id} className="min-w-0 p-3 [overflow-wrap:anywhere]">
                 <div className="flex items-start gap-2">
                   <FileText size={18} className="mt-1 shrink-0 text-primary" aria-hidden />
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-semibold">{file.fileName}</p>
+                    <p className="[overflow-wrap:anywhere] text-sm font-semibold">
+                      {file.fileName}
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {file.parsed.shotCount} shots · {file.parsed.detectedDistanceUnit} ·{" "}
                       {file.parsed.exportedAtIso
@@ -183,7 +199,8 @@ export function UploadDropzone({
                 {file.parsed.warnings?.length ? (
                   <details className="mt-2">
                     <summary className="min-h-11 cursor-pointer py-2 text-sm">
-                      {file.parsed.warnings.length} parse warnings
+                      {file.parsed.warnings.length} parse{" "}
+                      {file.parsed.warnings.length === 1 ? "warning" : "warnings"}
                     </summary>
                     <ul className="list-disc space-y-1 pl-5 text-xs">
                       {file.parsed.warnings.map((warning, index) => (

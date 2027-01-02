@@ -98,7 +98,10 @@ test("Import preserves owned practice context through both surfaces and source c
           await check(page).toHaveURL(/source=csv/);
           await check(page).toHaveURL(new RegExp(id));
           await check(form).toBeVisible();
-          await form.getByRole("button", { name: "Clear batch", exact: true }).click();
+          await check(form.locator("[data-import-receipt]")).toHaveCount(0);
+          await check(
+            form.getByRole("button", { name: "Choose CSV files", exact: true }),
+          ).toBeEnabled();
         }
         await form
           .locator('input[type="file"]')

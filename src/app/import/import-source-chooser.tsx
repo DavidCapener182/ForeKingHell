@@ -1,7 +1,7 @@
 "use client";
 import { useImportAllowance } from "./import-allowance-panel";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Cloud, FileUp, FlaskConical, PenLine } from "lucide-react";
 import { UntitledRadioCards } from "@/components/untitled-ui/radio-cards";
@@ -11,23 +11,24 @@ export function ImportSourceChooser({
   connected,
   initialSource = "csv",
   companion = false,
+  children,
 }: {
   connected: boolean;
   initialSource?: string;
   companion?: boolean;
+  children?: ReactNode;
 }) {
   const [source, setSource] = useState(initialSource);
   const allowance = useImportAllowance();
   const uploadBlocked = source === "csv" && allowance.state?.allowed === false;
+  const showWorkspace = !companion && Boolean(children) && source === initialSource;
   const query = useSearchParams();
   const next = new URLSearchParams(query.toString());
   next.set("source", source);
   const href =
     source === "rapsodo"
       ? `/rapsodo${query.get("practicePlanId") ? `?practicePlanId=${encodeURIComponent(query.get("practicePlanId")!)}` : ""}`
-      : source === "csv" && !companion && initialSource !== "sample"
-        ? "#csv-import"
-        : `/import?${next.toString()}#csv-import`;
+      : `/import?${next.toString()}#csv-import`;
   return (
     <section className="grid min-w-0 gap-3" data-import-source-card>
       <UntitledRadioCards
@@ -61,19 +62,21 @@ export function ImportSourceChooser({
         ]}
       />
       <div className="grid min-w-0 grid-cols-1 items-center gap-1 sm:flex sm:flex-wrap sm:gap-3">
-        <Button asChild={!uploadBlocked} disabled={uploadBlocked} className="min-h-11">
-          {uploadBlocked ? (
-            <span>Choose CSV files</span>
-          ) : (
-            <Link href={href} prefetch={false}>
-              {source === "rapsodo"
-                ? "Continue to R-Cloud"
-                : source === "sample"
-                  ? "Preview sample"
-                  : "Choose CSV files"}
-            </Link>
-          )}
-        </Button>
+        {!showWorkspace && (
+          <Button asChild={!uploadBlocked} disabled={uploadBlocked} className="min-h-11">
+            {uploadBlocked ? (
+              <span>Choose CSV files</span>
+            ) : (
+              <Link href={href} prefetch={false}>
+                {source === "rapsodo"
+                  ? "Continue to R-Cloud"
+                  : source === "sample"
+                    ? "Preview sample"
+                    : "Choose CSV files"}
+              </Link>
+            )}
+          </Button>
+        )}
         <Button asChild variant="ghost" className="min-h-11">
           <Link href="/rounds/new">
             <PenLine size={16} aria-hidden />
@@ -81,6 +84,7 @@ export function ImportSourceChooser({
           </Link>
         </Button>
       </div>
+      {children ? <div hidden={!showWorkspace}>{children}</div> : null}
     </section>
   );
 }
