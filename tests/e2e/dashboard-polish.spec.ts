@@ -8,6 +8,9 @@ test("Dashboard keeps the pinned measurements, units and carry gaps in sync", as
   await practice.open("/dashboard");
   const stats = page.locator("[data-pinned-stats]");
   await fits(stats);
+  const sessions = page.getByRole("group", { name: "Inspect session points" });
+  await expect(sessions.getByRole("button")).toHaveCount(2);
+  await fits(sessions);
   const db = practice.db;
   const [row] = await db`select count(*)::int as shots from fkh_shots where user_id =
     (select user_id from fkh_sessions where id = ${practice.sessionId})`;

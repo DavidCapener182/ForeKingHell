@@ -224,6 +224,20 @@
     grid-column: 1/-1;
   }
 }
+@container trends (max-width: 35rem) {
+  /* Keep full session labels in view, including controls at either end of long histories. */
+  .points:has(> :nth-child(2)) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 0.5rem) / 2);
+    scroll-snap-type: x proximity;
+  }
+  .points button {
+    padding: 0.5rem;
+    scroll-snap-align: start;
+    text-wrap: balance;
+  }
+}
 @container trends (max-width: 27rem) {
   .trends [role="tab"] {
     font-size: 0.8125rem;
