@@ -18,7 +18,7 @@ describe("tournaments event index", () => {
     expect(source).toContain("className={boardStyles.desktop}");
     expect(source).toContain("className={boardStyles.mobile}");
     expect(source).toContain("<TournamentEventTable events={events}");
-    expect(source).toContain("<TournamentMobileList events={events}");
+    expect(source).toContain("<TournamentFixtures events={events}");
     expect(source).toContain("filterTournamentEvents(filtered, tab)");
     expect(source).toContain("<TournamentIndexControls");
   });
@@ -54,7 +54,7 @@ describe("tournaments event index", () => {
   });
 
   it("uses the same real event collection for the mobile status tabs and list", () => {
-    expect(source).toContain("<TournamentMobileList events={events}");
+    expect(source).toContain("<TournamentFixtures events={events}");
     expect(controls).toContain("<UntitledTabs");
     expect(controls).toContain('url.searchParams.set("tab", key)');
     expect(source).not.toContain("MobileRouteTabs");

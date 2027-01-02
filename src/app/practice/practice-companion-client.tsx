@@ -1,4 +1,5 @@
 "use client";
+import { PracticeSequence } from "./practice-sequence";
 import { PracticeSourceEvidence } from "@/components/app/practice-source-evidence";
 
 import { useMobileActivity } from "@/components/app/use-mobile-activity";
@@ -604,9 +605,18 @@ export function PracticeCompanionClient({
               {activeMeasuredResult ? "Measured result" : `${plan.confidenceLabel} confidence`}
             </p>
           </div>
-          <p className="mobile-type-footnote text-muted-foreground">
-            {clubSummary(plan)} · {plan.blocks.length} blocks
-          </p>
+          {!activeMeasuredResult && !finished ? (
+            <PracticeSequence
+              blocks={plan.blocks}
+              selectedId={selectedBlock?.id}
+              onSelect={setSelectedIndex}
+              disabled={!hydrated || isPending}
+            />
+          ) : (
+            <p className="mobile-type-footnote text-muted-foreground">
+              {clubSummary(plan)} · {plan.blocks.length} blocks
+            </p>
+          )}
           {isPending ? (
             <OperationStatus
               status="working"

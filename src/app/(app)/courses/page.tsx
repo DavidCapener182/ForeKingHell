@@ -1,3 +1,4 @@
+import { getCourseVisits } from "@/lib/course-visit-data";
 import Link from "next/link";
 import { Suspense } from "react";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
@@ -14,9 +15,6 @@ import {
   courseRecordResults,
   courseRecords,
   courses,
-  holes,
-  sessions,
-  teeSets,
   userProfiles,
 } from "@/db/schema";
 import { getDb } from "@/db/client";
@@ -65,13 +63,14 @@ async function CoursesPageContent({
     <PageShell contentClassName="gap-5 lg:gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3 sm:border-b sm:border-border/70 sm:pb-5">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-primary sm:block">
             Course library
           </p>
           <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight tracking-tight text-foreground text-balance sm:text-4xl">
-            Find your next course
+            <span className="hidden sm:inline">Find your next course</span>
+            <span className="sm:hidden">Course library</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+          <p className="mt-2 hidden text-sm leading-6 text-muted-foreground sm:block sm:text-base">
             {library.length} courses · {library.filter((course) => course.strategyReady).length}{" "}
             ready for strategy · {library.filter((course) => course.courseTwinReady).length} with a
             Course Twin
@@ -130,92 +129,60 @@ async function getCourseLibraryData(): Promise<CourseLibraryEntry[]> {
 
   if (visibleCourseIds.length === 0) return [];
 
-  const [teeRows, holeRows, roundRows, recordRows, aliasRows, favouriteRows, availableTwins] =
-    await Promise.all([
-      db
-        .select({ courseId: teeSets.courseId })
-        .from(teeSets)
-        .where(inArray(teeSets.courseId, visibleCourseIds)),
-      db
-        .select({ courseId: holes.courseId, holeNumber: holes.holeNumber })
-        .from(holes)
-        .where(inArray(holes.courseId, visibleCourseIds)),
-      db
-        .select({ courseId: sessions.courseId, date: sessions.date })
-        .from(sessions)
-        .where(
-          and(
-            eq(sessions.userId, userId),
-            inArray(sessions.type, ["round", "simulator", "simulated_course", "real_round"]),
-          ),
+  const [profiles, recordRows, aliasRows, favouriteRows, availableTwins] = await Promise.all([
+    getCourseVisits(userId, visibleCourseIds),
+    db
+      .select({
+        courseId: courseRecords.courseId,
+        championVerificationStatus: courseRecordResults.verificationStatus,
+        championProfileUserId: userProfiles.userId,
+      })
+      .from(courseRecords)
+      .leftJoin(courseRecordResults, eq(courseRecords.bestResultId, courseRecordResults.id))
+      .leftJoin(userProfiles, eq(courseRecordResults.userId, userProfiles.userId))
+      .where(
+        and(
+          inArray(courseRecords.courseId, visibleCourseIds),
+          eq(courseRecords.scope, "public"),
+          eq(courseRecords.status, "active"),
         ),
-      db
-        .select({
-          courseId: courseRecords.courseId,
-          championVerificationStatus: courseRecordResults.verificationStatus,
-          championProfileUserId: userProfiles.userId,
-        })
-        .from(courseRecords)
-        .leftJoin(courseRecordResults, eq(courseRecords.bestResultId, courseRecordResults.id))
-        .leftJoin(userProfiles, eq(courseRecordResults.userId, userProfiles.userId))
-        .where(
-          and(
-            inArray(courseRecords.courseId, visibleCourseIds),
-            eq(courseRecords.scope, "public"),
-            eq(courseRecords.status, "active"),
-          ),
+      ),
+    db
+      .select({ courseId: courseProviderAliases.courseId })
+      .from(courseProviderAliases)
+      .where(inArray(courseProviderAliases.courseId, visibleCourseIds)),
+    db
+      .select({ courseId: courseFavourites.courseId })
+      .from(courseFavourites)
+      .where(
+        and(
+          eq(courseFavourites.userId, userId),
+          inArray(courseFavourites.courseId, visibleCourseIds),
         ),
-      db
-        .select({ courseId: courseProviderAliases.courseId })
-        .from(courseProviderAliases)
-        .where(inArray(courseProviderAliases.courseId, visibleCourseIds)),
-      db
-        .select({ courseId: courseFavourites.courseId })
-        .from(courseFavourites)
-        .where(
-          and(
-            eq(courseFavourites.userId, userId),
-            inArray(courseFavourites.courseId, visibleCourseIds),
-          ),
-        ),
-      listAvailableCourseTwins(userId),
-    ]);
+      ),
+    listAvailableCourseTwins(userId),
+  ]);
 
-  const teeCounts = countBy(teeRows.map((row) => row.courseId));
-  const holeNumbers = new Map<string, Set<number>>();
-  const roundsByCourse = new Map<string, { count: number; lastPlayedAt: Date | null }>();
   const recordsByCourse = countBy(recordRows.map((row) => row.courseId));
   const aliasesByCourse = countBy(aliasRows.map((row) => row.courseId));
   const favouriteCourseIds = new Set(favouriteRows.map((row) => row.courseId));
   const twinByCourse = new Map(availableTwins.map((twin) => [twin.courseId, twin]));
 
-  for (const row of holeRows) {
-    const numbers = holeNumbers.get(row.courseId) ?? new Set<number>();
-    numbers.add(row.holeNumber);
-    holeNumbers.set(row.courseId, numbers);
-  }
-
-  for (const round of roundRows) {
-    if (!round.courseId) continue;
-    const current = roundsByCourse.get(round.courseId) ?? { count: 0, lastPlayedAt: null };
-    current.count += 1;
-    if (!current.lastPlayedAt || round.date > current.lastPlayedAt)
-      current.lastPlayedAt = round.date;
-    roundsByCourse.set(round.courseId, current);
-  }
-
   const enriched = courseRows.map((course) => {
-    const holeCount = holeNumbers.get(course.id)?.size ?? 0;
-    const teeSetCount = teeCounts.get(course.id) ?? 0;
-    const rounds = roundsByCourse.get(course.id) ?? { count: 0, lastPlayedAt: null };
+    const profile = profiles.get(course.id)!;
+    const { holeCount, teeNames, roundCount, lastPlayedAt, visit, routing } = profile;
+    const teeSetCount = teeNames.length;
     const twin = twinByCourse.get(course.id);
 
     return {
       ...course,
       holeCount,
       teeSetCount,
-      roundCount: rounds.count,
-      lastPlayedAt: rounds.lastPlayedAt,
+      roundCount,
+      lastPlayedAt,
+      visit,
+      teeNames,
+      routing,
       recordCount: recordsByCourse.get(course.id) ?? 0,
       providerAliasCount: aliasesByCourse.get(course.id) ?? 0,
       strategyReady: holeCount >= 9 && teeSetCount > 0,
@@ -235,6 +202,9 @@ async function getCourseLibraryData(): Promise<CourseLibraryEntry[]> {
     mapPreviewAvailable: mapPreviewsEnabled,
     previewImageUrl: course.previewImageUrl,
     holeCount: course.holeCount,
+    visit: course.visit,
+    teeNames: course.teeNames,
+    routing: course.visit ? null : course.routing,
     roundCount: course.roundCount,
     lastPlayedAt: course.lastPlayedAt?.toISOString() ?? null,
     recordCount: course.recordCount,

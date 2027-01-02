@@ -44,10 +44,16 @@ import {
   type CoachEvidenceBrowserData,
 } from "@/lib/coach-evidence-browser";
 import { requireCurrentUserId } from "@/lib/current-user";
-import { getProgressData } from "@/lib/progress-data";
+import { getProgressData, type StockPosition } from "@/lib/progress-data";
 import type { ProgressSignal } from "@/lib/progress-summary";
 
 export const dynamic = "force-dynamic";
+
+type DiagnosisSample = {
+  carrySpreadYd: number | null;
+  carryConsistencyScore: number;
+  positions: StockPosition[];
+};
 
 type CoachSearchParams = Promise<{
   tab?: string | string[];
@@ -66,7 +72,7 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
   const params = await searchParams;
   const userId = await requireCurrentUserId();
   const [data, evidence, dataChatEntitlement] = await Promise.all([
-    getProgressData(userId),
+    getProgressData(userId, { includePositions: true }),
     getCoachEvidenceBrowserData(userId),
     getAiFeatureEntitlement(userId, "data_chat"),
   ]);
@@ -93,7 +99,6 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
 
   return (
     <PageShell>
-      <CoachDrillAutoSync enabled={shouldSyncDrillAwards} />
       <DesktopCoachWorkspace
         accountId={userId}
         sourceRecords={
@@ -105,6 +110,7 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
         topClubAnalytics={
           topClubData
             ? {
+                positions: topClubData.positions ?? [],
                 carrySpreadYd: topClubData.analytics.distance.carrySpreadYd,
                 carryConsistencyScore: topClubData.analytics.consistency.carryConsistencyScore,
               }
@@ -115,6 +121,7 @@ export default async function CoachPage({ searchParams }: { searchParams: CoachS
         canUseDataChat={canUseDataChat}
         monthlyRemaining={dataChatEntitlement.monthlyRemaining}
       />
+      <CoachDrillAutoSync enabled={shouldSyncDrillAwards} />
       <DriverDevelopmentPanel compact />
     </PageShell>
   );
@@ -137,7 +144,7 @@ async function DesktopCoachWorkspace({
   coach: CoachSummary;
   topClub: CoachClubCard | null;
   secondaryClub: CoachClubCard | null;
-  topClubAnalytics: { carrySpreadYd: number | null; carryConsistencyScore: number } | null;
+  topClubAnalytics: DiagnosisSample | null;
   evidence: CoachEvidenceBrowserData;
   activeTab: CoachTab;
   canUseDataChat: boolean;
@@ -148,17 +155,14 @@ async function DesktopCoachWorkspace({
       <PageHeader
         mobileArtwork="review"
         title="Coach"
-        description={
-          progressRecommendation(coach.summary)?.title ??
-          "Build a measured baseline for your next practice."
-        }
+        description={topClub ? undefined : "Build a measured baseline for your next practice."}
         actions={
           <>
-            <Button asChild>
-              <Link href={progressRecommendation(coach.summary)?.href ?? "/import"}>
-                {topClub ? "Build focused practice" : "Import a session"}
-              </Link>
-            </Button>
+            {!topClub && (
+              <Button asChild>
+                <Link href="/import">Import a session</Link>
+              </Button>
+            )}
             <CoachToolsMenu />
           </>
         }
@@ -230,7 +234,7 @@ function CoachDiagnosis({
   coach: CoachSummary;
   topClub: CoachClubCard;
   secondaryClub: CoachClubCard | null;
-  topClubAnalytics: { carrySpreadYd: number | null; carryConsistencyScore: number } | null;
+  topClubAnalytics: DiagnosisSample | null;
   latestRound: CoachEvidenceBrowserData["latestRound"];
 }) {
   const improving = improvingSignal(coach);
@@ -241,43 +245,33 @@ function CoachDiagnosis({
         className="overflow-hidden rounded-xl border bg-card shadow-sm"
         data-primary-diagnosis
       >
-        <div className="border-b bg-[linear-gradient(135deg,color-mix(in_srgb,var(--primary)_10%,var(--card)),var(--card)_58%)] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Primary diagnosis
-            </span>
-            <span className="text-sm font-medium text-muted-foreground">
-              {coachEvidenceConfidence(topClub)} · {topClub.sampleSize} clean shots
-            </span>
-          </div>
-          <h2 className="mt-6 text-lg font-medium tracking-normal text-muted-foreground">
-            Current evidence and practice priority
-          </h2>
-          <p className="mt-2 max-w-5xl text-2xl font-semibold tracking-tight text-balance text-foreground">
-            {progressRecommendation(coach.summary)?.title ??
-              `${topClub.clubName} ${topClub.issueLabel.toLowerCase()}`}
-          </p>
-        </div>
-
-        <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <DiagnosisRead label="What I see" icon={<CircleDotDashed className="size-4" />}>
-            {topClub.reason}
-          </DiagnosisRead>
-          <DiagnosisRead label="Why it matters" icon={<Target className="size-4" />}>
-            {whyItMatters(topClub)}
-          </DiagnosisRead>
-          <DiagnosisRead label="Confidence" icon={<Gauge className="size-4" />}>
-            <span className="flex items-center gap-3">
-              <strong className="text-2xl text-foreground">{topClub.trustIndex}%</strong>
-              <span>{confidenceDetail(topClub)}</span>
-            </span>
-          </DiagnosisRead>
-          <DiagnosisRead label="Next action" icon={<Crosshair className="size-4" />}>
-            <div className="grid gap-3">
-              <p>{topClub.drill}</p>
-              <CoachPracticeAction coach={coach} card={topClub} />
+        <div className="grid items-stretch lg:grid-cols-[1.25fr_1fr]">
+          <div className="flex min-w-0 flex-col">
+            <div className="grid gap-1 px-4 pt-4 sm:px-5 sm:pt-5">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                <strong className="font-semibold text-[var(--status-success-foreground)]">
+                  {topClub.clubName}
+                </strong>{" "}
+                · {coachEvidenceConfidence(topClub)} · {topClub.sampleSize} clean shots
+              </p>
+              <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">
+                <span className="sr-only">Current evidence and practice priority · </span>
+                {topClub.issueLabel}
+              </h2>
             </div>
-          </DiagnosisRead>
+            <DiagnosisRead label="What I see" icon={<CircleDotDashed className="size-4" />}>
+              {topClub.reason}
+            </DiagnosisRead>
+            <div className="mt-auto border-t bg-[var(--status-success-surface)]">
+              <DiagnosisRead label="Next action" icon={<Crosshair className="size-4" />}>
+                <div className="grid gap-2">
+                  <p className="font-medium">{topClub.drill}</p>
+                  <CoachPracticeAction coach={coach} card={topClub} />
+                </div>
+              </DiagnosisRead>
+            </div>
+          </div>
+          <DispersionVisual card={topClub} positions={topClubAnalytics?.positions ?? []} />
         </div>
       </section>
 
@@ -298,8 +292,15 @@ function CoachDiagnosis({
             Browse evidence
           </Link>
         </div>
-        <div className="grid gap-3 xl:grid-cols-3">
-          <DispersionVisual card={topClub} />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid content-start rounded-xl border bg-card md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+            <DiagnosisRead label="Why it matters" icon={<Target className="size-4" />}>
+              {whyItMatters(topClub)}
+            </DiagnosisRead>
+            <DiagnosisRead label="Confidence" icon={<Gauge className="size-4" />}>
+              <strong>{topClub.trustIndex}%</strong> · {confidenceDetail(topClub)}
+            </DiagnosisRead>
+          </div>
           <CarryConsistencyVisual
             stockCarryYd={topClub.stockCarryYd}
             carrySpreadYd={topClubAnalytics?.carrySpreadYd ?? null}
@@ -323,7 +324,8 @@ function CoachDiagnosis({
           index={1}
           title={`${topClub.clubName} · ${topClub.issueLabel}`}
           detail={topClub.drill}
-          action={<CoachPracticeAction coach={coach} card={topClub} />}
+          href={progressRecommendation(coach.summary)?.href ?? practiceHref("confidence", topClub)}
+          linkLabel="Build focused practice"
         />
         <CoachingPriority
           index={2}
@@ -361,69 +363,129 @@ function DiagnosisRead({
   children: ReactNode;
 }) {
   return (
-    <div className="p-5 xl:p-6">
+    <div className="px-4 py-3 sm:px-5 sm:py-4">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {icon}
         {label}
       </div>
-      <div className="mt-3 text-base leading-7 text-foreground/85">{children}</div>
+      <div className="mt-2 text-sm leading-relaxed text-foreground">{children}</div>
     </div>
   );
 }
 
-function DispersionVisual({ card }: { card: CoachClubCard }) {
-  const playableRate = card.playableRate ?? 0;
-  const shift = card.usualMiss === "Left" ? -18 : card.usualMiss === "Right" ? 18 : 0;
-  const spread = Math.max(10, Math.min(31, 34 - playableRate * 0.24));
-  const points = [
-    [50 + shift, 43],
-    [50 + shift * 0.6 - spread * 0.55, 57],
-    [50 + shift * 0.8 + spread * 0.45, 61],
-    [50 + shift * 0.35 - spread * 0.25, 34],
-    [50 + shift + spread * 0.55, 48],
-    [50 + shift * 0.4, 70],
-    [50 + shift * 0.7 - spread * 0.7, 74],
-  ];
-
+function DispersionVisual({
+  card,
+  positions,
+}: {
+  card: CoachClubCard;
+  positions: StockPosition[];
+}) {
+  const carries = positions.map((p) => p.carry);
+  const left = positions.filter((p) => p.side < 0).length;
+  const right = positions.filter((p) => p.side > 0).length;
+  const centre = positions.length - left - right;
+  const baseline =
+    card.stockCarryYd ?? (positions.length ? (Math.min(...carries) + Math.max(...carries)) / 2 : 0);
+  // One yard has the same length along both axes. Extend the plot for every
+  // measured miss instead of clamping outliers into the centre.
+  const radius =
+    Math.ceil(
+      Math.max(
+        5,
+        ...positions.map((p) => Math.max(Math.abs(p.carry - baseline), Math.abs(p.side) * 0.64)),
+      ) / 5,
+    ) * 5;
+  const scale = 72 / radius;
   return (
-    <EvidenceVisual label="Dispersion" value={card.usualMiss ?? "Needs data"}>
-      <svg
-        viewBox="0 0 100 86"
-        className="h-36 w-full"
-        role="img"
-        aria-label="Illustrative dispersion guide; points are not measured shot coordinates"
-      >
-        <ellipse cx="50" cy="52" rx="23" ry="31" fill="none" stroke="currentColor" opacity="0.12" />
-        <ellipse cx="50" cy="52" rx="11" ry="16" fill="none" stroke="currentColor" opacity="0.2" />
-        <path d="M50 15v74M12 52h76" stroke="currentColor" opacity="0.1" />
-        <circle cx="50" cy="52" r="2.8" className="fill-primary" />
-        {points.map(([x, y], index) => (
-          <circle
-            key={`${x}-${y}`}
-            cx={x}
-            cy={y}
-            r="2.7"
-            className="fill-foreground"
-            opacity={0.62 + index * 0.04}
-          />
-        ))}
-      </svg>
-      <p className="text-xs leading-5 text-muted-foreground">
-        Illustrative geometry, not individual shot positions. {card.sampleSize} clean shots in the
-        loaded club sample.
-      </p>
+    <figure
+      className="flex min-w-0 flex-col justify-center gap-2 border-t bg-muted/25 p-5 lg:border-t-0 lg:border-l"
+      data-coach-pattern
+    >
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
+        <strong className="text-sm font-semibold">{card.clubName} · Shot pattern</strong>
+        <span className="text-xs text-muted-foreground">
+          {positions.length} of {card.sampleSize} with positions
+        </span>
+      </figcaption>
+      {positions.length ? (
+        <>
+          <svg
+            viewBox="0 0 320 202"
+            className="mx-auto w-full max-w-[27rem] tabular-nums"
+            role="img"
+            aria-label={`${positions.length} measured positions. ${left} left, ${centre} on line and ${right} right. Carry ${Math.round(Math.min(...carries))} to ${Math.round(Math.max(...carries))} yards.`}
+          >
+            <rect
+              x="38"
+              y="8"
+              width="278"
+              height="164"
+              rx="12"
+              fill="var(--status-success-surface)"
+            />
+            <g fill="none" stroke="currentColor" strokeOpacity=".14">
+              <circle cx="177" cy="90" r="36" />
+              <circle cx="177" cy="90" r="72" />
+              <path d="M177 8V172 M38 90H316" strokeOpacity=".48" strokeDasharray="4 4" />
+              <path d="M38 18H316 M38 162H316" />
+            </g>
+            <g fill="var(--muted-foreground)" fontSize="11">
+              {[radius, 0, -radius].map((offset) => (
+                <text key={offset} x="32" y={94 - offset * scale} textAnchor="end">
+                  {Math.round(baseline + offset)}
+                </text>
+              ))}
+              <text x="38" y="192">
+                Left
+              </text>
+              <text x="177" y="192" textAnchor="middle">
+                Target line
+              </text>
+              <text x="316" y="192" textAnchor="end">
+                Right
+              </text>
+            </g>
+            {positions
+              .map((p, index) => (
+                <circle
+                  key={index}
+                  cx={177 + p.side * scale}
+                  cy={90 - (p.carry - baseline) * scale}
+                  r={index === 0 ? 5.5 : 4.2}
+                  stroke="var(--card)"
+                  strokeWidth="1.25"
+                  fill={index === 0 ? "var(--chart-4)" : "var(--chart-1)"}
+                  fillOpacity={index === 0 ? 1 : 0.82}
+                  data-measured-shot
+                >
+                  <title>{`${p.carry} yd carry · ${Math.abs(p.side)} yd ${p.side < 0 ? "left" : p.side > 0 ? "right" : "on line"}`}</title>
+                </circle>
+              ))
+              .reverse()}
+          </svg>
+          <p className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+            <span>Carry in yards · {radius} yd outer ring</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-chart-4" />
+              Latest plotted shot
+            </span>
+          </p>
+          <p className="mt-1 text-sm font-semibold tabular-nums">
+            {left} left · {centre} on line · {right} right
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Import shots with both measured carry and lateral distance to see your pattern.
+        </p>
+      )}
       <Link
-        className="inline-flex min-h-11 items-center text-sm underline"
+        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
         href={`/bag/${card.clubId}`}
       >
         Inspect measured club evidence
       </Link>
-      <p className="text-xs leading-5 text-muted-foreground">
-        {card.playableRate === null
-          ? "No scored window yet"
-          : `${card.playableRate}% playable in the current sample`}
-      </p>
-    </EvidenceVisual>
+    </figure>
   );
 }
 
@@ -548,8 +610,8 @@ function CoachPracticeAction({ coach, card }: { coach: CoachSummary; card: Coach
   if (!drill) return null;
   return (
     <div className="grid min-w-0 gap-2">
-      <p className="text-sm leading-6">
-        <strong>Target:</strong> {drill.target} {drill.winCondition}
+      <p className="text-sm leading-5">
+        <strong>Target ·</strong> {drill.target} {drill.winCondition}
       </p>
       <CoachPracticeDraftForm
         clubId={card.clubId}
@@ -565,9 +627,11 @@ function CoachingPriority({
   title,
   detail,
   href,
+  linkLabel,
   action,
 }: {
   index: number;
+  linkLabel?: string;
   title: string;
   detail: string;
   href?: string;
@@ -592,7 +656,12 @@ function CoachingPriority({
   return action ? (
     <div className="grid gap-3 border-b px-5 py-4 last:border-b-0">{content}</div>
   ) : (
-    <Link href={href!} prefetch={false} className={className}>
+    <Link
+      href={href!}
+      prefetch={false}
+      className={className}
+      aria-label={linkLabel ? title + " · " + linkLabel : undefined}
+    >
       {content}
     </Link>
   );

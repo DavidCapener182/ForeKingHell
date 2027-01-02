@@ -144,7 +144,7 @@ async function ProgressPage() {
       >
         <UntitledPageHeader
           title="Progress"
-          description={`${weeklyEvidence.completedSessionCount} recorded entries in the last seven days, including ${weeklyEvidence.completedRoundCount} real rounds. ${weeklyEvidence.personalBestCount} new personal bests.`}
+          description={`${weeklyEvidence.completedSessionCount} ${weeklyEvidence.completedSessionCount === 1 ? "entry" : "entries"} in the last seven days · ${weeklyEvidence.completedRoundCount} ${weeklyEvidence.completedRoundCount === 1 ? "course round" : "course rounds"} · ${weeklyEvidence.personalBestCount} ${weeklyEvidence.personalBestCount === 1 ? "personal best" : "personal bests"}`}
           actions={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" className="rounded-full">
@@ -205,13 +205,16 @@ function PerformanceStory({
 
   return (
     <div className="grid min-w-0 gap-5 lg:gap-7" data-performance-story>
-      <ProgressSnapshot score={score} cleanShots={summary.totals.trackedCleanShots} />
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <StatusPill tone={confidence.tone}>{confidence.label} confidence</StatusPill>
-        <p className="leading-6 text-muted-foreground">{confidence.detail}</p>
-      </div>
-
-      <ProgressComparison clubs={comparisons} />
+      <ProgressComparison
+        clubs={comparisons}
+        snapshot={<ProgressSnapshot score={score} cleanShots={summary.totals.trackedCleanShots} />}
+        confidence={
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <StatusPill tone={confidence.tone}>{confidence.label} confidence</StatusPill>
+            <p className="leading-6 text-muted-foreground">{confidence.detail}</p>
+          </div>
+        }
+      />
 
       <WeeklyEvidenceStrip
         weeklyEvidence={weeklyEvidence}

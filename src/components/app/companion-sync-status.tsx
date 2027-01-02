@@ -142,7 +142,9 @@ export function CompanionSyncStatus({ accountId }: { accountId: string }) {
             className="min-h-11 w-fit"
             disabled={!isOnline}
             onClick={retrySync}
-            aria-label={isOnline ? "Retry queued upload sync" : "Retry queued upload when online"}
+            aria-label={
+              isOnline ? "Retry sync for queued uploads" : "Retry when online for queued uploads"
+            }
           >
             <RefreshCw className="size-3.5" aria-hidden />
             {isOnline ? "Retry sync" : "Retry when online"}

@@ -18,11 +18,13 @@ import { requireCurrentUserId } from "@/lib/current-user";
 import { isComparableScoredRound } from "@/lib/progress-readiness";
 import type { ProgressClub } from "@/lib/progress-summary";
 import { isShotEvidenceEligible, type ShotReviewStatus } from "@/lib/shot-review";
-import { calculateStockYardage } from "@/lib/stock-yardage";
+import { calculateStockYardage, selectStockYardageShots } from "@/lib/stock-yardage";
 import { observeServerOperation } from "@/lib/server-observability";
 
+export type StockPosition = { carry: number; side: number };
+
 export type ProgressData = {
-  clubs: ProgressClub[];
+  clubs: Array<ProgressClub & { positions?: StockPosition[] }>;
   comparisons: ComparisonClub[];
 };
 
@@ -31,7 +33,10 @@ export type ProgressScoringEvidence = {
   latestComparableRoundAt: Date | null;
 };
 
-export async function getProgressData(userId?: string): Promise<ProgressData> {
+export async function getProgressData(
+  userId?: string,
+  options?: { includePositions?: boolean },
+): Promise<ProgressData> {
   userId ??= await requireCurrentUserId();
   const db = getDb();
 
@@ -132,6 +137,9 @@ export async function getProgressData(userId?: string): Promise<ProgressData> {
             clubId: club.id,
             clubType: club.type,
             brandModel: [club.brand, club.model].filter(Boolean).join(" ") || "Unspecified model",
+            ...(options?.includePositions
+              ? { positions: measuredPositions(analyticsShots, club.type) }
+              : {}),
             analytics: calculateClubAnalytics({
               clubType: club.type,
               shots: analyticsShots,
@@ -153,6 +161,20 @@ export async function getProgressData(userId?: string): Promise<ProgressData> {
         })),
       };
     },
+  );
+}
+
+// Use the same 50-shot stock sample as calculateClubAnalytics. Carry-only
+// results still inform distance, but have no measured position on either side.
+function measuredPositions(shots: ClubAnalyticsShot[], clubType: string) {
+  return selectStockYardageShots(shots, 50, { clubType }).filteredShots.flatMap(
+    ({ carryYd, sideCarryYd }) =>
+      carryYd !== null &&
+      Number.isFinite(carryYd) &&
+      sideCarryYd !== null &&
+      Number.isFinite(sideCarryYd)
+        ? [{ carry: carryYd, side: sideCarryYd }]
+        : [],
   );
 }
 

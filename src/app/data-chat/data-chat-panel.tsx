@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import styles from "./chat-height.module.css";
 
 const subscribeChatViewport = (notify: () => void) => {
   const query = window.matchMedia("(min-width: 1024px)");
@@ -53,6 +54,7 @@ type DataChatCitation = {
   label: string;
   detail: string;
   href: string | null;
+  session?: { id: string; label: string };
 };
 
 type DataChatResponse = {
@@ -100,11 +102,12 @@ type SavedDataChatAnswer = {
 
 const savedAnswersStorageKey = "fkh:data-chat-saved-answers";
 
+type SessionSummary = { name: string; club: string; count: number; shots: number };
 const starterQuestions = [
   "What should I practise?",
   "Which club is least reliable?",
   "What changed recently?",
-  "Why did my scoring improve?",
+  "How has my scoring changed?",
   "Build a 30-minute practice session.",
 ];
 
@@ -124,6 +127,8 @@ export function DataChatPanel({
   questionId,
   initialQuestion,
   suggestions = starterQuestions,
+  sessionQuestions = [],
+  sessionSummary,
   embedded = false,
 }: {
   accountId?: string;
@@ -132,6 +137,8 @@ export function DataChatPanel({
   initialQuestion?: string;
   suggestionStyle?: "commands";
   suggestions?: string[];
+  sessionQuestions?: string[];
+  sessionSummary?: SessionSummary;
   embedded?: boolean;
 }) {
   const desktop = useSyncExternalStore(subscribeChatViewport, chatWideSnapshot, () => false);
@@ -322,6 +329,7 @@ export function DataChatPanel({
   return (
     <div
       className={cn(
+        styles.panel,
         "grid min-h-[min(32rem,calc(100dvh-7rem))] min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-[0_18px_60px_-42px_hsl(var(--foreground)/0.35)]",
         embedded
           ? "h-[min(72dvh,58rem)]"
@@ -359,6 +367,7 @@ export function DataChatPanel({
             >
               <div
                 className={cn(
+                  styles.messages,
                   "mx-auto grid min-h-full w-full gap-6 px-3 py-3 sm:px-6 sm:py-5 xl:px-10",
                   turns.length ? "content-start" : "content-center",
                 )}
@@ -392,7 +401,12 @@ export function DataChatPanel({
                 ) : (
                   <DataChatEmptyState
                     disabled={!isReady || isPending}
-                    questions={suggestions}
+                    questions={
+                      sessionQuestions.length
+                        ? [...sessionQuestions, ...suggestions.slice(sessionQuestions.length)]
+                        : suggestions
+                    }
+                    summary={sessionSummary}
                     onSubmit={(starter) => void submitQuestion(starter)}
                   />
                 )}
@@ -401,7 +415,12 @@ export function DataChatPanel({
               </div>
             </ScrollArea>
 
-            <div className="relative z-10 border-t bg-card/95 px-3 py-2 lg:pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8">
+            <div
+              className={cn(
+                styles.reply,
+                "relative z-10 border-t bg-card/95 px-3 py-2 lg:pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 shadow-[0_-18px_45px_-35px_hsl(var(--foreground)/0.55)] backdrop-blur-xl xl:px-8",
+              )}
+            >
               {loadedQuestion && turns.length === 0 ? (
                 <div
                   className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary/7 px-3 py-2 text-xs text-foreground"
@@ -438,15 +457,18 @@ export function DataChatPanel({
                 onSubmit={onSubmit}
                 data-data-chat-composer
               >
-                <label className="sr-only" htmlFor={inputId}>
+                <label
+                  className="mb-2 block text-sm font-semibold text-foreground"
+                  htmlFor={inputId}
+                >
                   Ask about your golf data
                 </label>
-                <InputGroup className="min-h-24 sm:min-h-32 items-stretch rounded-xl border-border bg-background shadow-sm focus-within:border-primary/45">
+                <InputGroup className="min-h-24 sm:min-h-32 items-stretch rounded-xl border-input bg-background shadow-sm focus-within:border-primary/45 has-disabled:bg-background has-disabled:opacity-100 dark:has-disabled:bg-input/30">
                   <InputGroupTextarea
                     id={inputId}
                     value={question}
                     onChange={(event) => setQuestion(event.target.value)}
-                    placeholder="e.g. Which club misses the target most often?"
+                    placeholder="e.g. Where do I miss?"
                     className="min-h-14 sm:min-h-20 max-h-[22dvh] resize-none px-3 pt-3 text-base sm:px-4 sm:pt-4 leading-6"
                     maxLength={800}
                     disabled={!isReady}
@@ -567,11 +589,9 @@ function DataChatHeader({
             <span className="size-1.5 rounded-full bg-primary" aria-hidden />
             {evidenceCount > 0
               ? `${evidenceCount} cited source${evidenceCount === 1 ? "" : "s"}`
-              : "Evidence available"}
+              : "Ask about your game"}
             <span aria-hidden>·</span>
-            {latestAssistant
-              ? `${capitalize(latestAssistant.confidence)} confidence`
-              : "Confidence pending"}
+            {latestAssistant ? `${capitalize(latestAssistant.confidence)} confidence` : "Ready"}
           </p>
         </div>
       </div>
@@ -596,28 +616,49 @@ function DataChatHeader({
 function DataChatEmptyState({
   disabled,
   questions,
+  summary,
   onSubmit,
 }: {
   disabled: boolean;
   questions: string[];
+  summary?: SessionSummary;
   onSubmit: (question: string) => void;
 }) {
   return (
     <div
-      className="mx-auto grid w-full content-center items-center gap-x-10 py-1 sm:py-4 @3xl/chat:grid-cols-2"
+      className={cn(
+        styles.welcome,
+        "mx-auto grid w-full content-center items-center gap-x-10 py-1 sm:py-4 @3xl/chat:grid-cols-2",
+      )}
       data-data-chat-empty
     >
-      <div className="mb-4 sm:mb-8">
-        <span className="mb-3 sm:mb-5 grid size-10 place-items-center rounded-full border bg-card text-primary shadow-sm">
+      <div className="mb-3 min-w-0 sm:mb-8">
+        <span className="mb-3 hidden sm:mb-5 sm:grid size-10 place-items-center rounded-full border bg-card text-primary shadow-sm">
           <Sparkles className="size-[1.125rem]" aria-hidden />
         </span>
-        <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.035em] text-balance">
+        <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.035em] text-balance [@media(max-height:685px)]:sr-only">
           What do you want to understand?
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
-          Ask about your shots, progress or next practice. See the evidence behind each answer and
-          where it falls short.
-        </p>
+        {summary ? (
+          <div
+            className="mt-3 border-l-2 border-primary pl-3 text-sm leading-5 [@media(max-height:685px)]:mt-0"
+            data-chat-session-summary
+          >
+            <p className="line-clamp-2 font-semibold [overflow-wrap:anywhere] [@media(max-height:685px)]:line-clamp-1">
+              {summary.name}
+            </p>
+            <p className="text-muted-foreground">
+              {summary.club} · {summary.shots.toLocaleString("en-GB")}{" "}
+              {summary.shots === 1 ? "shot" : "shots"} ·{" "}
+              {summary.count === 2 ? "2 sessions" : "1 session"}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
+            Ask about your shots, progress or next practice. See the evidence behind each answer and
+            where it falls short.
+          </p>
+        )}
       </div>
 
       <Command
@@ -636,12 +677,14 @@ function DataChatEmptyState({
                 value={starter}
                 disabled={disabled}
                 onSelect={() => onSubmit(starter)}
-                className="min-h-12 rounded-none border-t border-border/65 px-0 data-[selected=true]:bg-transparent data-[selected=true]:text-primary first:border-t-0"
+                className="min-h-12 whitespace-normal rounded-none border-t border-border/65 px-0 data-[selected=true]:bg-transparent data-[selected=true]:text-primary first:border-t-0"
               >
                 <span className="w-5 shrink-0 font-mono text-[10px] text-muted-foreground">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <span className="font-medium">{starter}</span>
+                <span className="min-w-0 flex-1 font-medium leading-5 [overflow-wrap:anywhere]">
+                  {starter}
+                </span>
                 <ArrowRight className="ml-auto size-4 text-muted-foreground transition-transform group-data-[selected=true]/command-item:translate-x-1 group-data-[selected=true]/command-item:text-primary" />
               </CommandItem>
             ))}
@@ -655,7 +698,7 @@ function DataChatEmptyState({
 function UserTurn({ content }: { content: string }) {
   return (
     <div className="flex justify-end" data-chat-role="user">
-      <div className="max-w-[min(34rem,78%)] rounded-2xl rounded-br-md bg-muted px-4 py-3 text-sm leading-6 text-foreground">
+      <div className="max-w-[min(34rem,78%)] [overflow-wrap:anywhere] rounded-2xl rounded-br-md bg-muted px-4 py-3 text-sm leading-6 text-foreground">
         {content}
       </div>
     </div>
@@ -702,22 +745,33 @@ function AssistantTurn({
   activeCitationId: string | null;
 }) {
   const drillItems = [...turn.tips, ...turn.drills].slice(0, 6);
+  const sessions = turn.citations.filter(
+    (item) => item.id.startsWith("session-") && item.href?.startsWith("/sessions/"),
+  );
+  const linkedSessions = new Map<string, string>();
+  if (!sessions.length) {
+    for (const citation of turn.citations) {
+      if (citation.session) linkedSessions.set(citation.session.id, citation.session.label);
+    }
+  }
 
   return (
-    <article className="max-w-[50rem]" data-chat-role="assistant">
-      <div className="mb-6 flex items-center gap-2">
+    <article className="min-w-0 max-w-[50rem] [overflow-wrap:anywhere]" data-chat-role="assistant">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
           <Sparkles className="size-3.5" aria-hidden />
         </span>
-        <span className="text-sm font-semibold">Golf analyst</span>
-        <span className="text-xs capitalize text-muted-foreground">
-          {turn.confidence} confidence
-        </span>
+        <div className="grid min-w-0 gap-0.5 sm:flex sm:items-center sm:gap-2">
+          <span className="text-sm font-semibold">Golf analyst</span>
+          <span className="text-xs capitalize text-muted-foreground">
+            {turn.confidence} confidence
+          </span>
+        </div>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="ml-auto text-muted-foreground"
+          className="ml-auto min-h-11 text-muted-foreground"
           disabled={disabled && !saved}
           onClick={() => onSave(turn, sourceQuestion)}
         >
@@ -741,11 +795,35 @@ function AssistantTurn({
 
       <AnalystSection number="01" title="Answer">
         <p className="text-[0.95rem] leading-7 text-foreground">{turn.content}</p>
+        {linkedSessions.size > 0 && (
+          <nav
+            aria-label="Supporting sessions"
+            className="mt-3 grid border-t border-border"
+            data-chat-sessions
+          >
+            {[...linkedSessions].map(([id, label]) => (
+              <Link
+                key={id}
+                href={`/sessions/${encodeURIComponent(id)}`}
+                prefetch={false}
+                className="flex min-h-11 items-center justify-between gap-2 border-b py-1.5 text-sm font-medium text-primary hover:underline"
+              >
+                {label}
+                <ExternalLink aria-hidden className="size-4 shrink-0" />
+              </Link>
+            ))}
+          </nav>
+        )}
       </AnalystSection>
 
       <AnalystSection number="02" title="Evidence">
         {turn.citations.length > 0 ? (
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 gap-1.5">
+            {sessions.length > 0 && (
+              <p className="text-sm font-semibold" data-chat-sessions>
+                Supporting {sessions.length === 1 ? "session" : "sessions"}
+              </p>
+            )}
             {turn.citations.map((citation, index) => (
               <button
                 key={citation.id}
@@ -753,6 +831,7 @@ function AssistantTurn({
                 onClick={() => onSelectCitation(citation)}
                 aria-label={`Open evidence: ${citation.label}`}
                 aria-pressed={activeCitationId === citation.id}
+                data-session-evidence={sessions.includes(citation) || undefined}
                 className={cn(
                   "group flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                   activeCitationId === citation.id
@@ -762,8 +841,20 @@ function AssistantTurn({
               >
                 <span className="font-mono text-[10px] text-muted-foreground">[{index + 1}]</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{citation.label}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span
+                    className={cn(
+                      "block text-sm font-medium",
+                      !sessions.includes(citation) && "truncate",
+                    )}
+                  >
+                    {citation.label}
+                  </span>
+                  <span
+                    className={cn(
+                      "block text-xs text-muted-foreground",
+                      !sessions.includes(citation) && "truncate",
+                    )}
+                  >
                     {citation.detail}
                   </span>
                 </span>
@@ -820,6 +911,7 @@ function AssistantTurn({
             type="button"
             variant="outline"
             disabled={disabled}
+            className="h-auto min-h-11 max-w-full whitespace-normal text-left leading-5"
             onClick={() => onAskFollowUp("What should I practise next based on this answer?")}
           >
             Turn this into a practice decision
@@ -843,7 +935,12 @@ function AnalystSection({
   last?: boolean;
 }) {
   return (
-    <section className={cn("grid grid-cols-[3.25rem_minmax(0,1fr)]", !last && "pb-8")}>
+    <section
+      className={cn(
+        "grid grid-cols-[1.5rem_minmax(0,1fr)] sm:grid-cols-[3.25rem_minmax(0,1fr)]",
+        !last && "pb-8",
+      )}
+    >
       <div className="relative font-mono text-[10px] text-muted-foreground">
         {number}
         {!last ? (
@@ -909,7 +1006,9 @@ const EvidenceContextPanel = function EvidenceContextPanel({
               <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
                 <FileText className="size-4" aria-hidden />
               </span>
-              <h2 className="mt-4 text-base font-semibold leading-5">{activeCitation.label}</h2>
+              <h2 className="mt-4 text-base font-semibold leading-5 [overflow-wrap:anywhere]">
+                {activeCitation.label}
+              </h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {activeCitation.detail}
               </p>

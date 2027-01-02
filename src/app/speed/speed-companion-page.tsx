@@ -54,37 +54,41 @@ export default async function SpeedCompanionPage({
                 : "Speed session saved."}
           </p>
         ) : null}
-        <section className={styles.readout} aria-label="Your speed">
-          <p className="mobile-type-headline">Playing speed</p>
-          <p className={styles.playingNumber}>
-            {speed(playing?.valueMph ?? null)}
-            <span>mph</span>
-          </p>
-          <dl className={styles.metrics}>
-            {[
-              { label: "Verified PB", value: summary.personalBestMph },
-              { label: "7-day average", value: summary.sevenDayAvgMph },
-              { label: "Target", value: summary.targetSpeedMph },
-            ].map((item) => (
-              <div key={item.label}>
-                <dt>{item.label}</dt>
-                <dd>
-                  {speed(item.value)}
-                  {item.value !== null ? <span>mph</span> : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <details className={styles.evidence}>
-            <summary>Playing speed evidence</summary>
-            <p>{playing?.source ?? "Measured playable ball evidence needed"}</p>
-            <p>
-              {linkedTransferFailed
-                ? development.verdict?.nextAction
-                : development.chaos.nextAction}
+        {playing?.valueMph != null && (
+          <section className={styles.readout} aria-label="Your speed">
+            <p className="mobile-type-headline">Playing speed</p>
+            <p className={styles.playingNumber}>
+              {speed(playing.valueMph)}
+              <span>mph</span>
             </p>
-          </details>
-        </section>
+            <dl className={styles.metrics}>
+              {[
+                { label: "Verified PB", value: summary.personalBestMph },
+                { label: "7-day average", value: summary.sevenDayAvgMph },
+                { label: "Target", value: summary.targetSpeedMph },
+              ]
+                .filter((item) => item.value !== null)
+                .map((item) => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd>
+                      {speed(item.value)}
+                      {item.value !== null ? <span>mph</span> : null}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+            <details className={styles.evidence}>
+              <summary>Playing speed evidence</summary>
+              <p>{playing?.source ?? "Measured playable ball evidence needed"}</p>
+              <p>
+                {linkedTransferFailed
+                  ? development.verdict?.nextAction
+                  : development.chaos.nextAction}
+              </p>
+            </details>
+          </section>
+        )}
         <MobileSpeedSession
           plan={mobileSpeedPlanForTransfer(development)}
           recommendation={

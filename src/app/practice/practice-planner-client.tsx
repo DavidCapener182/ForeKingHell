@@ -1,4 +1,6 @@
 "use client";
+import { useClientReady } from "@/hooks/use-client-ready";
+import { PracticeSequence } from "./practice-sequence";
 
 import Image from "next/image";
 import { PageHeader } from "@/components/premium";
@@ -110,7 +112,6 @@ import type {
 import {
   buildPracticeFocusSummary,
   compactPracticeBlockRow,
-  defaultSelectedPracticeBlockId,
   practiceDecisionResultLabel,
   practiceScoredBlockIds,
   scoredFromLabel,
@@ -246,6 +247,7 @@ export function PracticePlannerClient({
   latestSessionReview,
   initialOptions,
 }: PracticePlannerClientProps) {
+  const ready = useClientReady();
   const saveContext = usePracticeSaveContext(goalId);
   const operation = useRef(false);
   const [options, setOptions] = useState<GeneratePracticePlanOptions>(() =>
@@ -255,8 +257,8 @@ export function PracticePlannerClient({
   const [drillOptionsByBlock, setDrillOptionsByBlock] = useState<PracticeDrillOptionsByBlock>(() =>
     buildPracticeDrillOptionsByBlock(initialPlan.blocks),
   );
-  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(() =>
-    defaultSelectedPracticeBlockId(initialPlan.blocks),
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(
+    () => initialPlan.blocks[0]?.id ?? null,
   );
   const [savedPlanId, setSavedPlanId] = useState<string | null>(initialPlan.id ?? null);
   const [selectedImportId, setSelectedImportId] = useState(
@@ -342,7 +344,7 @@ export function PracticePlannerClient({
         setPlan(generated);
         setOptions(nextOptions);
         setDrillOptionsByBlock(buildPracticeDrillOptionsByBlock(generated.blocks));
-        setSelectedBlockId(defaultSelectedPracticeBlockId(generated.blocks));
+        setSelectedBlockId(generated.blocks[0]?.id ?? null);
         setSavedPlanId(null);
         setComparison(null);
         setPracticeScore(null);
@@ -628,7 +630,7 @@ export function PracticePlannerClient({
       focusClub: saved.focusClubs[0],
     }));
     setDrillOptionsByBlock(buildPracticeDrillOptionsByBlock(loaded.blocks));
-    setSelectedBlockId(defaultSelectedPracticeBlockId(loaded.blocks));
+    setSelectedBlockId(loaded.blocks[0]?.id ?? null);
     setSavedPlanId(saved.id);
     setComparison(saved.result?.comparison ?? null);
     setPracticeScore(saved.result ? scoreFromSavedPlan(saved) : null);
@@ -641,9 +643,29 @@ export function PracticePlannerClient({
       data-practice-training-workspace
       data-practice-plan-id={savedPlanId ?? undefined}
     >
-      <PracticeWorkflow plan={plan} savedPlanId={savedPlanId} comparison={comparison} />
-
       <PracticeTodayCard plan={plan} focusSummary={focusSummary} outcome={outcome} />
+      {!practiceScore && !comparison?.sourceSessionId ? (
+        <div className="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
+          <PracticeSequence
+            blocks={plan.blocks}
+            selectedId={selectedBlock?.id}
+            disabled={!ready || isPending}
+            onSelect={(index) => setSelectedBlockId(plan.blocks[index].id)}
+            onEdit={() => setBlockSheetOpen(true)}
+          />
+        </div>
+      ) : null}
+      <PracticeStickyAction
+        plan={plan}
+        savedPlanId={savedPlanId}
+        hasImport={Boolean(comparison?.sourceSessionId || practiceScore)}
+        isPending={isPending}
+        onSave={savePlan}
+        onSaveAndStart={saveAndStartPractice}
+        onStart={startPractice}
+      />
+
+      <PracticeWorkflow plan={plan} savedPlanId={savedPlanId} comparison={comparison} />
       <PracticeSourceEvidence
         source={plan.sourceContext.latestPractice}
         coachSource={Boolean(plan.generation.coachHandoff)}
@@ -753,16 +775,6 @@ export function PracticePlannerClient({
         onSwapDrill={swapSelectedBlockDrill}
         onSuggestDrill={suggestSelectedBlockDrill}
         isPending={isPending}
-      />
-
-      <PracticeStickyAction
-        plan={plan}
-        savedPlanId={savedPlanId}
-        hasImport={Boolean(comparison?.sourceSessionId || practiceScore)}
-        isPending={isPending}
-        onSave={savePlan}
-        onSaveAndStart={saveAndStartPractice}
-        onStart={startPractice}
       />
 
       <PracticePlanImageDialog
@@ -880,7 +892,7 @@ function PracticeStickyAction({
     plan.totalBalls === null ? `${plan.estimatedTimeMinutes} min` : `${plan.totalBalls} balls`;
 
   return (
-    <div className="sticky bottom-3 z-30 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card/95 p-2.5 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-card/88">
+    <div className="relative z-10 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card p-2.5 shadow-sm lg:sticky lg:top-16">
       <div className="hidden min-w-0 items-center gap-3 px-2 sm:flex">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
           <Timer className="size-4" aria-hidden />
@@ -895,7 +907,7 @@ function PracticeStickyAction({
         </span>
       </div>
 
-      <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
         {!savedPlanId && status === "draft" ? (
           <Button type="button" variant="ghost" onClick={onSave} disabled={isPending}>
             Save only
@@ -1528,7 +1540,7 @@ function PracticeTodayCard({
   const plannedBalls = plan.totalBalls === null ? "Timed" : `${plan.totalBalls} balls`;
 
   return (
-    <header className="grid gap-3 border-b border-border/70 pb-5" data-practice-answer-card>
+    <header className="grid min-w-0 gap-3" data-practice-answer-card>
       <PageHeader
         title="Practice Planner"
         description={`${plan.title} · ${focusSummary.main}`}

@@ -327,10 +327,6 @@
   [data-award-summary][aria-expanded="true"] > svg {
     transform: rotate(180deg);
   }
-  [data-mobile-platform="apple"]
-    :is([data-award-copy], [data-award-icon], [data-award-details][data-expanded="false"]) {
-    display: none;
-  }
   body[data-mobile-immersive="course-twin"] [data-achievement-toast-viewport] {
     display: none;
   }
@@ -1589,6 +1585,9 @@
     color: var(--ios-link);
   }
   @media (orientation: landscape) and (max-height: 500px) {
+    [data-app-surface="companion"] [data-data-chat-panel="responsive"] [data-data-chat-ready] {
+      min-height: 12rem;
+    }
     [data-app-surface="companion"]:not([data-mobile-immersive-shell]) {
       --mobile-tab-height: 3.25rem;
       --mobile-navigation-height: 3.25rem;

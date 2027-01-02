@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Award, ChevronDown, ExternalLink, X } from "lucide-react";
+import { Trophy, ChevronDown, ExternalLink, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,13 +177,13 @@ function AchievementToastCard({
       }}
       data-open={open ? "true" : "false"}
       className={cn(
-        "t-toast pointer-events-auto overflow-hidden rounded-[8px] border border-border bg-card text-foreground shadow-sm",
+        "t-toast @container pointer-events-auto overflow-hidden rounded-[8px] border border-border bg-card text-foreground shadow-sm",
         open && "is-open",
       )}
     >
       <div
         data-award-head
-        className="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3"
+        className="flex items-center gap-2 px-3 py-1.5 @max-[230px]:flex-wrap @max-[230px]:px-1"
       >
         <button
           type="button"
@@ -191,26 +191,17 @@ function AchievementToastCard({
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => setExpanded((value) => !value)}
-          className="hidden"
+          className="group flex @max-[230px]:basis-full @max-[230px]:flex-wrap min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left text-sm focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span>
-            <Award className="size-5" aria-hidden />
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg @max-[230px]:hidden bg-[var(--status-warning-surface)] text-[var(--status-warning-foreground)]">
+            <Trophy className="size-5" aria-hidden />
           </span>
-          <strong>{title}</strong>
-          <ChevronDown className="size-4" aria-hidden />
+          <strong className="min-w-0 [overflow-wrap:anywhere]">{title}</strong>
+          <ChevronDown
+            className="ml-auto size-4 shrink-0 group-aria-expanded:rotate-180 motion-safe:transition-transform"
+            aria-hidden
+          />
         </button>
-        <div
-          data-award-icon
-          className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-primary/10 text-primary"
-        >
-          <Award className="size-5" />
-        </div>
-        <div data-award-copy className="order-last min-w-0 basis-full break-words">
-          <p className="text-sm font-semibold">{title}</p>
-          <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-            XP has been added and the latest unlocks are in Achievements.
-          </p>
-        </div>
         <Button
           type="button"
           variant="ghost"
@@ -226,7 +217,8 @@ function AchievementToastCard({
         id={detailsId}
         data-award-details
         data-expanded={expanded}
-        className="space-y-2 px-4 py-3"
+        hidden={!expanded}
+        className="space-y-2 border-t px-4 py-3"
       >
         {toast.notifications.map((notification) => (
           <Link

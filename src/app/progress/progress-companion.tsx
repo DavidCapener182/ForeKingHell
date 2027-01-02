@@ -58,10 +58,13 @@ export function ProgressCompanion({
       label: "Performance",
       content: (
         <div className="grid gap-5">
-          {" "}
-          <ProgressSnapshot score={score} cleanShots={summary.totals.trackedCleanShots} />
+          <ProgressComparison
+            clubs={comparisons}
+            snapshot={
+              <ProgressSnapshot score={score} cleanShots={summary.totals.trackedCleanShots} />
+            }
+          />
           <MobileSection title="Performance">
-            <ProgressComparison clubs={comparisons} />
             {weekly}
             <MobileGroupedList>
               <MobileListRow

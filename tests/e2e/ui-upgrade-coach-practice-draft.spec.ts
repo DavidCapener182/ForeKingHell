@@ -72,7 +72,7 @@ test("Coach saves the exact owned drill and target as an unstarted practice draf
         const clubId = await form.locator('input[name="clubId"]').inputValue();
         expect(clubId).toBe(club.id);
         const targetText = (await form.locator("..").locator("p").first().innerText()).replace(
-          /^Target: /,
+          /^Target · /,
           "",
         );
         await button.click();

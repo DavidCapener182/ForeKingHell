@@ -55,9 +55,20 @@ describe("user isolation source guards", () => {
     const coursesPage = source("src/app/(app)/courses/page.tsx");
 
     expectAll(coursesPage, [
+      'or(eq(courses.visibility, "shared"), eq(courses.createdByUserId, userId))',
       "const visibleCourseIds = courseRows.map((course) => course.id);",
-      "inArray(teeSets.courseId, visibleCourseIds)",
-      "inArray(holes.courseId, visibleCourseIds)",
+      "getCourseVisits(userId, visibleCourseIds)",
+    ]);
+    expectAll(source("src/app/(app)/course-twins/page.tsx"), [
+      "await listAvailableCourseTwins(userId)",
+      "available.map((twin) => twin.courseId)",
+    ]);
+    expectAll(source("src/lib/course-visit-data.ts"), [
+      "inArray(teeSets.courseId, courseIds)",
+      "inArray(holes.courseId, courseIds)",
+      "inArray(sessions.courseId, courseIds)",
+      "eq(sessions.userId, userId)",
+      "eq(rapsodoSyncSessions.userId, userId)",
     ]);
   });
 

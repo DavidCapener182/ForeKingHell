@@ -37,7 +37,7 @@ export function SessionSettings({
   const invalidDate =
     !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || !Number.isFinite(Date.parse(sessionDate));
   return (
-    <Card className="shadow-sm" data-import-session-settings id="import-settings">
+    <Card className="scroll-mt-28 shadow-sm" data-import-session-settings id="import-settings">
       <CardHeader>
         <CardTitle>Confirm session settings</CardTitle>
         <CardDescription>

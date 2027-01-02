@@ -74,20 +74,20 @@ test("Tournament directory preserves course alias status and full mobile fields"
         const directory = page.locator("[data-tournament-directory]");
         const tabs = directory.getByRole("tablist", { name: "Tournament status" });
         await expect(
-          directory.getByRole("status").filter({ hasText: "events match the selected filters" }),
-        ).toContainText("1 active events");
+          directory.getByRole("status").filter({ hasText: "the selected filters" }),
+        ).toContainText("1 active event");
         await tabs.getByRole("tab", { name: /Completed/ }).click();
         await expect(page).toHaveURL(/tab=completed/);
         await expect(
-          directory.getByRole("status").filter({ hasText: "events match the selected filters" }),
-        ).toContainText("1 completed events");
+          directory.getByRole("status").filter({ hasText: "the selected filters" }),
+        ).toContainText("1 completed event");
         await expect(directory.getByText("Check entry requirements", { exact: true })).toHaveCount(
           0,
         );
         await tabs.getByRole("tab", { name: /Upcoming/ }).click();
         await expect(
-          directory.getByRole("status").filter({ hasText: "events match the selected filters" }),
-        ).toContainText("1 upcoming events");
+          directory.getByRole("status").filter({ hasText: "the selected filters" }),
+        ).toContainText("1 upcoming event");
         await page.reload();
         await expect(tabs.getByRole("tab", { name: /Upcoming/ })).toHaveAttribute(
           "aria-selected",
@@ -104,18 +104,20 @@ test("Tournament directory preserves course alias status and full mobile fields"
           ).toBeVisible();
           await expect(directory.getByText("Visibility", { exact: true })).toBeVisible();
         }
+        await directory.getByRole("button", { name: "Filters", exact: true }).click();
         await directory.getByLabel("Search events", { exact: true }).fill("missing-event");
         await directory.getByRole("button", { name: "Apply filters", exact: true }).click();
         await expect(
-          directory.getByRole("status").filter({ hasText: "events match the selected filters" }),
+          directory.getByRole("status").filter({ hasText: "the selected filters" }),
         ).toContainText("0 active events");
         await expect(page).toHaveURL(new RegExp(`courseId=${courses[0].id}`));
+        await directory.getByRole("button", { name: "Filters", exact: true }).click();
         await directory.getByLabel("Search events", { exact: true }).fill("");
         await directory.getByLabel("Event order", { exact: true }).selectOption("name");
         await directory.getByRole("button", { name: "Apply filters", exact: true }).click();
         await expect(
-          directory.getByRole("status").filter({ hasText: "events match the selected filters" }),
-        ).toContainText("1 active events");
+          directory.getByRole("status").filter({ hasText: "the selected filters" }),
+        ).toContainText("1 active event");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );

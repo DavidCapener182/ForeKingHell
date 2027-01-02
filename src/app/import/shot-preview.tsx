@@ -1,4 +1,5 @@
 "use client";
+import { clubNeedsConfirmation } from "./import-receipt-data";
 import { useState } from "react";
 import { DesktopWorkbenchControls } from "@/components/app/desktop-workbench-controls";
 import { csvCell } from "@/lib/csv";
@@ -103,11 +104,7 @@ export function ShotPreview({
   const current = Math.min(page, lastPage);
   const visible = filtered.slice(current * 20, current * 20 + 20);
   const active = shots.find((shot) => identity(shot) === selected);
-  const needsReview = (shot: ShotPreviewRow) =>
-    !shot.correctedClub &&
-    (shot.clubType === "unknown" ||
-      shot.clubType === "other" ||
-      ["unknown", "inferred"].includes(shot.clubIdentityProvenance ?? ""));
+  const needsReview = (shot: ShotPreviewRow) => !shot.correctedClub && clubNeedsConfirmation(shot);
   const unresolved = shots.filter(needsReview).length;
   function exportFilteredShots() {
     const rows = [

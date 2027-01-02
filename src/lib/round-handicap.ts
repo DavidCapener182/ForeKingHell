@@ -140,9 +140,7 @@ export function calculateHandicapSummary(valuesNewestFirst: Array<number | null>
   };
 }
 
-export function calculatePlayingHandicapSummary(
-  roundsNewestFirst: PlayingHandicapRoundInput[],
-): PlayingHandicapSummary {
+export function playingHandicapRounds<T extends PlayingHandicapRoundInput>(roundsNewestFirst: T[]) {
   const adjustedRounds = roundsNewestFirst
     .map((round) => {
       if (
@@ -154,19 +152,29 @@ export function calculatePlayingHandicapSummary(
 
       const isRealRound = round.type === "real_round";
       return {
+        round,
         isRealRound,
         value: round.handicapDifferential + (isRealRound ? 0 : SIMULATOR_PLAYING_ADJUSTMENT),
       };
     })
-    .filter((round): round is { isRealRound: boolean; value: number } => round !== null);
-  const selectedRounds = adjustedRounds.slice(0, PLAYING_HANDICAP_RECENT_ROUNDS);
+    .filter((round): round is { round: T; isRealRound: boolean; value: number } => round !== null);
+  return {
+    selectedRounds: adjustedRounds.slice(0, PLAYING_HANDICAP_RECENT_ROUNDS),
+    sampleSize: adjustedRounds.length,
+  };
+}
+
+export function calculatePlayingHandicapSummary(
+  roundsNewestFirst: PlayingHandicapRoundInput[],
+): PlayingHandicapSummary {
+  const { selectedRounds, sampleSize } = playingHandicapRounds(roundsNewestFirst);
   const realDifferentialCount = selectedRounds.filter((round) => round.isRealRound).length;
   const simulatorDifferentialCount = selectedRounds.length - realDifferentialCount;
 
   if (selectedRounds.length < MIN_PLAYING_HANDICAP_ROUNDS) {
     return {
       value: null,
-      sampleSize: adjustedRounds.length,
+      sampleSize,
       usedDifferentialCount: selectedRounds.length,
       realDifferentialCount,
       simulatorDifferentialCount,
@@ -178,7 +186,7 @@ export function calculatePlayingHandicapSummary(
 
   return {
     value: averageRoundDifferential(selectedRounds.map((round) => round.value)),
-    sampleSize: adjustedRounds.length,
+    sampleSize,
     usedDifferentialCount: selectedRounds.length,
     realDifferentialCount,
     simulatorDifferentialCount,

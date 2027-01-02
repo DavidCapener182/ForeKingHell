@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import type { CourseRouting, CourseVisit } from "@/lib/course-visit";
+import { CourseRoutingMap } from "./course-routing-map";
 import { courseScenePreview } from "@/app/course-twins/scene-preview";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -64,6 +66,9 @@ export type CourseLibraryEntry = {
   previewImageUrl: string | null;
   holeCount: number;
   roundCount: number;
+  teeNames: string[];
+  routing: CourseRouting | null;
+  visit: CourseVisit | null;
   lastPlayedAt: string | null;
   recordCount: number;
   strategyReady: boolean;
@@ -476,6 +481,11 @@ export function CourseLibrary({
                       {course.location}
                       {course.holeCount > 0 ? ` · ${course.holeCount} holes` : ""}
                     </span>
+                    {course.visit && (
+                      <span className="text-sm tabular-nums [overflow-wrap:anywhere]">
+                        {visitSummary(course.visit)}
+                      </span>
+                    )}
                     {(course.courseTwinReady || course.roundCount > 0) && (
                       <span className="flex flex-wrap items-center gap-x-3 text-xs font-semibold text-primary">
                         {course.courseTwinReady && (
@@ -557,9 +567,13 @@ function CourseCard({
   priority: boolean;
 }) {
   return (
-    <Card className="group overflow-hidden py-0 max-lg:gap-0 max-lg:rounded-2xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none">
+    <Card
+      data-library-course={course.id}
+      className="group min-w-0 overflow-hidden py-0 gap-0 max-lg:rounded-2xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none"
+    >
       <div className="relative">
-        <Link href={`/courses/${course.id}`} aria-label={`View ${course.name}`}>
+        <Link href={`/courses/${course.id}`}>
+          <span className="sr-only">View </span>
           <CoursePreview
             course={course}
             priority={priority}
@@ -594,7 +608,7 @@ function CourseCard({
         </div>
       </div>
 
-      <CardContent className="grid gap-4 p-4">
+      <CardContent className="grid flex-1 content-start gap-3 p-4">
         <div>
           <Link
             href={`/courses/${course.id}`}
@@ -608,20 +622,24 @@ function CourseCard({
           </p>
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 border-y border-border/70 py-3 text-sm">
-          <div>
-            <dt className="text-xs text-muted-foreground">Last played</dt>
-            <dd className="mt-1 font-medium text-foreground">
-              {formatLastPlayed(course.lastPlayedAt)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Records</dt>
-            <dd className="mt-1 font-medium text-foreground">
-              {course.recordCount > 0 ? `${course.recordCount} available` : "None yet"}
-            </dd>
-          </div>
-        </dl>
+        {course.visit ? <CourseScore visit={course.visit} /> : <CourseTees course={course} />}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          {course.lastPlayedAt && (
+            <span>
+              {course.visit ? "Scored" : "Last played"}{" "}
+              {formatLastPlayed(course.visit?.date ?? course.lastPlayedAt)}
+            </span>
+          )}
+          {course.recordCount > 0 && (
+            <Link
+              href={`/courses/${course.id}/records`}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center font-medium underline"
+            >
+              Records · {course.recordCount}
+            </Link>
+          )}
+        </div>
 
         {course.strategyReady || course.courseTwinReady ? (
           <div className="flex flex-wrap gap-2" aria-label="Available course features">
@@ -643,6 +661,85 @@ function CourseCard({
   );
 }
 
+function CourseScore({ visit }: { visit: CourseVisit }) {
+  const relative =
+    visit.toPar === 0 ? "E" : visit.toPar > 0 ? "+" + visit.toPar : String(visit.toPar);
+  return (
+    <div data-course-score className="grid gap-2 border-y border-border/70 py-3 tabular-nums">
+      <div className="grid grid-cols-2 divide-x divide-border">
+        <Link
+          href={"/rounds/" + visit.id}
+          prefetch={false}
+          className="focus-aaa grid min-h-11 content-center gap-1 hover:underline"
+        >
+          <span className="text-xs text-muted-foreground">Latest score</span>
+          <strong className="text-2xl font-semibold leading-none tracking-tight">
+            {visit.score}{" "}
+            <span className="text-base font-medium text-muted-foreground">({relative})</span>
+          </strong>
+        </Link>
+        {visit.best ? (
+          <Link
+            href={"/rounds/" + visit.best.id}
+            prefetch={false}
+            className="focus-aaa grid min-h-11 content-center gap-1 pl-4 hover:underline"
+          >
+            <span className="text-xs text-muted-foreground">Best of {visit.best.count}</span>
+            <strong className="text-2xl font-semibold leading-none tracking-tight text-[var(--status-success-foreground)]">
+              {visit.best.score}
+            </strong>
+          </Link>
+        ) : (
+          <span className="self-center pl-3 text-xs text-muted-foreground">
+            Tee unknown · No comparison
+          </span>
+        )}
+      </div>
+      <p className="text-sm [overflow-wrap:anywhere]">
+        {visit.format} · {visit.length} holes{visit.tee && " · " + visit.tee}
+      </p>
+    </div>
+  );
+}
+
+function CourseTees({ course }: { course: CourseLibraryEntry }) {
+  return (
+    <div
+      data-course-tees
+      className="flex min-h-24 flex-wrap items-center justify-between gap-2 border-y border-border/70 py-2"
+    >
+      <div className="min-w-0 flex-1 basis-28">
+        <p className="text-xs text-muted-foreground">Available tees</p>
+        <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">
+          {course.teeNames.length ? course.teeNames.slice(0, 3).join(" · ") : "No tee sets yet"}
+        </p>
+        {course.teeNames.length > 3 && (
+          <Link
+            prefetch={false}
+            className="inline-flex min-h-11 items-center text-sm underline"
+            href={`/courses/${course.id}`}
+          >
+            All {course.teeNames.length} tees
+          </Link>
+        )}
+      </div>
+      {course.routing && (
+        <Link
+          href={`/courses/${course.id}/holes`}
+          prefetch={false}
+          aria-label={"View all mapped holes at " + course.name}
+          className="focus-aaa block w-[6.75rem] overflow-hidden rounded-xl bg-[#164437]"
+        >
+          <CourseRoutingMap className="w-full" map={course.routing} name={course.name} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function visitSummary(visit: CourseVisit) {
+  return `Latest ${visit.score}${visit.best ? " · Best " + visit.best.score : ""} · ${visit.format} · ${visit.length} holes · ${visit.tee ?? "Tee unknown"}`;
+}
 function CapabilityBadge({ icon: Icon, label }: { icon: typeof Target; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/8 px-2 py-1 text-xs font-medium text-primary">
@@ -702,7 +799,14 @@ function CourseTable({
                   <TableCell className="text-right tabular-nums">
                     {course.holeCount || "—"}
                   </TableCell>
-                  <TableCell>{formatLastPlayed(course.lastPlayedAt)}</TableCell>
+                  <TableCell>
+                    {formatLastPlayed(course.lastPlayedAt)}
+                    {course.visit && (
+                      <p className="max-w-52 whitespace-normal text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {visitSummary(course.visit)}
+                      </p>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <CompactStatus ready={course.strategyReady} label="Ready" />
                   </TableCell>
@@ -804,7 +908,7 @@ export function CoursePreview({
         <Image
           key={scene.src}
           src={scene.src}
-          alt={`${course.name}, hole ${scene.hole} in Course Twin`}
+          alt={view === "card" ? course.name : `${course.name}, hole ${scene.hole} in Course Twin`}
           fill
           unoptimized
           loading={priority ? "eager" : "lazy"}
@@ -841,6 +945,7 @@ export function CoursePreview({
           <div className="absolute inset-0 opacity-80 [background-image:radial-gradient(circle_at_24%_34%,color-mix(in_srgb,var(--primary)_40%,transparent)_0_2px,transparent_3px),linear-gradient(122deg,transparent_42%,color-mix(in_srgb,var(--primary)_35%,transparent)_43%_45%,transparent_46%),linear-gradient(28deg,transparent_54%,color-mix(in_srgb,var(--primary)_22%,transparent)_55%_57%,transparent_58%)]" />
           <div className="absolute inset-0 grid place-items-center">
             <MapPinned className="size-9 text-primary/55" aria-hidden />
+            {view === "card" && <span className="sr-only">{course.name}</span>}
           </div>
         </>
       )}

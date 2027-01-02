@@ -87,7 +87,10 @@ import {
   tournamentSubmissions,
 } from "@/db/schema";
 import { getDb } from "@/db/client";
-import { requireCurrentUserId } from "@/lib/current-user";
+import { requireCurrentUserId, getCurrentUserPreferences } from "@/lib/current-user";
+import { playHoles } from "@/lib/play-hole-plan";
+import { getOptionalPlayManifest } from "@/lib/mobile-course-preview";
+import { HoleReview } from "@/app/rounds/hole-review";
 import type { CourseAutoImportResult } from "@/lib/course-auto-enrichment";
 import { calculateRoundDifferential, formatHandicapValue } from "@/lib/round-handicap";
 import { formatClubType } from "@/lib/rapsodo/parser";
@@ -1133,6 +1136,35 @@ function RoundReviewHeader({ round }: { round: RoundDetail }) {
   );
 }
 
+async function RoundHoleReview({ round }: { round: RoundDetail }) {
+  if (!round.holes.length) return null;
+  const courseId = round.session.accessibleCourseId;
+  const [preferences, manifest] = await Promise.all([
+    getCurrentUserPreferences(),
+    courseId && round.courseHoleRows.length
+      ? getOptionalPlayManifest(round.session.userId, courseId)
+      : null,
+  ]);
+  const layouts = playHoles(round.courseHoleRows, manifest, round.holes);
+  const details = layouts.map((layout) => {
+    const hole = round.holes.find((h) => h.holeNumber === layout.holeNumber);
+    return {
+      ...layout,
+      putts: hole?.putts,
+      penalties: hole?.penalties,
+      measurements: hole?.shots.length ?? 0,
+    };
+  });
+  return (
+    <HoleReview
+      key={round.session.id}
+      holes={details}
+      fallback={round.mapFallbackTeeName}
+      units={preferences.preferredUnits}
+    />
+  );
+}
+
 function RoundLearningSummary({
   round,
   hasClubData,
@@ -1144,13 +1176,13 @@ function RoundLearningSummary({
 
   return (
     <section className="grid gap-4" data-round-review-summary>
-      <section className="grid overflow-hidden rounded-2xl border bg-card shadow-sm xl:grid-cols-2">
-        <div className="flex flex-col justify-between bg-primary p-6 text-primary-foreground sm:p-8">
+      <section className="grid min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col justify-center bg-primary p-4 text-primary-foreground sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-foreground/75">
             {round.session.roundStatus === "complete" ? "Your round result" : "Score so far"}
           </p>
           <div className="mt-3 flex items-end gap-4">
-            <p className="text-7xl font-semibold leading-none tracking-[-0.055em] tabular-nums sm:text-8xl">
+            <p className="text-5xl font-semibold leading-none tracking-[-0.055em] tabular-nums sm:text-6xl">
               {formatNullableInteger(round.totalScore)}
             </p>
             <p className="pb-1 text-2xl font-semibold text-primary-foreground/85 tabular-nums">
@@ -1161,7 +1193,7 @@ function RoundLearningSummary({
             {round.holes.filter((hole) => hole.score !== null).length} of {round.holes.length} holes
             scored · Par {formatNullableInteger(round.totalPar)}
           </p>
-          <div className="mt-6 grid grid-cols-3 divide-x rounded-xl bg-card py-4 text-center text-card-foreground">
+          <div className="mt-3 grid grid-cols-3 divide-x rounded-xl bg-card py-2 text-center text-card-foreground">
             <MiniSummaryStat label="Putts" value={formatNullableInteger(round.totalPutts)} />
             <MiniSummaryStat
               label="Differential"
@@ -1173,10 +1205,13 @@ function RoundLearningSummary({
             />
           </div>
         </div>
-        <div className="flex items-center p-6 sm:p-8">
+        <div className="flex min-w-0 items-center p-4">
           <div className="w-full">
-            <ScoringBreakdown holes={round.holes} />
+            <ScoringBreakdown holes={round.holes} compact />
           </div>
+        </div>
+        <div className="min-w-0 p-4 sm:p-5 md:col-span-2">
+          <RoundHoleReview round={round} />
         </div>
       </section>
 
@@ -1545,7 +1580,9 @@ function MobileRoundDetail({
   const courseName = round.session.courseName ?? round.session.fileName ?? "Round review";
   const evidenceSummary = hasClubData
     ? `${integerFormatter.format(round.shots.length)} shots`
-    : "Scorecard only";
+    : round.holes.length
+      ? null
+      : "Scorecard only";
   const companionReview = buildRoundLearningReview(round);
 
   return (
@@ -1662,7 +1699,7 @@ function MobileRoundReviewSections({
   focusHole: RoundDetailHole | null;
   completedHoleCount: number;
   roundIsComplete: boolean;
-  evidenceSummary: string;
+  evidenceSummary: string | null;
   proofReadyCount: number;
   proofItems: RoundProofItem[];
   companionReview: ReturnType<typeof buildRoundLearningReview>;
@@ -1674,6 +1711,7 @@ function MobileRoundReviewSections({
   const baseHref = `/rounds/${round.session.id}`;
   const summary = roundIsComplete ? (
     <MobileRoundResultCard
+      holeReview={<RoundHoleReview round={round} />}
       totalScore={round.totalScore}
       totalPar={round.totalPar}
       totalPutts={round.totalPutts}
@@ -1863,6 +1901,7 @@ function MobileRoundReviewSections({
 }
 
 function MobileRoundResultCard({
+  holeReview,
   totalScore,
   totalPar,
   totalPutts,
@@ -1876,12 +1915,13 @@ function MobileRoundResultCard({
   sessionId,
   courseId,
 }: {
+  holeReview: ReactNode;
   totalScore: number | null;
   totalPar: number | null;
   totalPutts: number | null;
   totalPenalties: number | null;
   handicapDifferential: number | null;
-  evidenceSummary: string;
+  evidenceSummary: string | null;
   proofReadyCount: number;
   proofItemCount: number;
   holes: RoundDetail["holes"];
@@ -1911,7 +1951,8 @@ function MobileRoundResultCard({
         <MiniSummaryStat label="Penalties" value={formatNullableInteger(totalPenalties)} />
         <MiniSummaryStat label="Differential" value={formatHandicapValue(handicapDifferential)} />
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{evidenceSummary}</p>
+      <div className="mt-3 min-w-0">{holeReview}</div>
+      {evidenceSummary && <p className="mt-2 text-sm text-muted-foreground">{evidenceSummary}</p>}
       <MobileRoundHandicapEffect sessionId={sessionId} />
       <ScoringBreakdown holes={holes} compact />
       <IOSGroupedList className="mt-4">
@@ -2529,6 +2570,10 @@ async function getRoundDetail(sessionId: string) {
           par: courseHoles.par,
           yards: courseHoles.yards,
           strokeIndex: courseHoles.strokeIndex,
+          teeLat: courseHoles.teeLat,
+          teeLng: courseHoles.teeLng,
+          greenLat: courseHoles.greenLat,
+          greenLng: courseHoles.greenLng,
           centerlineGeojson: courseHoles.centerlineGeojson,
         })
         .from(courseHoles)
@@ -2706,6 +2751,7 @@ async function getRoundDetail(sessionId: string) {
     totalPar,
     handicapDifferential,
     mapHoles,
+    courseHoleRows,
     mapShots,
     mapAutoImport: roundMapGeometry.autoImport,
     mapFallbackTeeName:

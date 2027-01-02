@@ -74,6 +74,7 @@ test("Course tournament alias applies exact selected venue filter", async ({
         await expect(page).toHaveURL(
           new RegExp(`/tournaments\\?courseId=${courses[0].id}&tab=active&sort=name$`),
         );
+        await page.getByRole("button", { name: "Filters", exact: true }).click();
         await expect(
           page.getByRole("combobox", { name: "Course filter", exact: true }),
         ).toHaveValue(courses[0].id);
@@ -82,7 +83,10 @@ test("Course tournament alias applies exact selected venue filter", async ({
           "true",
         );
         await expect(
-          page.getByText("Selected venue event", { exact: true }).filter({ visible: true }),
+          page.getByRole("heading", { name: "Selected venue event", exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "Open Selected venue event", exact: true }),
         ).toBeVisible();
         await expect(page.getByText("Other venue event", { exact: true })).toHaveCount(0);
         expect(

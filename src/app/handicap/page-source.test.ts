@@ -51,9 +51,13 @@ describe("handicap mobile information architecture", () => {
   it("separates unofficial best form from conservative playing and range estimates", () => {
     const header = source.slice(source.indexOf("<PageHeader"), source.indexOf("<UrlTabs"));
     expect(header).toContain("Unofficial scoring estimates");
-    expect(header).toContain('label: "Realistic playing"');
-    expect(header).toContain("formatHandicapValue(playingHandicap.value)");
-    expect(header).toContain("rangeReality.estimate.confidenceLabel");
+    expect(header).not.toContain("metrics=");
+    expect(source.match(/data-playing-value/g)).toHaveLength(1);
+    expect(source).toContain("Unofficial · Data-limited");
+    expect(source).toContain("Real course best form");
+    expect(source).toContain("playingHandicapRounds(rounds)");
+    expect(source).toContain("Adjusted round differentials");
+    expect(source).toContain("estimate.confidenceLabel");
     expect(header).toContain("not an official Handicap Index");
     expect(source).toContain("missingRatingRounds.length");
     expect(source).toContain("need rating/slope");
@@ -66,7 +70,7 @@ describe("handicap mobile information architecture", () => {
     for (const id of ["estimates", "trend", "quality", "rounds"]) {
       expect(source).toContain(`id: "${id}"`);
     }
-    expect(source).toContain("<PlayingHandicapPanel summary={playingHandicap}");
+    expect(source).toMatch(/<PlayingHandicapPanel\s+summary=\{playingHandicap\}/);
     expect(source).toContain("<RangeRealityDetailPanel reality={rangeReality}");
     expect(source).toContain("<HandicapTrendChart");
     expect(source).toContain('title="Round calculations"');

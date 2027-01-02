@@ -19,7 +19,7 @@ const fills: Record<keyof Plan["shapes"], string> = {
   water: "#71bdd3",
 };
 
-function HolePlan({
+export function HolePlan({
   plan,
   number,
   units,

@@ -1391,13 +1391,10 @@ async function getCourseOptions() {
     .select({
       courseId: courses.id,
       courseName: courses.name,
-      teeSetId: teeSets.id,
-      teeSetName: teeSets.name,
     })
     .from(courses)
-    .leftJoin(teeSets, eq(courses.id, teeSets.courseId))
     .where(or(eq(courses.visibility, "shared"), eq(courses.createdByUserId, userId)))
-    .orderBy(asc(courses.name), asc(teeSets.name))
+    .orderBy(asc(courses.name), asc(courses.id))
     .limit(80);
 
   return courseRows;

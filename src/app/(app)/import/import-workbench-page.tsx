@@ -72,17 +72,18 @@ export default async function ImportWorkbenchPage({ searchParams }: ImportPagePr
       <div className="grid min-w-0 gap-5">
         <ImportPracticeContextBanner plan={validPlan} />
         <ImportSourceChooser
+          key={startWithSampleData ? "sample" : "csv"}
           connected={connectionStatus.connected}
           initialSource={startWithSampleData ? "sample" : "csv"}
-        />
-
-        <div id="csv-import" className="min-w-0 scroll-mt-28">
-          <ImportForm
-            practicePlanId={validPlan?.id ?? null}
-            defaultDistanceUnit={library.preferredDistanceUnit}
-            startWithSampleData={startWithSampleData}
-          />
-        </div>
+        >
+          <div id="csv-import" className="min-w-0 scroll-mt-28">
+            <ImportForm
+              practicePlanId={validPlan?.id ?? null}
+              defaultDistanceUnit={library.preferredDistanceUnit}
+              startWithSampleData={startWithSampleData}
+            />
+          </div>
+        </ImportSourceChooser>
         <details className="rounded-xl border border-border p-4">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">
             Import help and data quality

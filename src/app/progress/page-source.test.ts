@@ -35,7 +35,7 @@ describe("progress direction story source", () => {
       "<ProgressSnapshot score={score} cleanShots={summary.totals.trackedCleanShots} />",
     );
     expect(source).toContain("progressConfidence(summary, scoringEvidence)");
-    expect(source).toContain("<ProgressComparison clubs={comparisons} />");
+    expect(source).toMatch(/<ProgressComparison\s+clubs=\{comparisons\}\s+snapshot=/);
     expect(source).toContain("<WeeklyEvidenceStrip");
     expect(source).toContain("{confidence.detail}");
   });

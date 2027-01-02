@@ -1,3 +1,4 @@
+import { ResultTrace } from "@/components/app/result-trace";
 import { canonicalRouteHref, type RouteQuery } from "@/lib/canonical-route-query";
 import Link from "next/link";
 import { UrlTabs } from "@/components/untitled-ui/url-tabs";
@@ -48,6 +49,7 @@ import { getProgressData } from "@/lib/progress-data";
 import {
   calculateHandicapSummary,
   calculatePlayingHandicapSummary,
+  playingHandicapRounds,
   calculateRoundDifferential,
   formatHandicapDelta,
   formatHandicapValue,
@@ -128,12 +130,7 @@ export default async function HandicapPage({
   const combinedHandicap = calculateHandicapSummary(
     rounds.map((round) => round.handicapDifferential),
   );
-  const playingHandicap = calculatePlayingHandicapSummary(
-    rounds.map((round) => ({
-      handicapDifferential: round.handicapDifferential,
-      type: round.type,
-    })),
-  );
+  const playingHandicap = calculatePlayingHandicapSummary(rounds);
   const coach = buildCoachSummary(progressData.clubs);
   const topCoachCard = coach.clubCards[0] ?? null;
   const latestRound = rounds[0] ?? null;
@@ -142,10 +139,14 @@ export default async function HandicapPage({
     <PageShell contentClassName="pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-5">
       <DesktopWorkbenchLayout scope="handicap">
         <PageHeader
-          eyebrow={<StatusPill tone="amber">Unofficial scoring estimates</StatusPill>}
+          eyebrow={
+            <span className="hidden sm:inline-flex">
+              <StatusPill tone="amber">Unofficial scoring estimates</StatusPill>
+            </span>
+          }
           title="Handicap"
           mobileArtwork="links"
-          description="Compare your best rounds with a conservative playing estimate. This is not an official Handicap Index."
+          description="This is not an official Handicap Index."
           actions={
             <Button asChild size="sm" className="rounded-lg">
               <Link href="/rounds" prefetch={false}>
@@ -154,28 +155,6 @@ export default async function HandicapPage({
               </Link>
             </Button>
           }
-          metrics={[
-            {
-              label: "Real best-form",
-              value: formatHandicapValue(realHandicap.value),
-              detail: handicapMethodDetail(realHandicap),
-            },
-            {
-              label: "Simulator best-form",
-              value: formatHandicapValue(simulatorHandicap.value),
-              detail: handicapMethodDetail(simulatorHandicap),
-            },
-            {
-              label: "Realistic playing",
-              value: formatHandicapValue(playingHandicap.value),
-              detail: playingHandicap.methodLabel,
-            },
-            {
-              label: "Range reality",
-              value: rangeReality.estimate.label,
-              detail: `${rangeReality.estimate.expectedRangeLabel} / ${rangeReality.estimate.confidenceLabel}`,
-            },
-          ]}
         />
 
         <UrlTabs
@@ -187,26 +166,21 @@ export default async function HandicapPage({
               label: "Estimates & methods",
               content: (
                 <div className="grid gap-4">
-                  {" "}
-                  <section id="estimate" className="scroll-mt-28">
-                    <PlayingHandicapPanel summary={playingHandicap} />
+                  <section id="estimate" className="min-w-0 scroll-mt-28">
+                    <PlayingHandicapPanel
+                      summary={playingHandicap}
+                      rounds={rounds}
+                      best={realHandicap}
+                    />
                   </section>
+                  <h2 className="mt-3 text-lg font-semibold tracking-tight">Other estimates</h2>
                   <section
-                    aria-label="Handicap confidence panels"
-                    tabIndex={0}
-                    className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+                    aria-label="Other handicap estimates"
+                    className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
                   >
                     <div className="min-w-0">
                       <HandicapPanel
-                        title="Real course ceiling"
-                        summary={realHandicap}
-                        rounds={realRounds.length}
-                        tone="green"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <HandicapPanel
-                        title="Simulator ceiling"
+                        title="Simulator best form"
                         summary={simulatorHandicap}
                         rounds={simulatorRounds.length}
                         tone="sky"
@@ -217,7 +191,7 @@ export default async function HandicapPage({
                     </div>
                     <div className="min-w-0">
                       <HandicapPanel
-                        title="Combined ceiling"
+                        title="Combined best form"
                         summary={combinedHandicap}
                         rounds={rounds.length}
                         tone="amber"
@@ -652,9 +626,16 @@ function HandicapPanel({
 }) {
   return (
     <DataPanel>
-      <SectionHeader title={title} action={<StatusPill tone={tone}>{rounds} rounds</StatusPill>} />
+      <SectionHeader
+        title={title}
+        action={
+          <StatusPill tone={tone}>
+            {rounds} {rounds === 1 ? "round" : "rounds"}
+          </StatusPill>
+        }
+      />
       <CardContent className="py-4 sm:py-6">
-        <p className="text-4xl font-semibold tracking-normal sm:text-6xl">
+        <p className="text-3xl font-semibold tabular-nums sm:text-4xl">
           {formatHandicapValue(summary.value)}
         </p>
         <div className="mt-3 grid gap-2 sm:mt-4 sm:gap-3">
@@ -670,52 +651,123 @@ function HandicapPanel({
   );
 }
 
-function PlayingHandicapPanel({ summary }: { summary: PlayingHandicapSummary }) {
+function PlayingHandicapPanel({
+  summary,
+  rounds,
+  best,
+}: {
+  summary: PlayingHandicapSummary;
+  rounds: Awaited<ReturnType<typeof getHandicapRounds>>;
+  best: HandicapSummary;
+}) {
+  const { selectedRounds } = playingHandicapRounds(rounds);
+  const entries = selectedRounds.reverse().map(({ round, value, isRealRound }) => ({
+    id: round.id,
+    href: `/rounds/${round.id}`,
+    date: round.date.toISOString(),
+    dateLabel: formatDate(round.date),
+    name: round.courseName ?? round.fileName ?? "Round",
+    value,
+    label: formatHandicapValue(value),
+    detail: `${formatHandicapValue(value)} · ${isRealRound ? "Course" : "Sim"}${round.isNineHoleEquivalent ? " · 9-hole equivalent" : ""}`,
+  }));
   return (
-    <DataPanel className="border-[var(--status-warning-border)] bg-[var(--status-warning-surface)]">
-      <SectionHeader
-        title="Realistic playing handicap"
-        description={summary.warning}
-        action={<StatusPill tone="amber">Data-limited</StatusPill>}
-      />
-      <CardContent className="grid gap-3 lg:grid-cols-[0.7fr_1.3fr]">
-        <div className="apple-panel-strong p-3 sm:p-4">
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Playing estimate
-          </p>
-          <p className="mt-1 text-4xl font-semibold tracking-normal sm:mt-2 sm:text-6xl">
-            {formatHandicapValue(summary.value)}
-          </p>
-          <p className="mt-2 text-sm leading-5 text-muted-foreground sm:leading-6">
-            Uses recent adjusted scoring, not lowest-score WHS selection.
+    <div
+      data-playing-estimate
+      className="grid min-w-0 gap-4 rounded-2xl border border-border bg-card p-4 tabular-nums sm:p-6"
+    >
+      <div
+        className={
+          entries.length
+            ? "grid min-w-0 items-center gap-5 xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.3fr)]"
+            : "grid gap-4 md:grid-cols-2 md:items-center"
+        }
+      >
+        <div className="grid min-w-0 gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">Playing estimate</h2>
+            <StatusPill tone="amber">Unofficial · Data-limited</StatusPill>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <p
+              className="text-6xl font-semibold leading-none tracking-tight sm:text-7xl"
+              data-playing-value
+            >
+              {summary.value === null ? (
+                <span className="block text-xl leading-snug">Building a baseline</span>
+              ) : (
+                formatHandicapValue(summary.value)
+              )}
+            </p>
+            <div className="border-l border-border pl-4">
+              <p className="text-sm text-muted-foreground">Real course best form</p>
+              <p className="text-2xl font-semibold">
+                {best.value === null ? "No scores" : formatHandicapValue(best.value)}
+              </p>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {summary.value === null
+              ? `Requires 3 eligible rounds · ${summary.usedDifferentialCount} available`
+              : `${summary.realDifferentialCount} course · ${summary.simulatorDifferentialCount} simulator · Latest ${summary.usedDifferentialCount} of ${summary.sampleSize} eligible rounds`}
           </p>
         </div>
-        <CompactReadoutGrid
-          wrapText
-          columnsClassName="md:grid-cols-3"
-          items={[
-            {
-              label: "Method",
-              value: summary.methodLabel,
-              detail: `${summary.usedDifferentialCount} of ${summary.sampleSize} eligible rounds used.`,
-              tone: summary.value === null ? "amber" : "green",
-            },
-            {
-              label: "Blend",
-              value: `${summary.realDifferentialCount} real / ${summary.simulatorDifferentialCount} sim`,
-              detail: `Simulator rounds carry a ${formatHandicapDelta(summary.simulatorAdjustment)} differential adjustment.`,
-              tone: summary.realDifferentialCount > 0 ? "sky" : "amber",
-            },
-            {
-              label: "Mindset",
-              value: "Judge the trend",
-              detail: "A best-form ceiling can be low; this estimate is the fairer playing target.",
-              tone: "slate",
-            },
-          ]}
-        />
-      </CardContent>
-    </DataPanel>
+        {entries.length ? (
+          <ResultTrace
+            entries={entries}
+            title="Adjusted round differentials"
+            caption="Adjusted differentials · Select a round to review"
+          />
+        ) : (
+          <div className="grid gap-1 rounded-xl bg-muted/35 p-4">
+            <p>Start with a scored 9 or 18 holes.</p>
+            <Link
+              href="/rounds"
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+            >
+              Add or review a round
+            </Link>
+          </div>
+        )}
+      </div>
+      <details className="min-w-0 border-t border-border text-sm">
+        <summary className="min-h-11 cursor-pointer content-center py-2 font-semibold">
+          How the estimates are calculated
+        </summary>
+        <div className="grid gap-3 leading-6">
+          <p className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-surface)] p-3">
+            {summary.warning}
+          </p>
+          <p>
+            We average up to eight recent eligible differentials once you have three. Each simulator
+            differential receives a {formatHandicapDelta(summary.simulatorAdjustment)} adjustment.
+            Nine-hole scores are converted to an 18-hole equivalent.
+          </p>
+          <p>
+            <strong>Real course best form</strong> · {best.methodLabel} ·{" "}
+            {handicapMethodDetail(best)}. {trendSentence(best)}
+          </p>
+          {entries.length > 0 && (
+            <ul className="divide-y divide-border">
+              {entries.map((entry) => (
+                <li key={entry.id}>
+                  <Link
+                    prefetch={false}
+                    href={entry.href}
+                    className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 py-1 hover:underline"
+                  >
+                    <span className="[overflow-wrap:anywhere]">
+                      {entry.dateLabel} · {entry.name}
+                    </span>
+                    <strong>{entry.detail}</strong>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -733,7 +785,7 @@ function RangeRealityPanel({ reality }: { reality: RangeRealityHandicapData }) {
         }
       />
       <CardContent>
-        <p className="text-6xl font-semibold tracking-normal">{estimate.label}</p>
+        <p className="text-3xl font-semibold tabular-nums sm:text-4xl">{estimate.label}</p>
         <div className="mt-4 grid gap-3">
           <MiniMetric label="Index type" value="Range session estimate" />
           <MiniMetric label="Expected range" value={estimate.expectedRangeLabel} />

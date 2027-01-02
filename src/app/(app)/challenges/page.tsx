@@ -21,6 +21,7 @@ export default async function ChallengesPage({
         description="Choose a target and check which shots count."
       />
       <ChallengeWorkspace
+        initialTime={data.observedAt}
         challenges={data.challenges}
         templates={data.templates}
         freePlan={billing.activePlanKey === "free"}
