@@ -22,13 +22,19 @@ const SURFACE_PRIORITY: CourseTwinPlayableFeatureType[] = [
 
 /** Play uses the same rounded lake edges and island cutouts as the water mesh. */
 export function createCourseTwinPlayingSurface(
-  manifest: Pick<CourseTwinManifest, "features">,
+  manifest: Pick<CourseTwinManifest, "features" | "holes">,
   holeNumber: number,
 ) {
   const features = manifest.features.map((feature) =>
     feature.type === "water" ? visualContour(feature) : feature,
   );
-  return createCourseTwinSurfaceClassifier({ features }, holeNumber);
+  const classify = createCourseTwinSurfaceClassifier({ features }, holeNumber);
+  const tee = manifest.holes.find((hole) => hole.holeNumber === holeNumber)?.tee;
+  // A generated boundary can start exactly on its tee. The polygon's edge
+  // rule must not reject that address, including after stroke and distance.
+  // Leave every other point to the mapped hazards and boundaries.
+  return (x: number, z: number): CourseTwinSurface =>
+    tee && x === tee[0] && z === tee[2] ? "tee" : classify(x, z);
 }
 
 export function createCourseTwinSurfaceClassifier(

@@ -75,7 +75,7 @@ export function courseTwinPuttLie(putt: CourseTwinPuttEventPayload) {
 export function courseTwinRoundHoleResumeState(
   round: CourseTwinRoundClientDocument,
   holes: ReadonlyArray<{ holeNumber: number; tee: CourseTwinRoundPosition }>,
-  inWater?: (position: CourseTwinRoundPosition) => boolean,
+  isUnplayable?: (position: CourseTwinRoundPosition) => boolean,
 ): CourseTwinRoundHoleResumeState | null {
   const physicalHoleNumber = courseTwinRoundPhysicalHoleNumber(round, holes);
   if (physicalHoleNumber === null) return null;
@@ -100,11 +100,12 @@ export function courseTwinRoundHoleResumeState(
         ? lastShot.start
         : lastShot.totalEnd
       : hole.tee;
-  // Older maps omitted some ponds. Move an old saved lie back to the last
-  // dry address without rewriting past results or creating another penalty.
-  if (inWater?.(start)) {
+  // Older maps may omit water or boundaries. Use the last playable address
+  // without rewriting past results or creating another penalty.
+  if (isUnplayable?.(start)) {
     start =
-      [...shots, ...putts].reverse().find((stroke) => !inWater(stroke.start))?.start ?? hole.tee;
+      [...shots, ...putts].reverse().find((stroke) => !isUnplayable(stroke.start))?.start ??
+      hole.tee;
   }
 
   return {

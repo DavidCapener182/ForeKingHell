@@ -212,6 +212,8 @@ import type {
 } from "@/lib/course-twin-strategy";
 import {
   buildCourseTwinVirtualShot,
+  courseTwinPlayClubs,
+  type CourseTwinPlayClub,
   courseTwinShotSelection,
   drawCourseTwinShot,
   recentCourseTwinPlayShots,
@@ -605,6 +607,7 @@ export function CourseTwinScene({
   const [virtualStart, setVirtualStart] = useState<CourseTwinPoint>(
     manifest.holes[0]?.tee ?? [0, 0, 0],
   );
+  const [virtualClubId, setVirtualClubId] = useState<string | null>(null);
   const [virtualShotNumber, setVirtualShotNumber] = useState(1);
   const [virtualStrokes, setVirtualStrokes] = useState(0);
   const [virtualPenaltyStrokes, setVirtualPenaltyStrokes] = useState(0);
@@ -1176,45 +1179,60 @@ export function CourseTwinScene({
   const virtualClubOptions = useMemo(
     () =>
       courseTwinVirtualClubOptions(
-        strategyState.document?.clubs ?? [],
+        courseTwinPlayClubs(recordings, virtualRemainingYd, virtualLieSurface),
         virtualRemainingYd,
         recordings,
         virtualLieSurface,
         virtualShotKindChoice,
       ),
-    [
-      strategyState.document?.clubs,
-      virtualRemainingYd,
-      recordings,
-      virtualLieSurface,
-      virtualShotKindChoice,
-    ],
+    [virtualRemainingYd, recordings, virtualLieSurface, virtualShotKindChoice],
   );
-  const virtualStrategyClub =
-    virtualClubOptions.find((club) => club.clubId === strategyClubId) ??
+  const virtualPlayClub =
+    virtualClubOptions.find((club) => club.clubId === virtualClubId) ??
     virtualClubOptions[0] ??
-    strategyClub;
+    null;
   const virtualShotKindOptions = courseTwinVirtualShotKindOptions(
     virtualRemainingYd,
     virtualLieSurface,
-    virtualStrategyClub?.clubType,
+    virtualPlayClub?.clubType,
   );
   const { kind: virtualShotKind, pool: shotPool } = useMemo(
     () =>
       courseTwinShotSelection(
         recordings,
-        virtualStrategyClub,
+        virtualPlayClub,
         virtualRemainingYd,
         virtualLieSurface,
         virtualShotKindChoice,
       ),
-    [recordings, virtualStrategyClub, virtualRemainingYd, virtualLieSurface, virtualShotKindChoice],
+    [recordings, virtualPlayClub, virtualRemainingYd, virtualLieSurface, virtualShotKindChoice],
   );
   const shotSource = !shotPool.length
     ? "unavailable"
     : shotPool[0].kind === virtualShotKind
       ? "saved"
       : "scaled";
+  const roundBlockedReason = (() => {
+    if (roundSync.status === "error")
+      return roundSync.error ?? "Round sync failed. Open details to retry.";
+    if (roundSync.status !== "ready") return "Saving round…";
+    if (!sampleTerrain)
+      return terrainError || !terrainAsset ? "Course terrain unavailable" : "Loading terrain…";
+    if (mobileContextLost) return "Waiting for the 3D view to recover…";
+    return worldReady ? null : "Loading course…";
+  })();
+  const shotBlockedReason =
+    roundBlockedReason ??
+    (() => {
+      if (surfacePenalty(virtualLieSurface)) return "Unplayable lie · Check the course map";
+      if (!virtualPlayClub) return "No matching swing in the last 3 months";
+      if (shotSource === "unavailable") {
+        return virtualShotKindOptions.length > 1
+          ? "No matching swing · Try another shot type"
+          : "No full swing · Choose another club";
+      }
+      return null;
+    })();
   const virtualAimDirection = courseTwinAimDirection(
     virtualStart,
     selectedHole.green,
@@ -1729,7 +1747,7 @@ export function CourseTwinScene({
                 complete: virtualComplete,
                 aimDirectionDeg: virtualAimDirectionDeg,
                 start: virtualStart,
-                club: virtualStrategyClub?.clubType ?? null,
+                club: virtualPlayClub?.clubType ?? null,
                 remainingYd: Number(virtualRemainingYd.toFixed(1)),
                 lieSurface: virtualLieSurface,
                 shotKind: virtualShotKind,
@@ -1880,7 +1898,7 @@ export function CourseTwinScene({
     virtualShotNumber,
     virtualSimulation,
     virtualStart,
-    virtualStrategyClub,
+    virtualPlayClub,
     virtualStrokes,
     virtualClubOptions,
     virtualCompletedTracers,
@@ -2099,8 +2117,7 @@ export function CourseTwinScene({
   );
 
   useEffect(() => {
-    if (readOnly || (mode !== "strategy" && mode !== "play") || strategyState.status !== "idle")
-      return;
+    if (readOnly || mode !== "strategy" || strategyState.status !== "idle") return;
     const timer = window.setTimeout(() => loadStrategy(selectedHole.holeNumber), 0);
     return () => window.clearTimeout(timer);
   }, [loadStrategy, mode, readOnly, selectedHole.holeNumber, strategyState.status]);
@@ -2148,7 +2165,7 @@ export function CourseTwinScene({
           ? "aerial"
           : "golfer",
     );
-    if (nextMode === "strategy" || nextMode === "play" || nextMode === "live") {
+    if (nextMode === "strategy" || nextMode === "live") {
       if (
         strategyState.holeNumber !== selectedHole.holeNumber ||
         strategyState.status === "idle" ||
@@ -2186,6 +2203,7 @@ export function CourseTwinScene({
     const nextHole = manifest.holes.find((hole) => hole.holeNumber === nextHoleNumber);
     if (nextHole) {
       setVirtualStart(nextHole.tee);
+      setVirtualClubId(null);
       setVirtualShotNumber(1);
       setVirtualStrokes(0);
       setVirtualPenaltyStrokes(0);
@@ -2211,16 +2229,20 @@ export function CourseTwinScene({
     setPlanAim(null);
     setPlacingPlanTee(false);
     if (mode === "strategy" && !readOnly) loadStrategy(nextHoleNumber);
-    if (mode === "play") loadStrategy(nextHoleNumber);
     if (mode === "live") loadStrategy(nextHoleNumber);
   };
 
   const restorePersistedRoundHole = (round: CourseTwinRoundClientDocument) => {
     deferredResume.current = null;
+    const physicalHole = courseTwinRoundPhysicalHoleNumber(round, manifest.holes);
+    const roundSurface =
+      physicalHole === null || physicalHole === selectedHole.holeNumber
+        ? classifySurface
+        : createCourseTwinPlayingSurface(manifest, physicalHole);
     const restored = courseTwinRoundHoleResumeState(
       round,
       manifest.holes,
-      ([x, , z]) => classifySurface(x, z) === "water",
+      ([x, , z]) => surfacePenalty(roundSurface(x, z)) !== null,
     );
     if (!restored) {
       setRoundSync({
@@ -2242,6 +2264,7 @@ export function CourseTwinScene({
     setExplorePosition(restored.start);
     if (round.mode === "play") {
       setVirtualStart(restored.start);
+      setVirtualClubId(null);
       setVirtualShotNumber(restored.shotNumber);
       setVirtualStrokes(restored.strokes);
       setVirtualPenaltyStrokes(restored.penaltyStrokes);
@@ -2264,7 +2287,7 @@ export function CourseTwinScene({
       setLiveComplete(false);
       setLiveRoundEventId(null);
     }
-    loadStrategy(restored.physicalHoleNumber);
+    if (round.mode === "live") loadStrategy(restored.physicalHoleNumber);
     setRoundSync({ status: "ready", error: null });
     return true;
   };
@@ -2668,15 +2691,14 @@ export function CourseTwinScene({
   };
 
   const playVirtualShot = () => {
-    if (!virtualStrategyClub || roundSync.status !== "ready" || surfacePenalty(virtualLieSurface))
-      return;
+    if (!virtualPlayClub || shotBlockedReason || virtualShot) return;
     if (activeRound && selectedHole.holeNumber !== activeRoundPhysicalHoleNumber) {
       restorePersistedRoundHole(activeRound);
       return;
     }
     const recording = drawCourseTwinShot(
       shotPool,
-      previousDraw.current.get(virtualStrategyClub.clubId),
+      previousDraw.current.get(virtualPlayClub.clubId),
     );
     if (!recording) {
       // A saved stroke may have expired while the phone was asleep. Refresh
@@ -2684,7 +2706,7 @@ export function CourseTwinScene({
       setRecordings((current) => recentCourseTwinPlayShots(current));
       return;
     }
-    previousDraw.current.set(virtualStrategyClub.clubId, recording.id);
+    previousDraw.current.set(virtualPlayClub.clubId, recording.id);
     setHudPanel("auto");
     setVirtualRoundEventId(crypto.randomUUID());
     setFollowing(null);
@@ -2694,7 +2716,7 @@ export function CourseTwinScene({
         recording,
         hole: selectedHole,
         start: virtualStart,
-        club: virtualStrategyClub,
+        club: virtualPlayClub,
         aimOffsetYd: 0,
         aimDirectionDeg: virtualAimDirectionDeg,
         shotNumber: virtualShotNumber,
@@ -2713,6 +2735,7 @@ export function CourseTwinScene({
     if (!virtualSimulation || roundSync.status !== "ready") return;
     const next = virtualSimulation.finalPosition;
     if (!virtualSimulation.penalty) setVirtualStart([next.x, 0, next.z]);
+    if (!virtualSimulation.penalty) setVirtualClubId(null);
     setVirtualAimDirectionDeg(0);
     setCameraView("golfer");
     setVirtualShotNumber((current) => current + 1);
@@ -2729,7 +2752,7 @@ export function CourseTwinScene({
   };
 
   const playVirtualPutt = () => {
-    if (!virtualPuttStart || !sampleTerrain || roundSync.status === "saving") return;
+    if (!virtualPuttStart || !sampleTerrain || roundBlockedReason || virtualPuttResult) return;
     const eventId = crypto.randomUUID();
     const result = simulateCourseTwinPutt(
       {
@@ -2875,11 +2898,7 @@ export function CourseTwinScene({
       if (virtualShot) {
         return `${virtualShot.sampled.scaled ? "Scaled · " : ""}${shortClubName(virtualShot.shot.clubType)} · ${virtualShot.sampled.carryYd.toFixed(0)} yd · ${formatSavedSwing(virtualShot.sampled)}`;
       }
-      if (!recordings.length) return "No swings in the last 3 months";
-      if (strategyState.status === "ready" && shotSource === "unavailable")
-        return Math.round(virtualRemainingYd) <= 100
-          ? "No recent swing · Try another shot type"
-          : "No recent swing · Choose another club";
+      if (shotBlockedReason) return shotBlockedReason;
       return `Shot ${virtualShotNumber + virtualPenaltyStrokes} · ${courseTwinGroundPositionsCoincide({ x: virtualStart[0], z: virtualStart[2] }, selectedHole.tee) ? "Tee" : formatSurface(virtualLieSurface)} · ${formatMobileAim(virtualAimDirectionDeg)} · ${shotSource === "scaled" ? "Scaled swing" : "Saved swing"}`;
     }
     if (mode === "replay")
@@ -3016,13 +3035,13 @@ export function CourseTwinScene({
       activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
         manualPuttingVisible && !virtualShot && virtualPuttStart ? (
           <MobilePuttingControls
+            blockedReason={roundBlockedReason}
             greenRead={greenRead}
             hole={selectedHole}
             start={virtualPuttStart}
             puttNumber={virtualPuttNumber}
             aimOffsetDeg={virtualPuttAimDeg}
             pacePercent={virtualPuttPacePercent}
-            sync={roundSync.status}
             verified={manifest.quality.grade === "A" && manifest.quality.verified}
             onAimChange={setVirtualPuttAimDeg}
             onPaceChange={setVirtualPuttPacePercent}
@@ -3030,8 +3049,8 @@ export function CourseTwinScene({
           />
         ) : (
           <MobileVirtualRoundControls
-            state={strategyState}
-            selectedClub={virtualStrategyClub}
+            blockedReason={shotBlockedReason}
+            selectedClub={virtualPlayClub}
             availableClubs={virtualClubOptions}
             shotSource={shotSource}
             shotKind={virtualShotKind}
@@ -3040,15 +3059,13 @@ export function CourseTwinScene({
               setVirtualShotKindChoice(kind);
               setVirtualAimDirectionDeg(0);
             }}
-            onSelectClub={setStrategyClubId}
+            onSelectClub={setVirtualClubId}
             aimDirectionDeg={virtualAimDirectionDeg}
             onAimDirectionChange={setVirtualAimDirectionDeg}
             shotNumber={virtualShotNumber}
             strokes={virtualStrokes}
             remainingYd={virtualRemainingYd}
-            sync={roundSync.status}
             onPlay={playVirtualShot}
-            onOpenDetails={() => toggleHudPanel("analysis")}
           />
         )
       ) : (
@@ -3130,7 +3147,7 @@ export function CourseTwinScene({
   const toggleLight = () => setGolden((value) => !value);
   const hudStrategyClub =
     mode === "play"
-      ? virtualStrategyClub
+      ? virtualPlayClub
       : mode === "strategy" || mode === "live"
         ? strategyClub
         : null;
@@ -3740,6 +3757,7 @@ export function CourseTwinScene({
                     {activeRound?.mode === "play" && activeRound.status === "in_progress" ? (
                       manualPuttingVisible && !virtualShot && virtualPuttStart ? (
                         <ManualPuttingControls
+                          blockedReason={roundBlockedReason}
                           greenRead={greenRead}
                           hole={selectedHole}
                           start={virtualPuttStart}
@@ -3759,9 +3777,9 @@ export function CourseTwinScene({
                         />
                       ) : (
                         <VirtualRoundControls
-                          state={strategyState}
+                          blockedReason={shotBlockedReason}
                           hole={selectedHole}
-                          selectedClub={virtualStrategyClub}
+                          selectedClub={virtualPlayClub}
                           availableClubs={virtualClubOptions}
                           shotSource={shotSource}
                           lieSurface={virtualLieSurface}
@@ -3771,7 +3789,7 @@ export function CourseTwinScene({
                             setVirtualShotKindChoice(kind);
                             setVirtualAimDirectionDeg(0);
                           }}
-                          onSelectClub={setStrategyClubId}
+                          onSelectClub={setVirtualClubId}
                           start={virtualStart}
                           aimDirectionDeg={virtualAimDirectionDeg}
                           onAimDirectionChange={setVirtualAimDirectionDeg}
@@ -3791,7 +3809,6 @@ export function CourseTwinScene({
                             }
                           }}
                           onRetry={retryRoundSave}
-                          onStrategyRetry={() => loadStrategy(selectedHole.holeNumber)}
                         />
                       )
                     ) : null}
@@ -5283,7 +5300,7 @@ function ShotTypeButtons({
 }
 
 function MobileVirtualRoundControls({
-  state,
+  blockedReason,
   selectedClub,
   availableClubs,
   shotSource,
@@ -5296,13 +5313,11 @@ function MobileVirtualRoundControls({
   shotNumber,
   strokes,
   remainingYd,
-  sync,
   onPlay,
-  onOpenDetails,
 }: {
-  state: StrategyLoadState;
-  selectedClub: CourseTwinStrategyClub | null;
-  availableClubs: CourseTwinStrategyClub[];
+  blockedReason: string | null;
+  selectedClub: CourseTwinPlayClub | null;
+  availableClubs: CourseTwinPlayClub[];
   shotSource: "saved" | "scaled" | "unavailable";
   shotKind: CourseTwinVirtualShotKind;
   shotKindOptions: CourseTwinVirtualShotKind[];
@@ -5313,18 +5328,16 @@ function MobileVirtualRoundControls({
   shotNumber: number;
   strokes: number;
   remainingYd: number;
-  sync: RoundSyncState["status"];
   onPlay: () => void;
-  onOpenDetails: () => void;
 }) {
-  if (state.status !== "ready" || !state.document || !selectedClub) {
+  if (!selectedClub) {
     return (
       <MobileSummaryTray
-        title={state.status === "error" ? "My Bag unavailable" : "Loading My Bag"}
-        detail={state.error ?? "Loading your saved swings."}
-        evidence="Play uses swings from the last 3 months."
-        actionLabel="Details"
-        onAction={onOpenDetails}
+        title="Add a saved swing"
+        detail="Import a swing for this shot with carry and side."
+        evidence=""
+        actionLabel="Import"
+        href="/import"
       />
     );
   }
@@ -5339,14 +5352,16 @@ function MobileVirtualRoundControls({
           <span className="sr-only">Club</span>
           <select
             className={mobileStyles.select}
-            aria-label="Club and modelled carry in yards"
+            aria-label="Club and median carry in yards"
             value={selectedClub.clubId}
             onChange={(event) => onSelectClub(event.target.value)}
           >
             {availableClubs.map((club) => (
               <option key={club.clubId} value={club.clubId}>
                 {shortClubName(club.clubType).replace(/^(\d) Iron$/i, "$1i")}
-                {shotKind === "full" ? " · " + club.carryMedianYd.toFixed(0) + " yd" : ""}
+                {shotKind === "full" && club.carryMedianYd !== null
+                  ? " · " + club.carryMedianYd.toFixed(0) + " yd"
+                  : ""}
               </option>
             ))}
           </select>
@@ -5365,11 +5380,11 @@ function MobileVirtualRoundControls({
         <button
           type="button"
           className={cn(mobileStyles.primaryAction, mobileStyles.compactPlayAction)}
-          disabled={sync !== "ready" || shotSource === "unavailable"}
+          disabled={Boolean(blockedReason)}
           onClick={onPlay}
-          aria-label={`Play ${selectedClub.clubType}`}
+          aria-label={`Play shot · ${selectedClub.clubType}`}
         >
-          Play
+          Play shot
         </button>
       </div>
       <p className="sr-only">
@@ -5394,7 +5409,7 @@ function MobilePuttingControls({
   puttNumber,
   aimOffsetDeg,
   pacePercent,
-  sync,
+  blockedReason,
   verified,
   onAimChange,
   onPaceChange,
@@ -5406,7 +5421,7 @@ function MobilePuttingControls({
   puttNumber: number;
   aimOffsetDeg: number;
   pacePercent: number;
-  sync: RoundSyncState["status"];
+  blockedReason: string | null;
   verified: boolean;
   onAimChange: (value: number) => void;
   onPaceChange: (value: number) => void;
@@ -5418,7 +5433,7 @@ function MobilePuttingControls({
     <div className={cn(mobileStyles.playTray, mobileStyles.puttingTray)}>
       <div className={mobileStyles.playMeta}>
         <p className={mobileStyles.playMetaPrimary}>
-          {verified ? "Surveyed" : "Approx."} · {greenRead ?? "Reading green"}
+          {verified ? "Surveyed" : "Approx."} · {blockedReason ?? greenRead ?? "Reading green"}
         </p>
         <span className="sr-only">
           Putt {puttNumber} · {distanceFt.toFixed(1)} ft to cup
@@ -5464,7 +5479,7 @@ function MobilePuttingControls({
         <button
           type="button"
           className={mobileStyles.primaryAction}
-          disabled={sync === "saving"}
+          disabled={Boolean(blockedReason)}
           onClick={onPlay}
         >
           Play putt
@@ -8708,6 +8723,7 @@ function RoundSetupControls({
 }
 
 function ManualPuttingControls({
+  blockedReason,
   greenRead,
   hole,
   start,
@@ -8725,6 +8741,7 @@ function ManualPuttingControls({
   onContinue,
   onRetry,
 }: {
+  blockedReason: string | null;
   greenRead: string | null;
   hole: CourseTwinHole;
   start: CourseTwinPoint;
@@ -8868,15 +8885,16 @@ function ManualPuttingControls({
           <Button
             type="button"
             className={mobileStyles.playShot}
-            disabled={sync.status === "saving"}
+            disabled={Boolean(blockedReason)}
             onClick={onPlay}
           >
             Play putt
           </Button>
           <p className="mt-3 text-xs leading-5 text-amber-100/70">
-            {verified
-              ? "Break and pace use the reviewed high-resolution putting grid."
-              : "Break and pace use the mapped terrain. Treat this Grade B result as approximate."}
+            {blockedReason ??
+              (verified
+                ? "Break and pace use the reviewed high-resolution putting grid."
+                : "Break and pace use the mapped terrain. Treat this Grade B result as approximate.")}
           </p>
         </>
       )}
@@ -8885,7 +8903,7 @@ function ManualPuttingControls({
 }
 
 function VirtualRoundControls({
-  state,
+  blockedReason,
   hole,
   selectedClub,
   availableClubs,
@@ -8910,12 +8928,11 @@ function VirtualRoundControls({
   onContinue,
   onMulligan,
   onRetry,
-  onStrategyRetry,
 }: {
-  state: StrategyLoadState;
+  blockedReason: string | null;
   hole: CourseTwinHole;
-  selectedClub: CourseTwinStrategyClub | null;
-  availableClubs: CourseTwinStrategyClub[];
+  selectedClub: CourseTwinPlayClub | null;
+  availableClubs: CourseTwinPlayClub[];
   shotSource: "saved" | "scaled" | "unavailable";
   lieSurface: CourseTwinSurface;
   shotKind: CourseTwinVirtualShotKind;
@@ -8937,41 +8954,19 @@ function VirtualRoundControls({
   onContinue: () => void;
   onMulligan: () => void;
   onRetry: () => void;
-  onStrategyRetry: () => void;
 }) {
-  if (state.status === "loading") {
+  if (!selectedClub) {
     return (
-      <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200/60">
-          Virtual round · My Bag
+      <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-emerald-100/80">
+        <p>
+          No matching swing in the last 3 months. Import a swing for this shot with carry and side.
         </p>
-        <p className="mt-3 text-sm leading-6 text-emerald-100/60">Loading your saved swings…</p>
-      </div>
-    );
-  }
-  if (state.status === "error") {
-    return (
-      <div className="mt-5 rounded-xl border border-amber-200/20 bg-amber-100/5 p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-100/70">
-          My Bag play unavailable
-        </p>
-        <p className="mt-3 text-sm leading-6 text-amber-50/70">{state.error}</p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-3 !border-white/15 !bg-transparent !text-white hover:!bg-white/10"
-          onClick={onStrategyRetry}
+        <Link
+          href="/import"
+          className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#e7ff6a] underline underline-offset-4"
         >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (!state.document || !selectedClub) {
-    return (
-      <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-emerald-100/60">
-        Play needs a measured bag profile from imported launch-monitor shots.
+          Import swings
+        </Link>
       </div>
     );
   }
@@ -8984,7 +8979,6 @@ function VirtualRoundControls({
   const remainingYd =
     Math.hypot(hole.green[0] - resultPosition.x, hole.green[2] - resultPosition.z) / 0.9144;
   const onGreen = simulation?.finalSurface === "green";
-  const shortGameActive = shotKind !== "full";
   const aimLimitDeg = courseTwinAimLimitDeg(shotKind);
   const effectiveAimDirectionDeg = THREE.MathUtils.clamp(
     aimDirectionDeg,
@@ -9208,22 +9202,17 @@ function VirtualRoundControls({
           <Button
             type="button"
             className={mobileStyles.playShot}
-            disabled={sync !== "ready" || shotSource === "unavailable"}
+            disabled={Boolean(blockedReason)}
             onClick={onPlay}
-            aria-label={`Play ${selectedClub.clubType}`}
+            aria-label={`Play shot · ${selectedClub.clubType}`}
           >
-            {shortGameActive
-              ? `Play ${formatVirtualShotKind(shotKind).toLowerCase()} · ${selectedClub.clubType}`
-              : `Play ${selectedClub.clubType}`}
+            Play shot · {selectedClub.clubType}
           </Button>
           <p className="mt-3 text-xs leading-5 text-amber-100/70">
-            {shotSource === "unavailable"
-              ? Math.round(remainingYd) <= 100
-                ? "No eligible swing in the last 3 months. Try another shot type."
-                : "No swing with carry and direction for this club in the last 3 months. Choose another club."
-              : shotSource === "scaled"
+            {blockedReason ??
+              (shotSource === "scaled"
                 ? "The landing surface controls bounce and roll."
-                : "Newer swings from the last 3 months are more likely. Course conditions affect the result."}
+                : "Newer swings from the last 3 months are more likely. Course conditions affect the result.")}
           </p>
         </>
       )}

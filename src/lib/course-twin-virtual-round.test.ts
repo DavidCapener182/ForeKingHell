@@ -5,6 +5,7 @@ import type { CourseTwinHole, CourseTwinPoint } from "@/lib/course-twin-contract
 import type { CourseTwinStrategyClub } from "@/lib/course-twin-strategy";
 import {
   buildCourseTwinVirtualShot,
+  courseTwinPlayClubs,
   drawCourseTwinShot,
   courseTwinShotPool,
   courseTwinShotSelection,
@@ -90,6 +91,7 @@ const gapWedge: CourseTwinStrategyClub = {
 const driverSwing: CourseTwinRecordedShot = {
   id: "d1",
   clubId: club.clubId,
+  clubType: club.clubType,
   kind: "full",
   shotNumber: 27,
   shotAt: "2026-11-30T09:30:00Z",
@@ -108,6 +110,7 @@ const wedgeSwing: CourseTwinRecordedShot = {
   ...driverSwing,
   id: "w1",
   clubId: gapWedge.clubId,
+  clubType: gapWedge.clubType,
   carryYd: 94,
   totalYd: 98,
   sideYd: 1.1,
@@ -125,6 +128,45 @@ describe("Course Twin virtual round", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("builds Play clubs from eligible saved swings even without a 30-day Plan profile", () => {
+    const older = { ...driverSwing, shotAt: "2026-10-15T08:30:00Z" };
+    const expired = { ...wedgeSwing, clubId: "expired", shotAt: "2026-08-15T08:30:00Z" };
+    const bag = courseTwinPlayClubs([older, expired, wedgeSwing], 110, "tee");
+    expect(bag.map((entry) => entry.clubId)).toEqual([gapWedge.clubId, club.clubId]);
+    expect(courseTwinShotSelection([older], bag[1], 300, "tee").pool).toEqual([older]);
+    expect(courseTwinPlayClubs([expired], 110, "tee")).toEqual([]);
+  });
+
+  it("keeps clubs with the same name distinct and short shots out of full-swing distances", () => {
+    const second = {
+      ...wedgeSwing,
+      id: "second",
+      carryYd: 106,
+      launchAngleDeg: null,
+      spinRateRpm: 7300,
+    };
+    const chip = { ...wedgeSwing, kind: "chip" as const, carryYd: 15, id: "chip" };
+    const other = { ...chip, id: "other", clubId: "other-wedge" };
+    const shots = [chip, other, wedgeSwing, second];
+    expect(courseTwinPlayClubs([other], 150, "tee")).toEqual([]);
+    const bag = courseTwinPlayClubs(shots, 25, "rough");
+    expect(bag).toMatchObject([
+      {
+        clubId: gapWedge.clubId,
+        carryMedianYd: 100,
+        shotModel: { launchMeanDeg: 30, spinMeanRpm: 7500 },
+      },
+      { clubId: other.clubId, carryMedianYd: null },
+    ]);
+    expect(courseTwinShotSelection(shots, bag[1], 150, "tee").pool).toEqual([]);
+    expect(courseTwinShotSelection(shots, bag[1], 18, "rough", "chip").pool).toEqual([other]);
+    expect(courseTwinShotSelection(shots, bag[1], 45, "rough")).toEqual({
+      kind: "chip",
+      pool: [other],
+    });
+    expect(courseTwinShotSelection(shots, bag[1], 45, "rough", "pitch").pool).toEqual([]);
   });
 
   it("uses the time the swing was hit, including the exact three-month boundary", () => {
@@ -471,6 +513,7 @@ describe("Course Twin virtual round", () => {
       ...gapWedge,
       clubId: "pitching-wedge",
       clubType: "pw",
+      carryMedianYd: 112,
       shotModel: { ...gapWedge.shotModel, carryMedianYd: 112 },
     };
     const swings = [driverSwing, wedgeSwing, { ...wedgeSwing, clubId: pitchingWedge.clubId }];
