@@ -30,6 +30,7 @@ test("The weekly result links measured sessions and keeps planned and missed pra
     ["measured", "60 shots"],
   ]) {
     const mark = week.locator('[data-state="' + state + '"]').first();
+    await expect(mark).toHaveAccessibleName(new RegExp("^\\w{3} \\d{1,2} \\w+ · .*" + state, "i"));
     await center(mark);
     await mark.click();
     await expect(week.locator("[data-practice-date]")).toContainText(detail);

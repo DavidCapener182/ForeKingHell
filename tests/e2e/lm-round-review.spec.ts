@@ -15,6 +15,7 @@ test("Round trace opens real scores and the hole strip follows the selected nine
   await expect(trace).toContainText("80 (+9)");
   const latest = trace.locator(`[data-result-id="${ids[0]}"]`);
   await expect(latest).toHaveAttribute("aria-current", "true");
+  await expect(latest).toHaveAccessibleName(/^\+9 \d{1,2} \w+ \d{4} · .+ · 80 \(\+9\)$/);
   const previous = trace.locator(`[data-result-id="${ids[1]}"]`);
   await previous.focus();
   await expect(trace).toContainText("84 (+13)");
@@ -26,6 +27,7 @@ test("Round trace opens real scores and the hole strip follows the selected nine
   await fits(review);
   await expect(review.locator('[data-hole-map="2"]')).toBeVisible();
   const birdie = review.getByRole("button", { name: /^Hole 5,/ });
+  await expect(birdie).toHaveAccessibleName(/^Hole 5, 3 strokes, par 4, Birdie$/);
   await center(birdie);
   await birdie.click();
   await expect(review.getByText("Hole 5 · Birdie")).toBeVisible();

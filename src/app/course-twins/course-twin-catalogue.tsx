@@ -250,7 +250,7 @@ function TwinCard({ twin, priority }: { twin: CourseTwinCatalogueItem; priority:
         <Button asChild variant="outline">
           <Link
             href={`/play/${twin.courseId}?mode=plan`}
-            aria-label="Plan this round"
+            aria-label={`Round plan for ${twin.name}`}
             prefetch={false}
           >
             <Route aria-hidden />

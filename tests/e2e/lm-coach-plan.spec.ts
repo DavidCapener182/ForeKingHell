@@ -47,6 +47,7 @@ test("Practice previews the first and next block without saving a plan", async (
   await expect(sequence).toContainText("Warm-up");
   await expect(sequence).toContainText("Target");
   const blocks = sequence.getByRole("group").getByRole("button");
+  await expect(blocks.first()).toHaveAccessibleName(/^Block 1 Warm-up 10 balls,/);
   const second = blocks.nth(1);
   await center(second);
   await second.click();

@@ -81,6 +81,8 @@ export function GoalWeek({
               data-state={status ?? "empty"}
               aria-current={day === today ? "date" : undefined}
               aria-label={
+                shortDay.format(date) +
+                " " +
                 dayLabel.format(date) +
                 " · " +
                 (items.map((e) => label[e.kind]).join(", ") || "No activity")
@@ -88,8 +90,7 @@ export function GoalWeek({
               onClick={() => setChoice(day)}
               aria-pressed={selected === day}
             >
-              <span>{shortDay.format(date)}</span>
-              <strong>{date.getUTCDate()}</strong>
+              <span>{shortDay.format(date)}</span> <strong>{date.getUTCDate()}</strong>
               <span className={styles.mark} aria-hidden>
                 {status === "measured" ? (
                   <Check />

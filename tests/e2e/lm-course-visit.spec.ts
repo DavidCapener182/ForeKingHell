@@ -10,6 +10,7 @@ test("The library separates completed scores and available tees, with a mapped h
   await practice.open("/courses");
   const card = page.locator(`[data-library-course="${venue.course}"]`);
   await fits(card);
+  await expect(card.getByRole("link").first()).toHaveAccessibleName(/Course Twin · Hole \d+/);
   const score = card.locator("[data-course-score]");
   await expect(score).toContainText("80");
   await expect(score).toContainText("Best of 4");
@@ -27,6 +28,10 @@ test("The library separates completed scores and available tees, with a mapped h
   await practice.open("/course-twins");
   const twin = page.locator(`[data-course-twin="${venue.course}"]`);
   await fits(twin);
+  await expect(twin.getByRole("link", { name: /Round plan for/ })).toHaveAttribute(
+    "href",
+    "/play/" + venue.course + "?mode=plan",
+  );
   const focus = twin.getByRole("button", { name: "Revisit hole 2" });
   await center(focus);
   await focus.click();

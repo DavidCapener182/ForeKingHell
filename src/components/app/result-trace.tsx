@@ -101,7 +101,6 @@ export function ResultTrace({
               href={point.href}
               className={styles.point}
               aria-current={selected === point || undefined}
-              aria-label={`${point.label} · ${point.dateLabel} · ${point.name} · ${point.detail}`}
               onFocus={() => choose(point.id)}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") choose(point.id);
@@ -110,8 +109,12 @@ export function ResultTrace({
             >
               <span className={styles.dot} style={{ top: y(point.value) + "%" }}>
                 <strong>{point.label}</strong>
-              </span>
+              </span>{" "}
               <time dateTime={point.date}>{day.format(new Date(point.date))}</time>
+              <span className="sr-only">
+                {" "}
+                {new Date(point.date).getUTCFullYear()} · {point.name} · {point.detail}
+              </span>
             </Link>
           ))}
         </div>

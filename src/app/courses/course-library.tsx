@@ -572,7 +572,8 @@ function CourseCard({
       className="group min-w-0 overflow-hidden py-0 gap-0 max-lg:rounded-2xl transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none"
     >
       <div className="relative">
-        <Link href={`/courses/${course.id}`} aria-label={`View ${course.name}`}>
+        <Link href={`/courses/${course.id}`}>
+          <span className="sr-only">View </span>
           <CoursePreview
             course={course}
             priority={priority}
@@ -907,7 +908,7 @@ export function CoursePreview({
         <Image
           key={scene.src}
           src={scene.src}
-          alt={`${course.name}, hole ${scene.hole} in Course Twin`}
+          alt={view === "card" ? course.name : `${course.name}, hole ${scene.hole} in Course Twin`}
           fill
           unoptimized
           loading={priority ? "eager" : "lazy"}
@@ -944,6 +945,7 @@ export function CoursePreview({
           <div className="absolute inset-0 opacity-80 [background-image:radial-gradient(circle_at_24%_34%,color-mix(in_srgb,var(--primary)_40%,transparent)_0_2px,transparent_3px),linear-gradient(122deg,transparent_42%,color-mix(in_srgb,var(--primary)_35%,transparent)_43%_45%,transparent_46%),linear-gradient(28deg,transparent_54%,color-mix(in_srgb,var(--primary)_22%,transparent)_55%_57%,transparent_58%)]" />
           <div className="absolute inset-0 grid place-items-center">
             <MapPinned className="size-9 text-primary/55" aria-hidden />
+            {view === "card" && <span className="sr-only">{course.name}</span>}
           </div>
         </>
       )}

@@ -89,8 +89,8 @@ export function HoleReview({
                   disabled={!ready}
                   aria-label={[
                     "Hole " + h.holeNumber,
+                    h.score ? h.score + (h.score === 1 ? " stroke" : " strokes") : "no score",
                     h.par ? "par " + h.par : null,
-                    h.score ? h.score + " strokes" : null,
                     result(h),
                   ]
                     .filter(Boolean)
@@ -98,7 +98,7 @@ export function HoleReview({
                   aria-pressed={selected === h}
                   onClick={() => choose(h.holeNumber)}
                 >
-                  <span>{h.holeNumber}</span>
+                  <span>{h.holeNumber}</span>{" "}
                   <b
                     data-result={
                       delta === null ? "none" : delta < 0 ? "under" : delta > 0 ? "over" : "even"

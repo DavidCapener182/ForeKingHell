@@ -47,15 +47,19 @@ export function PracticeSequence({
           <button
             key={block.id}
             type="button"
-            aria-label={`Preview block ${i + 1}, ${block.title}, ${clubLabel(block)}, ${blockVolume(block)}`}
+            aria-label={[
+              `Block ${i + 1} ${stage[block.type]} ${blockVolume(block)}`,
+              block.title === stage[block.type] ? null : block.title,
+              clubLabel(block),
+            ]
+              .filter(Boolean)
+              .join(", ")}
             disabled={disabled}
             aria-pressed={index === i}
             onClick={() => onSelect(i)}
             style={{ flexGrow: weights[i] }}
           >
-            <b>{i + 1}</b>
-            <span>{stage[block.type]}</span>
-            <small>{blockVolume(block)}</small>
+            <b>{i + 1}</b> <span>{stage[block.type]}</span> <small>{blockVolume(block)}</small>
           </button>
         ))}
       </div>
